@@ -14,7 +14,7 @@ import { getAuthContext } from '@/lib/auth/guard';
 // GET /api/subjects — accessible by all authenticated users
 export async function GET(req: NextRequest) {
   try {
-    const auth = await getAuthContext(req);
+    const auth = await getAuthContext(req, 'subjects.view');
     if (!auth.profile) {
       return NextResponse.json(
         { success: false, error: auth.reason || 'Unauthorized' },

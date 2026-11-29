@@ -4,6 +4,7 @@
 import { NextRequest } from 'next/server';
 import { GET, POST } from '@/app/api/subjects/route';
 import { getAuthContext } from '@/lib/auth/guard';
+import { cached } from '@/lib/cache';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/cache', () => ({
@@ -27,7 +28,7 @@ describe('subjects authorization', () => {
   });
 
   it.each([
-    ['subject list', GET, 'GET' as const, undefined],
+    ['subject list', GET, 'GET' as const, 'subjects.view'],
     ['subject creation', POST, 'POST' as const, 'subjects.manage'],
   ])('returns 401 for %s without a profile', async (_name, handler, method, permission) => {
     jest.mocked(getAuthContext).mockResolvedValue({
@@ -56,5 +57,19 @@ describe('subjects authorization', () => {
 
     expect(response.status).toBe(403);
     expect(getAuthContext).toHaveBeenCalledWith(expect.any(NextRequest), 'subjects.manage');
+  });
+
+  it('returns 403 before reading the cache without subjects.view', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: false,
+      profile: { id: 'student-1' },
+      role: 'student',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await GET(request('GET'));
+
+    expect(response.status).toBe(403);
+    expect(getAuthContext).toHaveBeenCalledWith(expect.any(NextRequest), 'subjects.view');
+    expect(cached).not.toHaveBeenCalled();
   });
 });
