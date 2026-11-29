@@ -15,8 +15,7 @@ import {
 } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/hooks/useToast';
-import { Button, Card, Badge, Modal, EmptyState } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { Button, Modal, EmptyState } from '@/components/ui';
 import Link from 'next/link';
 
 interface Announcement {
@@ -35,16 +34,16 @@ export default function AnnouncementsManagementPage() {
   const [announcementToDelete, setAnnouncementToDelete] = useState<Announcement | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const { isStaff } = usePermissions();
+  const { can } = usePermissions();
   const toast = useToast();
 
-  const canManage = isStaff;
+  const canManage = can('announcements.manage');
 
   useEffect(() => {
     fetchAnnouncements();
   }, []);
 
-  const fetchAnnouncements = async () => {
+  async function fetchAnnouncements() {
     setLoading(true);
     try {
       const response = await apiFetch('/api/admin/announcements');
@@ -60,10 +59,10 @@ export default function AnnouncementsManagementPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleDelete = async () => {
-    if (!announcementToDelete) return;
+    if (!canManage || !announcementToDelete) return;
 
     setSubmitting(true);
     try {
@@ -77,7 +76,7 @@ export default function AnnouncementsManagementPage() {
       } else {
         toast.error('Lỗi', 'Không thể xóa bản tin');
       }
-    } catch (error) {
+    } catch {
       toast.error('Lỗi', 'Đã xảy ra lỗi khi xóa');
     } finally {
       setSubmitting(false);
