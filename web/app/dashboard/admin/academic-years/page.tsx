@@ -15,15 +15,14 @@ import {
   Search,
   RefreshCw,
   Layers,
-  ArrowRight,
   CheckCircle,
-  Tag,
   CalendarDays,
 } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface Semester {
   id: string;
@@ -47,6 +46,8 @@ interface AcademicYear {
 
 export default function AcademicYearsAndSemestersPage() {
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManage = can('classes.manage');
   const [years, setYears] = useState<AcademicYear[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,13 +82,13 @@ export default function AcademicYearsAndSemestersPage() {
     fetchAllData();
   }, []);
 
-  const fetchAllData = async () => {
+  async function fetchAllData() {
     setLoading(true);
     await Promise.allSettled([fetchYears(), fetchSemesters()]);
     setLoading(false);
-  };
+  }
 
-  const fetchYears = async () => {
+  async function fetchYears() {
     try {
       const response = await apiFetch('/api/admin/academic-years');
       const data = await response.json();
@@ -96,9 +97,9 @@ export default function AcademicYearsAndSemestersPage() {
       console.error('Error fetching academic years:', error);
       toast.error('Lỗi', 'Không thể tải danh sách năm học');
     }
-  };
+  }
 
-  const fetchSemesters = async () => {
+  async function fetchSemesters() {
     try {
       const response = await apiFetch('/api/admin/semesters');
       const data = await response.json();
@@ -107,10 +108,12 @@ export default function AcademicYearsAndSemestersPage() {
       console.error('Error fetching semesters:', error);
       toast.error('Lỗi', 'Không thể tải danh sách học kỳ');
     }
-  };
+  }
 
   // --- Year Actions ---
   const handleOpenAddYear = () => {
+    if (!canManage) return;
+
     const currentYear = new Date().getFullYear();
     setEditingYear(null);
     setYearForm({
@@ -124,6 +127,8 @@ export default function AcademicYearsAndSemestersPage() {
   };
 
   const handleOpenEditYear = (year: AcademicYear) => {
+    if (!canManage) return;
+
     setEditingYear(year);
     setYearForm({
       name: year.name,
@@ -137,6 +142,8 @@ export default function AcademicYearsAndSemestersPage() {
 
   const handleSaveYear = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
+
     if (!yearForm.name || !yearForm.start_date || !yearForm.end_date) return;
 
     setYearSubmitting(true);
@@ -161,7 +168,7 @@ export default function AcademicYearsAndSemestersPage() {
 
       setShowYearModal(false);
       fetchYears();
-    } catch (error) {
+    } catch {
       toast.error('Thất bại', 'Lỗi khi lưu năm học');
     } finally {
       setYearSubmitting(false);
@@ -169,6 +176,8 @@ export default function AcademicYearsAndSemestersPage() {
   };
 
   const handleDeleteYear = async (id: string, name: string) => {
+    if (!canManage) return;
+
     if (!confirm(`Bạn có chắc chắn muốn xóa năm học "${name}"?`)) return;
 
     try {
@@ -178,12 +187,14 @@ export default function AcademicYearsAndSemestersPage() {
       if (!response.ok) throw new Error('Failed to delete');
       toast.success('Đã xóa', `Đã xóa năm học ${name}`);
       fetchYears();
-    } catch (error) {
+    } catch {
       toast.error('Lỗi', 'Không thể xóa năm học này');
     }
   };
 
   const handleSetCurrentYear = async (id: string, name: string) => {
+    if (!canManage) return;
+
     try {
       const response = await apiFetch(`/api/admin/academic-years/${id}`, {
         method: 'PATCH',
@@ -193,13 +204,15 @@ export default function AcademicYearsAndSemestersPage() {
       if (!response.ok) throw new Error('Failed to set current');
       toast.success('Thành công', `Đã đặt "${name}" làm năm học hiện tại`);
       fetchYears();
-    } catch (error) {
+    } catch {
       toast.error('Lỗi', 'Không thể đặt năm học hiện tại');
     }
   };
 
   // --- Semester Actions ---
   const handleOpenAddSemester = (defaultYear?: AcademicYear) => {
+    if (!canManage) return;
+
     const currentYear = defaultYear
       ? new Date(defaultYear.start_date).getFullYear()
       : new Date().getFullYear();
@@ -215,6 +228,8 @@ export default function AcademicYearsAndSemestersPage() {
   };
 
   const handleOpenEditSemester = (semester: Semester) => {
+    if (!canManage) return;
+
     setEditingSemester(semester);
     setSemesterForm({
       name: semester.name,
@@ -228,6 +243,8 @@ export default function AcademicYearsAndSemestersPage() {
 
   const handleSaveSemester = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
+
     if (new Date(semesterForm.end_date) <= new Date(semesterForm.start_date)) {
       toast.error('Lỗi', 'Ngày kết thúc phải sau ngày bắt đầu');
       return;
@@ -262,6 +279,8 @@ export default function AcademicYearsAndSemestersPage() {
   };
 
   const handleSetActiveSemester = async (semesterId: string, name: string) => {
+    if (!canManage) return;
+
     try {
       const response = await apiFetch(`/api/admin/semesters/${semesterId}`, {
         method: 'PUT',
@@ -280,6 +299,8 @@ export default function AcademicYearsAndSemestersPage() {
   };
 
   const handleDeleteSemester = async (semesterId: string, name: string) => {
+    if (!canManage) return;
+
     if (!confirm(`Bạn có chắc chắn muốn xóa học kỳ "${name}"?`)) return;
 
     try {
@@ -418,19 +439,23 @@ export default function AcademicYearsAndSemestersPage() {
               </button>
             </div>
 
-            <button
-              onClick={() => handleOpenAddSemester()}
-              className="h-11 px-4 bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 text-stone-700 dark:text-stone-300 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-colors shrink-0"
-            >
-              <Plus className="w-4 h-4" /> Thêm học kỳ
-            </button>
+            {canManage && (
+              <button
+                onClick={() => handleOpenAddSemester()}
+                className="h-11 px-4 bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 text-stone-700 dark:text-stone-300 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-colors shrink-0"
+              >
+                <Plus className="w-4 h-4" /> Thêm học kỳ
+              </button>
+            )}
 
-            <button
-              onClick={handleOpenAddYear}
-              className="h-11 px-6 bg-stone-900 dark:bg-amber-600 hover:bg-stone-800 dark:hover:bg-amber-500 text-white rounded-2xl font-black uppercase tracking-widest text-[11px] transition-all shadow-lg flex items-center gap-2 shrink-0"
-            >
-              <Plus className="w-4 h-4" /> Thêm năm học
-            </button>
+            {canManage && (
+              <button
+                onClick={handleOpenAddYear}
+                className="h-11 px-6 bg-stone-900 dark:bg-amber-600 hover:bg-stone-800 dark:hover:bg-amber-500 text-white rounded-2xl font-black uppercase tracking-widest text-[11px] transition-all shadow-lg flex items-center gap-2 shrink-0"
+              >
+                <Plus className="w-4 h-4" /> Thêm năm học
+              </button>
+            )}
           </div>
         </div>
 
@@ -488,14 +513,14 @@ export default function AcademicYearsAndSemestersPage() {
                           <span className="px-2.5 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black uppercase tracking-wider rounded-full border border-amber-500/30 flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3" /> Năm học hiện tại
                           </span>
-                        ) : (
+                        ) : canManage ? (
                           <button
                             onClick={() => handleSetCurrentYear(year.id, year.name)}
                             className="px-2.5 py-1 bg-stone-100 dark:bg-white/5 hover:bg-amber-500/10 hover:text-amber-500 text-stone-500 text-[10px] font-bold uppercase tracking-wider rounded-full transition-colors"
                           >
                             Đặt hiện tại
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
 
@@ -530,12 +555,14 @@ export default function AcademicYearsAndSemestersPage() {
                           <Layers className="w-3.5 h-3.5 text-amber-500" />
                           Học kỳ trực thuộc ({yearSemesters.length})
                         </span>
-                        <button
-                          onClick={() => handleOpenAddSemester(year)}
-                          className="text-[10.5px] font-bold text-amber-500 hover:text-amber-600 flex items-center gap-1"
-                        >
-                          <Plus className="w-3 h-3" /> Thêm học kỳ
-                        </button>
+                        {canManage && (
+                          <button
+                            onClick={() => handleOpenAddSemester(year)}
+                            className="text-[10.5px] font-bold text-amber-500 hover:text-amber-600 flex items-center gap-1"
+                          >
+                            <Plus className="w-3 h-3" /> Thêm học kỳ
+                          </button>
+                        )}
                       </div>
 
                       <div className="space-y-2">
@@ -569,32 +596,34 @@ export default function AcademicYearsAndSemestersPage() {
                                 </p>
                               </div>
 
-                              <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
-                                {!sem.is_active && (
+                              {canManage && (
+                                <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
+                                  {!sem.is_active && (
+                                    <button
+                                      onClick={() => handleSetActiveSemester(sem.id, sem.name)}
+                                      className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider bg-stone-200/80 dark:bg-white/10 hover:bg-emerald-500 hover:text-white rounded-lg transition-colors"
+                                    >
+                                      Kích hoạt
+                                    </button>
+                                  )}
                                   <button
-                                    onClick={() => handleSetActiveSemester(sem.id, sem.name)}
-                                    className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider bg-stone-200/80 dark:bg-white/10 hover:bg-emerald-500 hover:text-white rounded-lg transition-colors"
+                                    onClick={() => handleOpenEditSemester(sem)}
+                                    className="p-1 text-stone-400 hover:text-amber-500 rounded-lg hover:bg-stone-200/50 dark:hover:bg-white/10 transition-colors"
+                                    title="Chỉnh sửa học kỳ"
                                   >
-                                    Kích hoạt
+                                    <Edit3 className="w-3.5 h-3.5" />
                                   </button>
-                                )}
-                                <button
-                                  onClick={() => handleOpenEditSemester(sem)}
-                                  className="p-1 text-stone-400 hover:text-amber-500 rounded-lg hover:bg-stone-200/50 dark:hover:bg-white/10 transition-colors"
-                                  title="Chỉnh sửa học kỳ"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                                {!sem.is_active && (
-                                  <button
-                                    onClick={() => handleDeleteSemester(sem.id, sem.name)}
-                                    className="p-1 text-stone-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
-                                    title="Xóa học kỳ"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
+                                  {!sem.is_active && (
+                                    <button
+                                      onClick={() => handleDeleteSemester(sem.id, sem.name)}
+                                      className="p-1 text-stone-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                                      title="Xóa học kỳ"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -609,24 +638,26 @@ export default function AcademicYearsAndSemestersPage() {
                   </div>
 
                   {/* Bottom Actions */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-3 border-t border-stone-100 dark:border-white/5 gap-2 text-xs">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleOpenEditYear(year)}
-                        className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-amber-500/10 hover:text-amber-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5 text-xs"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" /> Sửa năm học
-                      </button>
-                      {!isCurrent && (
+                  {canManage && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-3 border-t border-stone-100 dark:border-white/5 gap-2 text-xs">
+                      <div className="flex gap-2">
                         <button
-                          onClick={() => handleDeleteYear(year.id, year.name)}
-                          className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-rose-500/10 hover:text-rose-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5 text-xs"
+                          onClick={() => handleOpenEditYear(year)}
+                          className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-amber-500/10 hover:text-amber-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5 text-xs"
                         >
-                          <Trash2 className="w-3.5 h-3.5" /> Xóa
+                          <Edit3 className="w-3.5 h-3.5" /> Sửa năm học
                         </button>
-                      )}
+                        {!isCurrent && (
+                          <button
+                            onClick={() => handleDeleteYear(year.id, year.name)}
+                            className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-rose-500/10 hover:text-rose-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5 text-xs"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Xóa
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })}
@@ -690,30 +721,32 @@ export default function AcademicYearsAndSemestersPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 pt-3 border-t border-stone-100 dark:border-white/5 text-xs">
-                    {!sem.is_active && (
+                  {canManage && (
+                    <div className="flex items-center gap-2 pt-3 border-t border-stone-100 dark:border-white/5 text-xs">
+                      {!sem.is_active && (
+                        <button
+                          onClick={() => handleSetActiveSemester(sem.id, sem.name)}
+                          className="flex-1 py-2 bg-emerald-500 text-white font-bold rounded-xl text-center hover:bg-emerald-600 transition-colors text-xs"
+                        >
+                          Kích hoạt
+                        </button>
+                      )}
                       <button
-                        onClick={() => handleSetActiveSemester(sem.id, sem.name)}
-                        className="flex-1 py-2 bg-emerald-500 text-white font-bold rounded-xl text-center hover:bg-emerald-600 transition-colors text-xs"
+                        onClick={() => handleOpenEditSemester(sem)}
+                        className="px-3 py-2 bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 rounded-xl font-bold transition-colors"
                       >
-                        Kích hoạt
+                        Sửa
                       </button>
-                    )}
-                    <button
-                      onClick={() => handleOpenEditSemester(sem)}
-                      className="px-3 py-2 bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 rounded-xl font-bold transition-colors"
-                    >
-                      Sửa
-                    </button>
-                    {!sem.is_active && (
-                      <button
-                        onClick={() => handleDeleteSemester(sem.id, sem.name)}
-                        className="px-3 py-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl font-bold transition-colors"
-                      >
-                        Xóa
-                      </button>
-                    )}
-                  </div>
+                      {!sem.is_active && (
+                        <button
+                          onClick={() => handleDeleteSemester(sem.id, sem.name)}
+                          className="px-3 py-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl font-bold transition-colors"
+                        >
+                          Xóa
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -721,7 +754,7 @@ export default function AcademicYearsAndSemestersPage() {
         )}
 
         {/* Modal Year */}
-        <Dialog open={showYearModal} onOpenChange={setShowYearModal}>
+        <Dialog open={canManage && showYearModal} onOpenChange={setShowYearModal}>
           <DialogContent className="sm:max-w-[560px] rounded-[36px] border border-stone-200 dark:border-white/10 bg-white dark:bg-stone-900 shadow-2xl p-0 overflow-hidden">
             <form onSubmit={handleSaveYear} className="flex flex-col">
               <div className="p-8 pb-6 border-b border-stone-100 dark:border-white/5 bg-stone-50/50 dark:bg-white/[0.02]">
@@ -830,7 +863,7 @@ export default function AcademicYearsAndSemestersPage() {
         </Dialog>
 
         {/* Modal Semester */}
-        <Dialog open={showSemesterModal} onOpenChange={setShowSemesterModal}>
+        <Dialog open={canManage && showSemesterModal} onOpenChange={setShowSemesterModal}>
           <DialogContent className="sm:max-w-[560px] rounded-[36px] border border-stone-200 dark:border-white/10 bg-white dark:bg-stone-900 shadow-2xl p-0 overflow-hidden">
             <form onSubmit={handleSaveSemester} className="flex flex-col">
               <div className="p-8 pb-6 border-b border-stone-100 dark:border-white/5 bg-stone-50/50 dark:bg-white/[0.02]">
