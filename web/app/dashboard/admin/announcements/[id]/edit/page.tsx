@@ -6,8 +6,17 @@ import { apiFetch } from '@/lib/api/client';
 import { AnnouncementForm } from '@/app/dashboard/admin/announcements/_components/AnnouncementForm';
 import { LoadingState, EmptyState } from '@/components/ui';
 import { AlertCircle } from 'lucide-react';
+import PageGuard from '@/components/PageGuard';
 
 export default function EditAnnouncementPage() {
+  return (
+    <PageGuard permissions="announcements.manage">
+      <EditAnnouncementContent />
+    </PageGuard>
+  );
+}
+
+function EditAnnouncementContent() {
   const params = useParams();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -28,7 +37,7 @@ export default function EditAnnouncementPage() {
         } else {
           setError(true);
         }
-      } catch (err) {
+      } catch {
         setError(true);
       } finally {
         setLoading(false);
