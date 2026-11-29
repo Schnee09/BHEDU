@@ -52,15 +52,22 @@ describe('POST /api/auth/student-lookup access control', () => {
     const response = await POST(request());
 
     expect(response.status).toBe(401);
+    expect(getAuthContext).toHaveBeenCalledWith(expect.any(Request), 'parent.link_student');
     expect(studentService.getStudentByCode).not.toHaveBeenCalled();
   });
 
-  it('rejects roles that do not manage parent links', async () => {
-    authorize('student');
+  it('rejects an account when parent linking permission is denied', async () => {
+    (getAuthContext as jest.Mock).mockResolvedValue({
+      authorized: false,
+      profile: { id: 'user-1', email: 'user@example.com' },
+      role: 'parent',
+      reason: "Forbidden: missing permission 'parent.link_student'",
+    });
 
     const response = await POST(request());
 
     expect(response.status).toBe(403);
+    expect(getAuthContext).toHaveBeenCalledWith(expect.any(Request), 'parent.link_student');
     expect(studentService.getStudentByCode).not.toHaveBeenCalled();
   });
 

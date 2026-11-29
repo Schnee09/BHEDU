@@ -1,22 +1,15 @@
 import { NextResponse } from 'next/server';
 import { apiSuccess, createApiHandler } from '@/lib/api/apiHandler';
-import { AuthorizationError } from '@/lib/api/errors';
 import { checkRateLimit, rateLimitConfigs } from '@/lib/auth/rateLimit';
 import { studentLookupSchema } from '@/lib/schemas';
 import { studentService } from '@/lib/services/studentService';
 
-const LOOKUP_ROLES = new Set(['parent', 'staff', 'admin', 'owner', 'super_admin']);
-
 export const POST = createApiHandler(
   {
-    requireAuth: true,
+    permission: 'parent.link_student',
     bodySchema: studentLookupSchema,
   },
   async ({ body, user }) => {
-    if (!LOOKUP_ROLES.has(user.role)) {
-      throw new AuthorizationError('Bạn không có quyền tra cứu học sinh.');
-    }
-
     const rateCheck = checkRateLimit(`student-lookup:${user.id}`, rateLimitConfigs.authStrict);
     if (!rateCheck.allowed) {
       return NextResponse.json(
