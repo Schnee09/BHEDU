@@ -1,5 +1,8 @@
+'use client';
+
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminQuickActions,
   teacherQuickActions,
@@ -22,11 +25,16 @@ export function QuickActionsWidget({
   isStudent,
   isTutor,
 }: QuickActionsWidgetProps) {
+  const { can } = usePermissions();
   let actions: QuickActionItem[] = [];
   if (isAdmin) actions = adminQuickActions;
   else if (isTeacher) actions = teacherQuickActions;
   else if (isTutor) actions = tutorQuickActions;
   else if (isStudent) actions = studentQuickActions;
+
+  actions = actions.filter(
+    (action) => !action.permissions || action.permissions.some((permission) => can(permission))
+  );
 
   if (actions.length === 0) return null;
 
