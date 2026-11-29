@@ -18,9 +18,12 @@ interface RouteParams {
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
-    const auth = await getAuthContext(request);
+    const auth = await getAuthContext(request, 'grades.view');
     if (!auth.authorized || !auth.profile || !auth.role) {
-      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        { error: auth.reason || (auth.profile ? 'Forbidden' : 'Unauthorized') },
+        { status: auth.profile ? 403 : 401 }
+      );
     }
 
     const { id: studentId } = await params;

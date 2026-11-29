@@ -20,9 +20,12 @@ import { calculateComponentAverage, normalizeGradeComponent } from '@/lib/grades
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const resolvedParams = await params;
-    const auth = await getAuthContext(request);
+    const auth = await getAuthContext(request, 'reports.view');
     if (!auth.authorized || !auth.profile || !auth.role) {
-      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        { error: auth.reason || (auth.profile ? 'Forbidden' : 'Unauthorized') },
+        { status: auth.profile ? 403 : 401 }
+      );
     }
 
     const supabase = createClientFromRequest(request as any);
