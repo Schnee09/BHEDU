@@ -59,4 +59,32 @@ describe('GET /api/requests role scope', () => {
     expect(response.status).toBe(403);
     expect(studentRequestRepository.findRequests).not.toHaveBeenCalled();
   });
+
+  it('scopes parents to approved student links only', async () => {
+    profileQuery.maybeSingle.mockResolvedValue({
+      data: { id: 'parent-1', user_id: 'auth-1', role: 'parent' },
+      error: null,
+    });
+    const linkQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+    };
+    linkQuery.select.mockReturnValue(linkQuery);
+    linkQuery.eq.mockReturnValueOnce(linkQuery).mockResolvedValueOnce({
+      data: [{ student_id: 'student-1' }],
+      error: null,
+    });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn((table: string) => (table === 'profiles' ? profileQuery : linkQuery)),
+    } as any);
+
+    const response = await GET(request());
+
+    expect(response.status).toBe(200);
+    expect(linkQuery.eq).toHaveBeenNthCalledWith(1, 'parent_id', 'parent-1');
+    expect(linkQuery.eq).toHaveBeenNthCalledWith(2, 'status', 'approved');
+    expect(studentRequestRepository.findRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ student_ids: ['student-1'] })
+    );
+  });
 });

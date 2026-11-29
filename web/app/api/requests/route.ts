@@ -86,7 +86,8 @@ export async function GET(request: Request) {
       const { data: links } = await serviceSupabase
         .from('parent_student_links')
         .select('student_id')
-        .eq('parent_id', profile.id);
+        .eq('parent_id', profile.id)
+        .eq('status', 'approved');
 
       const studentIds = links?.map((l: any) => l.student_id) || [];
       const requestedStudent = searchParams.get('student_id');
