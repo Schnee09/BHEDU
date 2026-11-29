@@ -17,6 +17,7 @@ import { AdminTable, Column } from '../_components/AdminTable';
 import { ConfirmDialog } from '../_components/Alert';
 import { CrudModal } from '../_components/CrudModal';
 import { Badge, FormField, Input, Select } from '../_components/FormElements';
+import PageGuard from '@/components/PageGuard';
 
 interface Invitation {
   id: string;
@@ -39,6 +40,14 @@ interface AssignableRole {
 const initialFormData = { email: '', phone: '', role: '', expires_in_days: 7 };
 
 export default function InvitationsPage() {
+  return (
+    <PageGuard permissions="users.invite">
+      <InvitationsContent />
+    </PageGuard>
+  );
+}
+
+function InvitationsContent() {
   const { toasts, removeToast, error: showError, success: showSuccess } = useToast();
   const [invites, setInvites] = useState<Invitation[]>([]);
   const [assignableRoles, setAssignableRoles] = useState<AssignableRole[]>([]);
