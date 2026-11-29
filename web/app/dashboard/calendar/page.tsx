@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -9,15 +8,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Sparkles,
-  BookOpen,
-  Clock,
-  AlertCircle,
-  FileText,
-  CheckCircle2,
   X,
   Search,
-  Filter,
   Edit2,
   Trash2,
   Loader2,
@@ -29,7 +21,6 @@ import {
 import {
   generateAcademicWeeks,
   DEFAULT_ACADEMIC_MILESTONES,
-  AcademicWeek,
   AcademicMilestone,
 } from '@/lib/utils/academicMasterPlan';
 
@@ -108,18 +99,8 @@ const COLOR_PRESETS = [
 ];
 
 export default function AcademicCalendarPage() {
-  const { profile } = useProfile();
-  const { isAdmin, isStaff } = usePermissions();
-
-  // Role check: Admin, Owner, SuperAdmin, Staff, Teacher can manage
-  const canManage =
-    isAdmin ||
-    isStaff ||
-    profile?.role === 'owner' ||
-    profile?.role === 'super_admin' ||
-    profile?.role === 'admin' ||
-    profile?.role === 'staff' ||
-    profile?.role === 'teacher';
+  const { can } = usePermissions();
+  const canManage = can('calendar.manage');
 
   // 3 distinct views: 'list' (Table / Mobile Cards), 'weeks' (38 weeks), 'month' (Interactive Calendar)
   const [viewMode, setViewMode] = useState<'list' | 'weeks' | 'month'>('list');
@@ -130,7 +111,7 @@ export default function AcademicCalendarPage() {
 
   // Active Academic Year Info
   const [academicYearName, setAcademicYearName] = useState('2026-2027');
-  const [startMonday, setStartMonday] = useState('2026-09-07');
+  const startMonday = '2026-09-07';
 
   // Events State
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -359,6 +340,8 @@ export default function AcademicCalendarPage() {
 
   // Open Create Modal
   const openCreateModal = (specificDate?: string) => {
+    if (!canManage) return;
+
     setModalMode('create');
     setFormData({
       id: '',
@@ -375,6 +358,8 @@ export default function AcademicCalendarPage() {
 
   // Open Edit Modal
   const openEditModal = (milestone: AcademicMilestone) => {
+    if (!canManage) return;
+
     setModalMode('edit');
     setFormData({
       id: milestone.id,
@@ -393,6 +378,8 @@ export default function AcademicCalendarPage() {
   // Handle Form Submit (Create or Update)
   const handleSubmitEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
+
     if (!formData.title.trim()) return;
 
     setIsSubmitting(true);
@@ -439,13 +426,15 @@ export default function AcademicCalendarPage() {
 
   // Trigger Delete Modal
   const requestDeleteEvent = (milestone: { id: string; title: string }) => {
+    if (!canManage) return;
+
     setSelectedEventDetail(null);
     setDeleteTarget(milestone);
   };
 
   // Execute Delete
   const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!canManage || !deleteTarget) return;
 
     setIsDeleting(true);
     try {
@@ -1468,7 +1457,7 @@ export default function AcademicCalendarPage() {
         )}
 
         {/* Add / Edit Modal for Admins */}
-        {isModalOpen && (
+        {canManage && isModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
             <div
               className="w-full max-w-lg bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] my-auto animate-in zoom-in-95 duration-200"
@@ -1623,7 +1612,7 @@ export default function AcademicCalendarPage() {
         )}
 
         {/* Delete Confirmation Modal */}
-        {deleteTarget && (
+        {canManage && deleteTarget && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
             <div
               className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-white/10 shadow-2xl p-5 space-y-4 my-auto animate-in zoom-in-95 duration-200"
