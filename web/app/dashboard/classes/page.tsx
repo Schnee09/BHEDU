@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { routes } from '@/lib/routes';
 import { useToast } from '@/hooks';
 import { usePermissions, PermissionGuard } from '@/hooks/usePermissions';
+import PageGuard from '@/components/PageGuard';
 import { getClasses } from '@/lib/api/client';
 import { Search, LayoutGrid, List as ListIcon, Plus, RefreshCw } from 'lucide-react';
 
@@ -56,6 +57,14 @@ interface ClassStats {
 }
 
 export default function ClassesPage() {
+  return (
+    <PageGuard permissions="classes.view">
+      <ClassesContent />
+    </PageGuard>
+  );
+}
+
+function ClassesContent() {
   const toast = useToast();
   const router = useRouter();
   const {
