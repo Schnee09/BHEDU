@@ -2,14 +2,18 @@ import { apiPaginated, apiSuccess, createApiHandler, createGetHandler } from '@/
 import { linkService } from '@/lib/services/linkService';
 import { parentStudentLinkSchema } from '@/lib/schemas';
 
-export const GET = createGetHandler({ allowedRoles: ['parent'] }, async ({ user }) => {
-  const { links, total } = await linkService.getLinks({ parentId: user.id });
-  return apiPaginated(links, { page: 1, pageSize: total, total });
-});
+export const GET = createGetHandler(
+  { allowedRoles: ['parent'], permission: 'parent.view_students' },
+  async ({ user }) => {
+    const { links, total } = await linkService.getLinks({ parentId: user.id });
+    return apiPaginated(links, { page: 1, pageSize: total, total });
+  }
+);
 
 export const POST = createApiHandler(
   {
     allowedRoles: ['parent'],
+    permission: 'parent.link_student',
     bodySchema: parentStudentLinkSchema.omit({ parent_id: true, status: true }),
   },
   async ({ body, user }) => {

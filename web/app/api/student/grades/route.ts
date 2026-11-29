@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * Returns personal grade records for the authenticated student
  */
 export const GET = createGetHandler(
-  { allowedRoles: ['student'] },
+  { allowedRoles: ['student'], permission: 'grades.view' },
   async ({ user, searchParams }) => {
     const supabase = createServiceClient();
     const repo = new GradeRepository(supabase);

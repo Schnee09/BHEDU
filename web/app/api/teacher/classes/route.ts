@@ -9,14 +9,17 @@ export const dynamic = 'force-dynamic';
  *
  * Returns a list of classes taught by the authenticated teacher
  */
-export const GET = createGetHandler({ allowedRoles: ['teacher'] }, async ({ user }) => {
-  // Standardize filters for classService
-  const filters = {
-    teacherId: user.id,
-    status: 'active' as const,
-  };
+export const GET = createGetHandler(
+  { allowedRoles: ['teacher'], permission: 'classes.view' },
+  async ({ user }) => {
+    // Standardize filters for classService
+    const filters = {
+      teacherId: user.id,
+      status: 'active' as const,
+    };
 
-  const { classes } = await classService.getClasses(filters);
+    const { classes } = await classService.getClasses(filters);
 
-  return apiSuccess(classes);
-});
+    return apiSuccess(classes);
+  }
+);

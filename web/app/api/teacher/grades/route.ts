@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * Returns grade records for students in classes taught by the authenticated teacher
  */
 export const GET = createGetHandler(
-  { allowedRoles: ['teacher'] },
+  { allowedRoles: ['teacher'], permission: 'grades.view' },
   async ({ user, searchParams }) => {
     // 1. Get classes taught by this teacher to enforce scoping
     const { classes: teacherClasses } = await classService.getClasses({ teacherId: user.id });

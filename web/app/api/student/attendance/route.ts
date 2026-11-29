@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  * Returns personal attendance records for the authenticated student
  */
 export const GET = createGetHandler(
-  { allowedRoles: ['student'] },
+  { allowedRoles: ['student'], permission: 'attendance.view' },
   async ({ user, searchParams }) => {
     const supabase = createServiceClient();
     const repository = new AttendanceRepository(supabase);
