@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks';
 import { usePermissions } from '@/hooks/usePermissions';
+import PageGuard from '@/components/PageGuard';
 import {
   UserPlusIcon,
   XMarkIcon,
@@ -52,9 +53,18 @@ const getLocalDateInputValue = () => {
 };
 
 export default function EnrollmentsPage() {
+  return (
+    <PageGuard permissions={['classes.view', 'enrollments.view']} requireAll>
+      <EnrollmentsContent />
+    </PageGuard>
+  );
+}
+
+function EnrollmentsContent() {
   const toast = useToast();
   const { can } = usePermissions();
   const canManage = can('enrollments.manage');
+  const canAddStudents = canManage && can('users.view');
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [enrolledStudents, setEnrolledStudents] = useState<Enrollment[]>([]);
@@ -80,8 +90,8 @@ export default function EnrollmentsPage() {
 
   useEffect(() => {
     loadClasses();
-    if (canManage) loadAllStudents();
-  }, [canManage]);
+    if (canAddStudents) loadAllStudents();
+  }, [canAddStudents]);
 
   useEffect(() => {
     if (selectedClass) {
@@ -132,7 +142,7 @@ export default function EnrollmentsPage() {
   }
 
   const handleEnrollStudents = async () => {
-    if (!canManage) return;
+    if (!canAddStudents) return;
 
     if (selectedToEnroll.size === 0 || !selectedClass || !enrollmentDate) return;
 
@@ -469,7 +479,7 @@ export default function EnrollmentsPage() {
         )}
 
         {selectedClass && (
-          <div className={`grid grid-cols-1 gap-6 ${canManage ? 'lg:grid-cols-2' : ''}`}>
+          <div className={`grid grid-cols-1 gap-6 ${canAddStudents ? 'lg:grid-cols-2' : ''}`}>
             {/* Enrolled Students */}
             <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
               <div className="bg-emerald-50 dark:bg-emerald-900/30 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
@@ -650,7 +660,7 @@ export default function EnrollmentsPage() {
             </div>
 
             {/* Add Students */}
-            {canManage && (
+            {canAddStudents && (
               <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
                 <div className="bg-green-50 dark:bg-green-900/20 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
                   <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
