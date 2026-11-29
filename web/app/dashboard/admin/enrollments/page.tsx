@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   UserPlusIcon,
   XMarkIcon,
@@ -52,6 +53,8 @@ const getLocalDateInputValue = () => {
 
 export default function EnrollmentsPage() {
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManage = can('enrollments.manage');
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [enrolledStudents, setEnrolledStudents] = useState<Enrollment[]>([]);
@@ -77,8 +80,8 @@ export default function EnrollmentsPage() {
 
   useEffect(() => {
     loadClasses();
-    loadAllStudents();
-  }, []);
+    if (canManage) loadAllStudents();
+  }, [canManage]);
 
   useEffect(() => {
     if (selectedClass) {
@@ -89,7 +92,7 @@ export default function EnrollmentsPage() {
     }
   }, [selectedClass]);
 
-  const loadClasses = async () => {
+  async function loadClasses() {
     try {
       const response = await apiFetch('/api/classes?include_count=true');
       if (response.ok) {
@@ -99,9 +102,9 @@ export default function EnrollmentsPage() {
     } catch (error) {
       console.error('Failed to load classes:', error);
     }
-  };
+  }
 
-  const loadAllStudents = async () => {
+  async function loadAllStudents() {
     try {
       const response = await apiFetch('/api/admin/users?role=student&limit=1000');
       if (response.ok) {
@@ -111,9 +114,9 @@ export default function EnrollmentsPage() {
     } catch (error) {
       console.error('Failed to load students:', error);
     }
-  };
+  }
 
-  const loadEnrollments = async () => {
+  async function loadEnrollments() {
     try {
       setLoading(true);
       const response = await apiFetch(`/api/classes/${selectedClass}/enrollments`);
@@ -126,9 +129,11 @@ export default function EnrollmentsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleEnrollStudents = async () => {
+    if (!canManage) return;
+
     if (selectedToEnroll.size === 0 || !selectedClass || !enrollmentDate) return;
 
     try {
@@ -162,6 +167,8 @@ export default function EnrollmentsPage() {
   };
 
   const handleRemoveEnrollment = async (enrollmentId: string) => {
+    if (!canManage) return;
+
     const enrollment = enrolledStudents.find((item) => item.enrollment_id === enrollmentId);
     if (!enrollment?.enrollment_id) return;
     setEndDialog({ targets: [enrollment], status: 'withdrawn' });
@@ -170,6 +177,8 @@ export default function EnrollmentsPage() {
   };
 
   const handleBulkRemove = async () => {
+    if (!canManage) return;
+
     if (selectedToRemove.size === 0) return;
     const targets = enrolledStudents.filter(
       (item) => selectedToRemove.has(item.enrollment_id) && item.status === 'enrolled'
@@ -184,6 +193,8 @@ export default function EnrollmentsPage() {
   };
 
   const handleUpdateStatus = async (enrollmentId: string, newStatus: string) => {
+    if (!canManage) return;
+
     const enrollment = enrolledStudents.find((item) => item.enrollment_id === enrollmentId);
     if (!enrollment?.enrollment_id || newStatus === 'enrolled') {
       setEditingEnrollment(null);
@@ -199,6 +210,8 @@ export default function EnrollmentsPage() {
   };
 
   const submitEndEnrollments = async () => {
+    if (!canManage) return;
+
     if (!endDialog || endReason.trim().length < 3) return;
 
     try {
@@ -231,6 +244,8 @@ export default function EnrollmentsPage() {
   };
 
   const toggleStudentSelection = (studentId: string) => {
+    if (!canManage) return;
+
     const newSelection = new Set(selectedToEnroll);
     if (newSelection.has(studentId)) {
       newSelection.delete(studentId);
@@ -241,6 +256,8 @@ export default function EnrollmentsPage() {
   };
 
   const toggleRemoveSelection = (enrollmentId: string) => {
+    if (!canManage) return;
+
     const newSelection = new Set(selectedToRemove);
     if (newSelection.has(enrollmentId)) {
       newSelection.delete(enrollmentId);
@@ -251,6 +268,8 @@ export default function EnrollmentsPage() {
   };
 
   const toggleSelectAllForRemove = () => {
+    if (!canManage) return;
+
     const activeEnrollments = filteredEnrolled.filter((item) => item.status === 'enrolled');
     if (selectedToRemove.size === activeEnrollments.length) {
       setSelectedToRemove(new Set());
@@ -450,7 +469,7 @@ export default function EnrollmentsPage() {
         )}
 
         {selectedClass && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className={`grid grid-cols-1 gap-6 ${canManage ? 'lg:grid-cols-2' : ''}`}>
             {/* Enrolled Students */}
             <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
               <div className="bg-emerald-50 dark:bg-emerald-900/30 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
@@ -477,7 +496,7 @@ export default function EnrollmentsPage() {
               </div>
 
               {/* Bulk Actions */}
-              {selectedToRemove.size > 0 && (
+              {canManage && selectedToRemove.size > 0 && (
                 <div className="bg-red-50 dark:bg-red-900/20 px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
                   <span className="text-sm text-red-700 dark:text-red-300">
                     Đã chọn {selectedToRemove.size} học sinh
@@ -502,32 +521,36 @@ export default function EnrollmentsPage() {
               ) : (
                 <div className="divide-y divide-gray-200 dark:divide-gray-700 max-h-[500px] overflow-y-auto">
                   {/* Select All Header */}
-                  <div className="p-3 bg-gray-50 dark:bg-gray-900/50 flex items-center gap-3 sticky top-0">
-                    <input
-                      type="checkbox"
-                      checked={
-                        selectedToRemove.size ===
-                          filteredEnrolled.filter((item) => item.status === 'enrolled').length &&
-                        filteredEnrolled.some((item) => item.status === 'enrolled')
-                      }
-                      onChange={toggleSelectAllForRemove}
-                      className="w-4 h-4 text-primary rounded"
-                    />
-                    <span className="text-xs text-gray-500 font-medium">Chọn tất cả</span>
-                  </div>
+                  {canManage && (
+                    <div className="p-3 bg-gray-50 dark:bg-gray-900/50 flex items-center gap-3 sticky top-0">
+                      <input
+                        type="checkbox"
+                        checked={
+                          selectedToRemove.size ===
+                            filteredEnrolled.filter((item) => item.status === 'enrolled').length &&
+                          filteredEnrolled.some((item) => item.status === 'enrolled')
+                        }
+                        onChange={toggleSelectAllForRemove}
+                        className="w-4 h-4 text-primary rounded"
+                      />
+                      <span className="text-xs text-gray-500 font-medium">Chọn tất cả</span>
+                    </div>
+                  )}
 
                   {filteredEnrolled.map((student) => (
                     <div
                       key={student.enrollment_id}
                       className="p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-3"
                     >
-                      <input
-                        type="checkbox"
-                        checked={selectedToRemove.has(student.enrollment_id)}
-                        onChange={() => toggleRemoveSelection(student.enrollment_id)}
-                        disabled={student.status !== 'enrolled'}
-                        className="w-4 h-4 text-primary rounded"
-                      />
+                      {canManage && (
+                        <input
+                          type="checkbox"
+                          checked={selectedToRemove.has(student.enrollment_id)}
+                          onChange={() => toggleRemoveSelection(student.enrollment_id)}
+                          disabled={student.status !== 'enrolled'}
+                          className="w-4 h-4 text-primary rounded"
+                        />
+                      )}
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-gray-900 dark:text-white truncate">
                           {student.full_name}
@@ -564,7 +587,7 @@ export default function EnrollmentsPage() {
                         ) : (
                           <button
                             onClick={() => setEditingEnrollment(student.enrollment_id)}
-                            disabled={student.status !== 'enrolled'}
+                            disabled={!canManage || student.status !== 'enrolled'}
                             className={`text-[10px] uppercase tracking-wider px-3 py-1 rounded-full font-bold flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 ${
                               student.status?.toLowerCase() === 'enrolled' ||
                               student.status?.toLowerCase() === 'active' ||
@@ -605,19 +628,21 @@ export default function EnrollmentsPage() {
                                 : student.status?.toLowerCase() === 'completed'
                                   ? 'Hoàn thành'
                                   : 'Nghỉ học'}
-                            <ChevronDownIcon className="w-3 h-3 opacity-50" />
+                            {canManage && <ChevronDownIcon className="w-3 h-3 opacity-50" />}
                           </button>
                         )}
                       </div>
 
-                      <button
-                        onClick={() => handleRemoveEnrollment(student.enrollment_id)}
-                        disabled={student.status !== 'enrolled'}
-                        className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30"
-                        title="Kết thúc ghi danh"
-                      >
-                        <XMarkIcon className="w-5 h-5" />
-                      </button>
+                      {canManage && (
+                        <button
+                          onClick={() => handleRemoveEnrollment(student.enrollment_id)}
+                          disabled={student.status !== 'enrolled'}
+                          className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+                          title="Kết thúc ghi danh"
+                        >
+                          <XMarkIcon className="w-5 h-5" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -625,145 +650,147 @@ export default function EnrollmentsPage() {
             </div>
 
             {/* Add Students */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-              <div className="bg-green-50 dark:bg-green-900/20 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <UserPlusIcon className="w-5 h-5 text-green-600" />
-                  Thêm học sinh
-                </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                  Chọn học sinh để ghi danh vào lớp
-                </p>
-              </div>
-
-              {/* Search & CSV Import */}
-              <div className="p-4 border-b border-gray-200 dark:border-gray-700 space-y-3">
-                <div className="relative">
-                  <MagnifyingGlassIcon className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Tìm theo tên, email, mã HS..."
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 dark:bg-gray-700 dark:text-white"
-                  />
+            {canManage && (
+              <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <div className="bg-green-50 dark:bg-green-900/20 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                    <UserPlusIcon className="w-5 h-5 text-green-600" />
+                    Thêm học sinh
+                  </h2>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    Chọn học sinh để ghi danh vào lớp
+                  </p>
                 </div>
-                <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/50 p-2.5 rounded-lg border border-gray-100 dark:border-gray-700">
-                  <span>Hoặc chọn file danh sách học sinh:</span>
-                  <label className="cursor-pointer px-3 py-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded text-green-600 hover:bg-gray-50 font-bold transition-colors">
-                    Nhập từ CSV
+
+                {/* Search & CSV Import */}
+                <div className="p-4 border-b border-gray-200 dark:border-gray-700 space-y-3">
+                  <div className="relative">
+                    <MagnifyingGlassIcon className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
-                      type="file"
-                      accept=".csv"
-                      onChange={handleCSVImport}
-                      className="hidden"
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Tìm theo tên, email, mã HS..."
+                      className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 dark:bg-gray-700 dark:text-white"
                     />
-                  </label>
-                </div>
-              </div>
-
-              {/* Student List */}
-              <div className="divide-y divide-gray-200 dark:divide-gray-700 max-h-[400px] overflow-y-auto">
-                {filteredStudents.length === 0 ? (
-                  <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                    Không tìm thấy học sinh
                   </div>
-                ) : (
-                  filteredStudents.slice(0, 50).map((student) => (
-                    <label
-                      key={student.id}
-                      className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-3 cursor-pointer ${
-                        selectedToEnroll.has(student.id) ? 'bg-green-50 dark:bg-green-900/20' : ''
-                      }`}
-                    >
+                  <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/50 p-2.5 rounded-lg border border-gray-100 dark:border-gray-700">
+                    <span>Hoặc chọn file danh sách học sinh:</span>
+                    <label className="cursor-pointer px-3 py-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded text-green-600 hover:bg-gray-50 font-bold transition-colors">
+                      Nhập từ CSV
                       <input
-                        type="checkbox"
-                        checked={selectedToEnroll.has(student.id)}
-                        onChange={() => toggleStudentSelection(student.id)}
-                        className="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
+                        type="file"
+                        accept=".csv"
+                        onChange={handleCSVImport}
+                        className="hidden"
                       />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-gray-900 dark:text-white truncate">
-                          {student.full_name}
-                        </p>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
-                          {student.email}
-                        </p>
-                      </div>
-                      {student.grade_level && (
-                        <span className="text-xs px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">
-                          {student.grade_level}
-                        </span>
-                      )}
                     </label>
-                  ))
+                  </div>
+                </div>
+
+                {/* Student List */}
+                <div className="divide-y divide-gray-200 dark:divide-gray-700 max-h-[400px] overflow-y-auto">
+                  {filteredStudents.length === 0 ? (
+                    <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+                      Không tìm thấy học sinh
+                    </div>
+                  ) : (
+                    filteredStudents.slice(0, 50).map((student) => (
+                      <label
+                        key={student.id}
+                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-3 cursor-pointer ${
+                          selectedToEnroll.has(student.id) ? 'bg-green-50 dark:bg-green-900/20' : ''
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedToEnroll.has(student.id)}
+                          onChange={() => toggleStudentSelection(student.id)}
+                          className="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-gray-900 dark:text-white truncate">
+                            {student.full_name}
+                          </p>
+                          <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
+                            {student.email}
+                          </p>
+                        </div>
+                        {student.grade_level && (
+                          <span className="text-xs px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">
+                            {student.grade_level}
+                          </span>
+                        )}
+                      </label>
+                    ))
+                  )}
+                </div>
+
+                {/* Enroll Button */}
+                {selectedToEnroll.size > 0 && (
+                  <div className="space-y-4 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                        Ngày bắt đầu học
+                        <input
+                          required
+                          type="date"
+                          value={enrollmentDate}
+                          onChange={(event) => setEnrollmentDate(event.target.value)}
+                          className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                        Ghi chú (không bắt buộc)
+                        <input
+                          type="text"
+                          maxLength={500}
+                          value={enrollmentNotes}
+                          onChange={(event) => setEnrollmentNotes(event.target.value)}
+                          placeholder="VD: Học thử đã xác nhận"
+                          className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        />
+                      </label>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-300">
+                      Ngày này áp dụng cho cả {selectedToEnroll.size} học sinh và được dùng để tính
+                      lịch học, điểm danh, học phí.
+                    </p>
+                    <button
+                      onClick={handleEnrollStudents}
+                      disabled={enrolling || !enrollmentDate}
+                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {enrolling ? (
+                        <>
+                          <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                              className="opacity-25"
+                            ></circle>
+                            <path
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                              className="opacity-75"
+                            ></path>
+                          </svg>
+                          Đang xử lý...
+                        </>
+                      ) : (
+                        <>
+                          <UserPlusIcon className="w-5 h-5" />
+                          Ghi danh {selectedToEnroll.size} học sinh
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
-
-              {/* Enroll Button */}
-              {selectedToEnroll.size > 0 && (
-                <div className="space-y-4 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                      Ngày bắt đầu học
-                      <input
-                        required
-                        type="date"
-                        value={enrollmentDate}
-                        onChange={(event) => setEnrollmentDate(event.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                      />
-                    </label>
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                      Ghi chú (không bắt buộc)
-                      <input
-                        type="text"
-                        maxLength={500}
-                        value={enrollmentNotes}
-                        onChange={(event) => setEnrollmentNotes(event.target.value)}
-                        placeholder="VD: Học thử đã xác nhận"
-                        className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                      />
-                    </label>
-                  </div>
-                  <p className="text-xs text-gray-600 dark:text-gray-300">
-                    Ngày này áp dụng cho cả {selectedToEnroll.size} học sinh và được dùng để tính
-                    lịch học, điểm danh, học phí.
-                  </p>
-                  <button
-                    onClick={handleEnrollStudents}
-                    disabled={enrolling || !enrollmentDate}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {enrolling ? (
-                      <>
-                        <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                          <circle
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                            className="opacity-25"
-                          ></circle>
-                          <path
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                            className="opacity-75"
-                          ></path>
-                        </svg>
-                        Đang xử lý...
-                      </>
-                    ) : (
-                      <>
-                        <UserPlusIcon className="w-5 h-5" />
-                        Ghi danh {selectedToEnroll.size} học sinh
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
+            )}
           </div>
         )}
 
@@ -780,7 +807,7 @@ export default function EnrollmentsPage() {
           </div>
         )}
 
-        {endDialog && (
+        {canManage && endDialog && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
             role="dialog"
