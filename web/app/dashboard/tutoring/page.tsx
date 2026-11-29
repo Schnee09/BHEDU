@@ -22,7 +22,7 @@ export type TutoringViewMode = 'dispatch' | 'grid' | 'timeline' | 'agenda';
 
 export default function TutoringManagementPage() {
   const state = useTimetableState();
-  const isManager = state.isAdmin || state.canEdit;
+  const isManager = state.canViewAll;
 
   const [viewMode, setViewMode] = useState<TutoringViewMode>(isManager ? 'dispatch' : 'grid');
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -149,7 +149,7 @@ export default function TutoringManagementPage() {
                 <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />{' '}
                 <span>{isManager ? 'Bảng chấm công Gia sư' : 'Xuất lịch dạy'}</span>
               </button>
-              {isManager && (
+              {state.canEdit && (
                 <Button
                   variant="primary"
                   size="sm"
@@ -188,7 +188,7 @@ export default function TutoringManagementPage() {
             setSelectedTeacher={state.setSelectedTeacher}
             classes={state.classes}
             teachers={state.teachers}
-            isAdmin={state.isAdmin}
+            isAdmin={state.canViewAll}
             searchQuery={state.searchQuery}
             setSearchQuery={state.setSearchQuery}
             onPrint={state.handlePrint}

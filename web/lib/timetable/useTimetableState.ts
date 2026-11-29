@@ -9,12 +9,33 @@ import { TimetableSlot, ClassOption, TeacherOption } from './types';
 export type PrimaryTab = 'personal' | 'room' | 'class' | 'teacher';
 export type DisplayLayout = 'timeline' | 'agenda' | 'grid';
 
+export function getTimetableSlotsEndpoint({
+  selectedClass,
+  currentWeekStart,
+  canViewAll,
+}: {
+  selectedClass: string;
+  currentWeekStart: string;
+  canViewAll: boolean;
+}) {
+  if (selectedClass) {
+    return `/api/timetable?class_id=${selectedClass}&week_start_date=${currentWeekStart}`;
+  }
+
+  if (canViewAll) {
+    return `/api/timetable/all?week_start_date=${currentWeekStart}`;
+  }
+
+  return `/api/timetable/my?week_start_date=${currentWeekStart}`;
+}
+
 export function useTimetableState() {
   const { profile, loading: profileLoading } = useProfile();
   const { can, role, isAdmin } = usePermissions();
   const toast = useToast();
 
-  const canEdit = can('timetable.edit') || role === 'super_admin' || role === 'owner';
+  const canViewAll = can('timetable.view_all');
+  const canEdit = can('timetable.edit');
 
   // Primary Navigation Tab
   const [activeTab, setActiveTab] = useState<PrimaryTab>('class');
@@ -192,26 +213,17 @@ export function useTimetableState() {
   const fetchSlots = useCallback(async () => {
     setLoading(true);
     try {
-      if (selectedClass) {
-        const res = await apiFetch(
-          `/api/timetable?class_id=${selectedClass}&week_start_date=${currentWeekStart}`
-        );
-        const data = await res.json();
-        setSlots(data.data?.slots || data.slots || []);
-      } else {
-        const res = await apiFetch(
-          `/api/timetable/all?week_start_date=${currentWeekStart}&t=${Date.now()}`
-        );
-        const data = await res.json();
-        setSlots(data.data?.slots || data.slots || []);
-      }
+      const endpoint = getTimetableSlotsEndpoint({ selectedClass, currentWeekStart, canViewAll });
+      const res = await apiFetch(endpoint);
+      const data = await res.json();
+      setSlots(data.data?.slots || data.slots || []);
     } catch (error) {
       console.error('Failed to fetch timetable slots:', error);
       setSlots([]);
     } finally {
       setLoading(false);
     }
-  }, [currentWeekStart, selectedClass]);
+  }, [canViewAll, currentWeekStart, selectedClass]);
 
   useEffect(() => {
     fetchFilterOptions();
@@ -397,6 +409,7 @@ export function useTimetableState() {
     profileLoading,
     role,
     isAdmin,
+    canViewAll,
     canEdit,
     activeTab,
     setActiveTab,
