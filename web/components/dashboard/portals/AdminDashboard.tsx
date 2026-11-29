@@ -51,7 +51,8 @@ export default function AdminDashboard() {
   const { can, isAdmin, isStaff, isTeacher } = usePermissions();
   const canViewCenterReports = can('reports.center_view');
   const canViewGrades = can('grades.view');
-  const canViewGradeAnalytics = can('grades.analytics');
+  const canViewGradeAnalytics =
+    can('grades.analytics') && can('classes.view') && can('grades.view');
   const canViewAttendance = can('attendance.view');
   const canViewAcademicStats = canViewGrades || canViewAttendance;
 

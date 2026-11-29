@@ -27,7 +27,7 @@ import PageGuard from '@/components/PageGuard';
 
 export default function TranscriptsPage() {
   return (
-    <PageGuard permissions={['reports.view', 'classes.view', 'grades.view']} requireAll>
+    <PageGuard permissions={['classes.view', 'grades.view']} requireAll>
       <TranscriptsContent />
     </PageGuard>
   );

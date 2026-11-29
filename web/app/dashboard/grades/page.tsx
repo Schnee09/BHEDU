@@ -27,13 +27,14 @@ import {
   UsersIcon,
   CheckCircleIcon,
 } from '@heroicons/react/24/outline';
+import type { PermissionCode } from '@/lib/auth/core';
 
 interface NavCard {
   href: string;
   title: string;
   description: string;
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-  permission?: string;
+  permissions: PermissionCode[];
   isStudentOnly?: boolean;
   color: string;
 }
@@ -60,7 +61,7 @@ const navCards: NavCard[] = [
     title: 'Nhập điểm môn học',
     description: 'Nhập điểm giữa kỳ (50%) và cuối kỳ (50%)',
     icon: PencilSquareIcon,
-    permission: 'grades.entry',
+    permissions: ['grades.entry'],
     color: 'amber',
   },
   {
@@ -68,7 +69,7 @@ const navCards: NavCard[] = [
     title: 'Phiếu kết quả học tập',
     description: 'Tra cứu bảng điểm tổng hợp của học sinh',
     icon: AcademicCapIcon,
-    permission: 'grades.view',
+    permissions: ['classes.view', 'grades.view'],
     color: 'amber',
   },
   {
@@ -76,7 +77,7 @@ const navCards: NavCard[] = [
     title: 'Phân tích học lực',
     description: 'Biểu đồ phân bố điểm số và kết quả học tập toàn trung tâm',
     icon: DocumentChartBarIcon,
-    permission: 'grades.analytics',
+    permissions: ['grades.analytics', 'classes.view', 'grades.view'],
     color: 'emerald',
   },
   {
@@ -84,7 +85,7 @@ const navCards: NavCard[] = [
     title: 'Báo cáo & Xuất file',
     description: 'Tạo và xuất báo cáo điểm số chi tiết',
     icon: DocumentTextIcon,
-    permission: 'reports.view',
+    permissions: ['reports.view', 'classes.view', 'grades.view'],
     color: 'emerald',
   },
 ];
@@ -181,6 +182,10 @@ export default function GradesPageModern() {
     return <LoadingState message="Đang tải..." />;
   }
 
+  const canEnterGrades = can('grades.entry');
+  const canViewReports = can('reports.view') && can('classes.view') && can('grades.view');
+  const canViewAnalytics = can('grades.analytics') && can('classes.view') && can('grades.view');
+
   const availableCards = navCards
     .map((card) => {
       if (card.isStudentOnly && isStudent && profile?.id) {
@@ -190,8 +195,7 @@ export default function GradesPageModern() {
     })
     .filter((card) => {
       if (card.isStudentOnly) return isStudent;
-      if (card.permission) return can(card.permission as any);
-      return false;
+      return card.permissions.every((permission) => can(permission));
     });
 
   // Format relative time
@@ -436,30 +440,36 @@ export default function GradesPageModern() {
                 Thao tác nhanh
               </h3>
               <div className="space-y-3">
-                <Link href="/dashboard/grades/entry">
-                  <div className="flex items-center gap-3 p-3 bg-blue-500/8 dark:bg-blue-500/10 hover:bg-blue-500/15 rounded-xl transition-colors cursor-pointer group">
-                    <PencilSquareIcon className="w-5 h-5 text-blue-500" />
-                    <span className="font-bold text-blue-700 dark:text-blue-400 text-sm group-hover:text-blue-600">
-                      Nhập điểm mới
-                    </span>
-                  </div>
-                </Link>
-                <Link href="/dashboard/grades/reports">
-                  <div className="flex items-center gap-3 p-3 bg-emerald-500/8 dark:bg-emerald-500/10 hover:bg-emerald-500/15 rounded-xl transition-colors cursor-pointer group">
-                    <DocumentTextIcon className="w-5 h-5 text-emerald-500" />
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm group-hover:text-emerald-600">
-                      Xuất báo cáo
-                    </span>
-                  </div>
-                </Link>
-                <Link href="/dashboard/grades/analytics">
-                  <div className="flex items-center gap-3 p-3 bg-emerald-500/8 dark:bg-emerald-500/10 hover:bg-emerald-500/15 rounded-xl transition-colors cursor-pointer group">
-                    <DocumentChartBarIcon className="w-5 h-5 text-emerald-500" />
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm group-hover:text-emerald-600">
-                      Xem phân tích
-                    </span>
-                  </div>
-                </Link>
+                {canEnterGrades && (
+                  <Link href="/dashboard/grades/entry">
+                    <div className="flex items-center gap-3 p-3 bg-blue-500/8 dark:bg-blue-500/10 hover:bg-blue-500/15 rounded-xl transition-colors cursor-pointer group">
+                      <PencilSquareIcon className="w-5 h-5 text-blue-500" />
+                      <span className="font-bold text-blue-700 dark:text-blue-400 text-sm group-hover:text-blue-600">
+                        Nhập điểm mới
+                      </span>
+                    </div>
+                  </Link>
+                )}
+                {canViewReports && (
+                  <Link href="/dashboard/grades/reports">
+                    <div className="flex items-center gap-3 p-3 bg-emerald-500/8 dark:bg-emerald-500/10 hover:bg-emerald-500/15 rounded-xl transition-colors cursor-pointer group">
+                      <DocumentTextIcon className="w-5 h-5 text-emerald-500" />
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm group-hover:text-emerald-600">
+                        Xuất báo cáo
+                      </span>
+                    </div>
+                  </Link>
+                )}
+                {canViewAnalytics && (
+                  <Link href="/dashboard/grades/analytics">
+                    <div className="flex items-center gap-3 p-3 bg-emerald-500/8 dark:bg-emerald-500/10 hover:bg-emerald-500/15 rounded-xl transition-colors cursor-pointer group">
+                      <DocumentChartBarIcon className="w-5 h-5 text-emerald-500" />
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm group-hover:text-emerald-600">
+                        Xem phân tích
+                      </span>
+                    </div>
+                  </Link>
+                )}
               </div>
             </div>
           </div>

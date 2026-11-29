@@ -81,7 +81,7 @@ export const studentQuickActions: QuickActionItem[] = [
     icon: <Icons.Grades />,
     title: 'Kết quả học tập',
     color: 'emerald',
-    permissions: ['reports.view', 'classes.view', 'grades.view'],
+    permissions: ['classes.view', 'grades.view'],
     requireAllPermissions: true,
   },
   {

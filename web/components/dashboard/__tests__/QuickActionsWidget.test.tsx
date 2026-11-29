@@ -39,8 +39,7 @@ describe('QuickActionsWidget', () => {
 
   it('hides a transcript action when one required permission is missing', () => {
     mockUsePermissions.mockReturnValue({
-      can: (permission: PermissionCode) =>
-        permission === 'reports.view' || permission === 'grades.view',
+      can: (permission: PermissionCode) => permission === 'grades.view',
     } as unknown as ReturnType<typeof usePermissions>);
 
     render(<QuickActionsWidget isAdmin={false} isTeacher={false} isStudent />);

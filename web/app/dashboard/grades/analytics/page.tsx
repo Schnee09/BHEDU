@@ -31,6 +31,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonStatCard } from '@/components/ui/skeleton';
 import { Icons } from '@/components/ui/Icons';
 import { useTranslation } from '@/contexts/I18nContext';
+import PageGuard from '@/components/PageGuard';
 
 interface Class {
   id: string;
@@ -96,6 +97,14 @@ const safeParseJson = async (r: Response) => {
 };
 
 export default function GradeAnalyticsPage() {
+  return (
+    <PageGuard permissions={['grades.analytics', 'classes.view', 'grades.view']} requireAll>
+      <GradeAnalyticsContent />
+    </PageGuard>
+  );
+}
+
+function GradeAnalyticsContent() {
   const { t } = useTranslation();
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('');
