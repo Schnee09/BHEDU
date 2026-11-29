@@ -14,7 +14,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
-import { apiFetch, getGrades, getClasses } from '@/lib/api/client';
+import { getGrades, getClasses } from '@/lib/api/client';
 import { LoadingState } from '@/components/ui';
 import { Icons } from '@/components/ui/Icons';
 import {
@@ -106,12 +106,12 @@ const colorClasses: Record<string, { bg: string; hover: string; text: string; ic
 
 export default function GradesPageModern() {
   const { profile, loading: profileLoading } = useProfile();
-  const { can, isTeacher, isAdmin, isStaff, isStudent } = usePermissions();
+  const { can, isStudent } = usePermissions();
   const [stats, setStats] = useState<GradeStats | null>(null);
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [loadingStats, setLoadingStats] = useState(true);
 
-  const canSeeStats = isTeacher || isAdmin || isStaff;
+  const canSeeStats = can('grades.analytics');
 
   useEffect(() => {
     if (canSeeStats) {
