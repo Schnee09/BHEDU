@@ -49,7 +49,7 @@ const SEMESTERS = [
 
 export default function TranscriptPageGuarded({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <PageGuard permissions="students.view">
+    <PageGuard permissions={['students.view', 'classes.view', 'grades.view']} requireAll>
       <TranscriptPage params={params} />
     </PageGuard>
   );

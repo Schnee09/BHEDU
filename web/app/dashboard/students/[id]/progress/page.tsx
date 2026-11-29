@@ -66,7 +66,7 @@ export default function StudentProgressPageGuarded({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <PageGuard permissions="students.view">
+    <PageGuard permissions={['students.view', 'grades.view']} requireAll>
       <StudentProgressPage params={params} />
     </PageGuard>
   );
