@@ -37,6 +37,7 @@ import {
   InformationCircleIcon,
 } from '@heroicons/react/24/outline';
 import { toast } from 'react-hot-toast';
+import PageGuard from '@/components/PageGuard';
 
 interface AttendanceRecord {
   id: string;
@@ -69,6 +70,14 @@ interface ClassOption {
 }
 
 export default function AttendanceHistoryPage() {
+  return (
+    <PageGuard permissions={['attendance.view', 'classes.view']} requireAll>
+      <AttendanceHistoryContent />
+    </PageGuard>
+  );
+}
+
+function AttendanceHistoryContent() {
   return (
     <Suspense
       fallback={

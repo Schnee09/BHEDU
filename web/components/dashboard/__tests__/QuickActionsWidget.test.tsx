@@ -36,4 +36,15 @@ describe('QuickActionsWidget', () => {
     expect(screen.queryByText('Điểm danh')).not.toBeInTheDocument();
     expect(screen.queryByText('Thời khóa biểu')).not.toBeInTheDocument();
   });
+
+  it('hides a transcript action when one required permission is missing', () => {
+    mockUsePermissions.mockReturnValue({
+      can: (permission: PermissionCode) =>
+        permission === 'reports.view' || permission === 'grades.view',
+    } as unknown as ReturnType<typeof usePermissions>);
+
+    render(<QuickActionsWidget isAdmin={false} isTeacher={false} isStudent />);
+
+    expect(screen.queryByText('Kết quả học tập')).not.toBeInTheDocument();
+  });
 });

@@ -32,9 +32,12 @@ export function QuickActionsWidget({
   else if (isTutor) actions = tutorQuickActions;
   else if (isStudent) actions = studentQuickActions;
 
-  actions = actions.filter(
-    (action) => !action.permissions || action.permissions.some((permission) => can(permission))
-  );
+  actions = actions.filter((action) => {
+    if (!action.permissions) return true;
+    return action.requireAllPermissions
+      ? action.permissions.every((permission) => can(permission))
+      : action.permissions.some((permission) => can(permission));
+  });
 
   if (actions.length === 0) return null;
 

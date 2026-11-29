@@ -19,6 +19,7 @@ import {
 import Link from 'next/link';
 import { Button, Badge, LoadingState, Alert, EmptyState } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import PageGuard from '@/components/PageGuard';
 
 interface TimetableSlot {
   id: string;
@@ -108,6 +109,14 @@ const SUBJECT_THEMES: Record<
 };
 
 export default function MySchedulePage() {
+  return (
+    <PageGuard permissions="timetable.view">
+      <MyScheduleContent />
+    </PageGuard>
+  );
+}
+
+function MyScheduleContent() {
   const { t } = useTranslation();
   const { profile, loading: profileLoading } = useProfile();
   const { isAdmin, isTeacher, isStudent } = usePermissions();

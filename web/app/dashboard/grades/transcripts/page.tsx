@@ -23,8 +23,17 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AcademicMatrix } from '@/components/Academic/AcademicMatrix';
+import PageGuard from '@/components/PageGuard';
 
 export default function TranscriptsPage() {
+  return (
+    <PageGuard permissions={['reports.view', 'classes.view', 'grades.view']} requireAll>
+      <TranscriptsContent />
+    </PageGuard>
+  );
+}
+
+function TranscriptsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { profile } = useProfile();

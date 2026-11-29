@@ -10,6 +10,7 @@ export interface QuickActionItem {
   title: string;
   color: DashboardColor;
   permissions?: PermissionCode[];
+  requireAllPermissions?: boolean;
 }
 
 export const adminQuickActions: QuickActionItem[] = [
@@ -80,7 +81,8 @@ export const studentQuickActions: QuickActionItem[] = [
     icon: <Icons.Grades />,
     title: 'Kết quả học tập',
     color: 'emerald',
-    permissions: ['grades.view'],
+    permissions: ['reports.view', 'classes.view', 'grades.view'],
+    requireAllPermissions: true,
   },
   {
     href: routes.attendance.history(),
