@@ -9,25 +9,31 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-export const GET = createGetHandler({ allowedRoles: ['parent'] }, async ({ params, user }) => {
-  const { id: childId } = params as { id: string };
-  const supabase = createServiceClient();
+export const GET = createGetHandler(
+  {
+    allowedRoles: ['parent'],
+    permission: ['parent.view_students', 'classes.view', 'grades.view', 'attendance.view'],
+  },
+  async ({ params, user }) => {
+    const { id: childId } = params as { id: string };
+    const supabase = createServiceClient();
 
-  // 1. Verify parent-student relationship is approved
-  const { data: link, error: linkError } = await supabase
-    .from('parent_student_links')
-    .select('id')
-    .eq('parent_id', user.id)
-    .eq('student_id', childId)
-    .eq('status', 'approved')
-    .maybeSingle();
+    // 1. Verify parent-student relationship is approved
+    const { data: link, error: linkError } = await supabase
+      .from('parent_student_links')
+      .select('id')
+      .eq('parent_id', user.id)
+      .eq('student_id', childId)
+      .eq('status', 'approved')
+      .maybeSingle();
 
-  if (linkError || !link) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    if (linkError || !link) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+
+    // 2. Fetch student stats for the child
+    const stats = await DashboardService.getStudentStats(childId);
+
+    return apiSuccess(stats);
   }
-
-  // 2. Fetch student stats for the child
-  const stats = await DashboardService.getStudentStats(childId);
-
-  return apiSuccess(stats);
-});
+);

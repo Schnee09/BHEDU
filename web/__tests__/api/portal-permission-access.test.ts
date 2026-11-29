@@ -14,6 +14,10 @@ import { GET as getTeacherRecentGrades } from '@/app/api/teacher/grades/recent/r
 import { GET as getTeacherClassStudents } from '@/app/api/teacher/classes/[classId]/students/route';
 import { GET as getChildRecentGrades } from '@/app/api/parent/child/[id]/grades-recent/route';
 import { GET as getChildAttendanceToday } from '@/app/api/parent/child/[id]/attendance-today/route';
+import { GET as getTeacherDashboard } from '@/app/api/teacher/dashboard/route';
+import { GET as getStudentDashboard } from '@/app/api/student/dashboard/route';
+import { GET as getChildSummary } from '@/app/api/parent/child/[id]/summary/route';
+import { GET as getTeacherClassDetail } from '@/app/api/teacher/classes/[classId]/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { NextRequest } from 'next/server';
 
@@ -53,6 +57,10 @@ describe('portal endpoint permissions', () => {
     ['teacher class students', getTeacherClassStudents, 'classes.view', 'GET'],
     ['child recent grades', getChildRecentGrades, 'grades.view', 'GET'],
     ['child attendance today', getChildAttendanceToday, 'attendance.view', 'GET'],
+    ['teacher dashboard', getTeacherDashboard, 'classes.view', 'GET'],
+    ['student dashboard', getStudentDashboard, 'classes.view', 'GET'],
+    ['child summary', getChildSummary, 'parent.view_students', 'GET'],
+    ['teacher class detail', getTeacherClassDetail, 'classes.view', 'GET'],
   ] as const)(
     'requires the effective permission for %s',
     async (_name, handler, permission, method) => {

@@ -22,7 +22,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodSchema } from 'zod';
 import { getAuthContext } from '@/lib/auth/guard';
-import { UserRole, isAtLeast } from '@/lib/auth/core';
+import { PermissionCode, UserRole, isAtLeast } from '@/lib/auth/core';
+import { resolveServerPermission } from '@/lib/auth/permissionResolver';
 import { AuthenticationError, AuthorizationError, handleApiError, ValidationError } from './errors';
 import { API_VERSION, withVersionHeaders } from './apiVersion';
 import { logRequest, logResponse } from '@/lib/logger';
@@ -44,8 +45,8 @@ export interface ApiContext<TBody = unknown, TParams = Record<string, string>> {
 }
 
 export interface HandlerConfig<TBody = unknown> {
-  /** Permission required (e.g., 'classes.manage') */
-  permission?: string;
+  /** Permission(s) required (e.g., 'classes.manage' or multiple dashboard domains) */
+  permission?: PermissionCode | PermissionCode[];
   /** Zod schema for body validation */
   bodySchema?: ZodSchema<TBody>;
   /** Set to false to allow unauthenticated access */
@@ -56,7 +57,7 @@ export interface HandlerConfig<TBody = unknown> {
 
 type RouteParams = { params: Promise<Record<string, string>> };
 
-function inferPermissionFromPath(method: string, urlStr: string): string | undefined {
+function inferPermissionFromPath(method: string, urlStr: string): PermissionCode | undefined {
   try {
     const url = new URL(urlStr);
     const path = url.pathname;
@@ -124,7 +125,12 @@ export function createApiHandler<TBody = unknown>(
 
       // 1. Authentication & Authorization
       if (config.requireAuth !== false) {
-        let permissionToCheck = config.permission;
+        const configuredPermissions = Array.isArray(config.permission)
+          ? config.permission
+          : config.permission
+            ? [config.permission]
+            : [];
+        let permissionToCheck = configuredPermissions[0];
 
         // Fallback: If permission is not set, try to infer it from URL path if route is restricted to admins
         if (!permissionToCheck && config.allowedRoles?.includes('admin')) {
@@ -157,6 +163,22 @@ export function createApiHandler<TBody = unknown>(
             if (!hasAccess) {
               throw new AuthorizationError('Bạn không có quyền thực hiện thao tác này.');
             }
+          }
+        }
+
+        const additionalPermissions = configuredPermissions.slice(1);
+        if (additionalPermissions.length > 0 && auth.role) {
+          const permissionResults = await Promise.all(
+            additionalPermissions.map((permission) =>
+              resolveServerPermission(auth.profile.id, auth.role as UserRole, permission)
+            )
+          );
+          const deniedPermissionIndex = permissionResults.findIndex((allowed) => !allowed);
+
+          if (deniedPermissionIndex !== -1) {
+            throw new AuthorizationError(
+              `Forbidden: missing permission '${additionalPermissions[deniedPermissionIndex]}'`
+            );
           }
         }
 
