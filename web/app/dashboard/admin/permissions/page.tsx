@@ -274,8 +274,8 @@ export default function PermissionsPage() {
 }
 
 function PermissionsContent() {
-  const { role: currentUserRole } = usePermissions();
-  const canManageRoles = currentUserRole === 'super_admin' || currentUserRole === 'owner';
+  const { can } = usePermissions();
+  const canManageRoles = can('roles.manage');
   const [activeTab, setActiveTab] = useState<Tab>(canManageRoles ? 'roles' : 'users');
 
   useEffect(() => {
