@@ -1,13 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import Link from 'next/link';
-import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
 import PageGuard from '@/components/PageGuard';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks/useToast';
-import { cn } from '@/lib/utils';
 import {
   Plus,
   Search,
@@ -20,10 +17,6 @@ import {
   DollarSign,
   X,
   Users,
-  Clock,
-  Layers,
-  Sparkles,
-  Award,
 } from 'lucide-react';
 
 import UserFormModal from '@/components/users/UserFormModal';
@@ -58,8 +51,7 @@ export default function TutorsPage() {
 
 function TutorsContent() {
   const toast = useToast();
-  const { profile } = useProfile();
-  const { isAdmin: isSystemAdmin, isStaff } = usePermissions();
+  const { can } = usePermissions();
   const [tutors, setTutors] = useState<Tutor[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,7 +60,9 @@ function TutorsContent() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingTutor, setEditingTutor] = useState<Tutor | null>(null);
 
-  const canManage = isSystemAdmin || isStaff;
+  const canCreate = can('users.create');
+  const canEdit = can('users.edit');
+  const canDelete = can('users.delete');
 
   const fetchTutors = useCallback(async (showFullSpinner = false) => {
     if (showFullSpinner) setLoading(true);
@@ -91,16 +85,22 @@ function TutorsContent() {
   }, [fetchTutors]);
 
   const openCreateModal = () => {
+    if (!canCreate) return;
+
     setEditingTutor(null);
     setShowUserModal(true);
   };
 
   const openEditModal = (tutor: Tutor) => {
+    if (!canEdit) return;
+
     setEditingTutor(tutor);
     setShowUserModal(true);
   };
 
   const deleteTutor = async (id: string, name: string) => {
+    if (!canDelete) return;
+
     if (!confirm(`Bạn có chắc muốn xóa gia sư "${name}" khỏi hệ thống?`)) return;
 
     try {
@@ -172,7 +172,7 @@ function TutorsContent() {
           </p>
         </div>
 
-        {canManage && (
+        {canCreate && (
           <div className="flex items-center gap-2">
             <button
               onClick={openCreateModal}
@@ -289,7 +289,7 @@ function TutorsContent() {
               ? `Không tìm thấy kết quả nào khớp với từ khóa "${searchQuery}"`
               : 'Chưa có gia sư nào trong hệ thống. Nhấn nút bên dưới để thêm mới.'}
           </p>
-          {canManage && !searchQuery && (
+          {canCreate && !searchQuery && (
             <button
               onClick={openCreateModal}
               className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
@@ -412,22 +412,26 @@ function TutorsContent() {
                 </div>
 
                 {/* Actions Footer */}
-                {canManage && (
+                {(canEdit || canDelete) && (
                   <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800/80 flex items-center justify-end gap-1.5">
-                    <button
-                      onClick={() => openEditModal(tutor)}
-                      className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
-                      title="Chỉnh sửa gia sư"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => deleteTutor(tutor.id, tutor.full_name)}
-                      className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
-                      title="Xóa gia sư"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        onClick={() => openEditModal(tutor)}
+                        className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                        title="Chỉnh sửa gia sư"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => deleteTutor(tutor.id, tutor.full_name)}
+                        className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
+                        title="Xóa gia sư"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -437,7 +441,7 @@ function TutorsContent() {
       )}
 
       {/* User Form Modal configured for Tutor */}
-      {showUserModal && (
+      {showUserModal && (editingTutor ? canEdit : canCreate) && (
         <UserFormModal
           isOpen={showUserModal}
           onClose={() => {

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
 import PageGuard from '@/components/PageGuard';
 import { apiFetch } from '@/lib/api/client';
@@ -17,12 +16,10 @@ import {
   Phone,
   Mail,
   BookOpen,
-  Building2,
   Clock,
   LayoutGrid,
   List,
   Users,
-  Calendar,
   X,
 } from 'lucide-react';
 
@@ -84,8 +81,7 @@ export default function TeachersPage() {
 
 function TeachersContent() {
   const toast = useToast();
-  const { profile } = useProfile();
-  const { isAdmin: isSystemAdmin, isStaff } = usePermissions();
+  const { can } = usePermissions();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,7 +92,9 @@ function TeachersContent() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingTeacher, setEditingTeacher] = useState<Teacher | null>(null);
 
-  const canManage = isSystemAdmin || isStaff;
+  const canCreate = can('users.create');
+  const canEdit = can('users.edit');
+  const canDelete = can('users.delete');
 
   const fetchTeachers = useCallback(async (showFullSpinner = false) => {
     if (showFullSpinner) setLoading(true);
@@ -119,16 +117,22 @@ function TeachersContent() {
   }, [fetchTeachers]);
 
   const openCreateModal = () => {
+    if (!canCreate) return;
+
     setEditingTeacher(null);
     setShowUserModal(true);
   };
 
   const openEditModal = (teacher: Teacher) => {
+    if (!canEdit) return;
+
     setEditingTeacher(teacher);
     setShowUserModal(true);
   };
 
   const deleteTeacher = async (id: string, name: string) => {
+    if (!canDelete) return;
+
     if (!confirm(`Bạn có chắc chắn muốn xóa giáo viên "${name}" khỏi hệ thống?`)) return;
 
     try {
@@ -196,7 +200,7 @@ function TeachersContent() {
           </p>
         </div>
 
-        {canManage && (
+        {canCreate && (
           <div className="flex items-center gap-2">
             <button
               onClick={openCreateModal}
@@ -361,7 +365,7 @@ function TeachersContent() {
               ? 'Thử thay đổi từ khóa hoặc bộ lọc để xem kết quả'
               : 'Chưa có giáo viên nào trong hệ thống. Nhấn nút bên dưới để thêm mới.'}
           </p>
-          {canManage && !searchQuery && selectedDept === 'all' && (
+          {canCreate && !searchQuery && selectedDept === 'all' && (
             <button
               onClick={openCreateModal}
               className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs cursor-pointer"
@@ -503,22 +507,26 @@ function TeachersContent() {
                 </div>
 
                 {/* Actions Footer */}
-                {canManage && (
+                {(canEdit || canDelete) && (
                   <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800/80 flex items-center justify-end gap-1.5">
-                    <button
-                      onClick={() => openEditModal(t)}
-                      className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
-                      title="Chỉnh sửa giáo viên"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => deleteTeacher(t.id, t.full_name)}
-                      className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
-                      title="Xóa giáo viên"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        onClick={() => openEditModal(t)}
+                        className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                        title="Chỉnh sửa giáo viên"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => deleteTeacher(t.id, t.full_name)}
+                        className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
+                        title="Xóa giáo viên"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -592,20 +600,24 @@ function TeachersContent() {
                       <p className="text-[10px] text-stone-400">{t.email || ''}</p>
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      {canManage && (
+                      {(canEdit || canDelete) && (
                         <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => openEditModal(t)}
-                            className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-400 hover:text-amber-600 cursor-pointer"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => deleteTeacher(t.id, t.full_name)}
-                            className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 text-stone-400 hover:text-rose-600 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canEdit && (
+                            <button
+                              onClick={() => openEditModal(t)}
+                              className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-400 hover:text-amber-600 cursor-pointer"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              onClick={() => deleteTeacher(t.id, t.full_name)}
+                              className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 text-stone-400 hover:text-rose-600 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>
@@ -618,7 +630,7 @@ function TeachersContent() {
       )}
 
       {/* User Form Modal configured for Teacher */}
-      {showUserModal && (
+      {showUserModal && (editingTeacher ? canEdit : canCreate) && (
         <UserFormModal
           isOpen={showUserModal}
           onClose={() => {
