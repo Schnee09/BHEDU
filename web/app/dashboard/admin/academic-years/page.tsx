@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
+import PageGuard from '@/components/PageGuard';
 
 interface Semester {
   id: string;
@@ -45,6 +46,14 @@ interface AcademicYear {
 }
 
 export default function AcademicYearsAndSemestersPage() {
+  return (
+    <PageGuard permissions="classes.view">
+      <AcademicYearsAndSemestersContent />
+    </PageGuard>
+  );
+}
+
+function AcademicYearsAndSemestersContent() {
   const toast = useToast();
   const { can } = usePermissions();
   const canManage = can('classes.manage');

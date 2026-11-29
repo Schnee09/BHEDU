@@ -14,6 +14,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
+import PageGuard from '@/components/PageGuard';
 import { useToast } from '@/hooks/useToast';
 import { Button, Modal, EmptyState } from '@/components/ui';
 import Link from 'next/link';
@@ -28,6 +29,14 @@ interface Announcement {
 }
 
 export default function AnnouncementsManagementPage() {
+  return (
+    <PageGuard permissions="announcements.manage">
+      <AnnouncementsManagementContent />
+    </PageGuard>
+  );
+}
+
+function AnnouncementsManagementContent() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [showDeleteModal, setShowDeleteModal] = useState(false);

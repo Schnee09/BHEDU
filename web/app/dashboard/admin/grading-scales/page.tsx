@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
+import PageGuard from '@/components/PageGuard';
 
 interface GradeEntry {
   letter: string;
@@ -36,6 +37,14 @@ const DEFAULT_SCALE: GradeEntry[] = [
 ];
 
 export default function GradingScalesPage() {
+  return (
+    <PageGuard permissions="grades.view">
+      <GradingScalesContent />
+    </PageGuard>
+  );
+}
+
+function GradingScalesContent() {
   const toast = useToast();
   const { can } = usePermissions();
   const canManage = can('grades.manage');
