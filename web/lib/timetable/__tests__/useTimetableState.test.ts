@@ -1,4 +1,7 @@
-import { getTimetableSlotsEndpoint } from '@/lib/timetable/useTimetableState';
+import {
+  getTimetableFilterEndpoints,
+  getTimetableSlotsEndpoint,
+} from '@/lib/timetable/useTimetableState';
 
 describe('getTimetableSlotsEndpoint', () => {
   const currentWeekStart = '2026-11-23';
@@ -23,5 +26,25 @@ describe('getTimetableSlotsEndpoint', () => {
         canViewAll: false,
       })
     ).toBe('/api/timetable?class_id=class-1&week_start_date=2026-11-23');
+  });
+});
+
+describe('getTimetableFilterEndpoints', () => {
+  it('omits protected directory requests when their permissions are denied', () => {
+    expect(getTimetableFilterEndpoints({ canViewClasses: false, canViewUsers: false })).toEqual({
+      classes: null,
+      teachers: null,
+      tutors: null,
+      resources: '/api/settings?category=resource',
+    });
+  });
+
+  it('includes each directory only when its effective permission is granted', () => {
+    expect(getTimetableFilterEndpoints({ canViewClasses: true, canViewUsers: false })).toEqual({
+      classes: '/api/classes',
+      teachers: null,
+      tutors: null,
+      resources: '/api/settings?category=resource',
+    });
   });
 });

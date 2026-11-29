@@ -29,6 +29,21 @@ export function getTimetableSlotsEndpoint({
   return `/api/timetable/my?week_start_date=${currentWeekStart}`;
 }
 
+export function getTimetableFilterEndpoints({
+  canViewClasses,
+  canViewUsers,
+}: {
+  canViewClasses: boolean;
+  canViewUsers: boolean;
+}) {
+  return {
+    classes: canViewClasses ? '/api/classes' : null,
+    teachers: canViewUsers ? '/api/teachers' : null,
+    tutors: canViewUsers ? '/api/tutors?limit=1000' : null,
+    resources: '/api/settings?category=resource',
+  };
+}
+
 export function useTimetableState() {
   const { profile, loading: profileLoading } = useProfile();
   const { can, role, isAdmin } = usePermissions();
@@ -36,6 +51,8 @@ export function useTimetableState() {
 
   const canViewAll = can('timetable.view_all');
   const canEdit = can('timetable.edit');
+  const canViewClasses = can('classes.view');
+  const canViewUsers = can('users.view');
 
   // Primary Navigation Tab
   const [activeTab, setActiveTab] = useState<PrimaryTab>('class');
@@ -138,15 +155,16 @@ export function useTimetableState() {
   // Fetch Filter Dropdowns & Real Resource Settings
   const fetchFilterOptions = useCallback(async () => {
     try {
+      const endpoints = getTimetableFilterEndpoints({ canViewClasses, canViewUsers });
       const [classRes, teacherRes, tutorRes, resourceRes] = await Promise.all([
-        apiFetch('/api/classes'),
-        apiFetch('/api/teachers'),
-        apiFetch('/api/tutors?limit=1000'),
-        apiFetch('/api/settings?category=resource'),
+        endpoints.classes ? apiFetch(endpoints.classes) : Promise.resolve(null),
+        endpoints.teachers ? apiFetch(endpoints.teachers) : Promise.resolve(null),
+        endpoints.tutors ? apiFetch(endpoints.tutors) : Promise.resolve(null),
+        apiFetch(endpoints.resources),
       ]);
-      const classData = await classRes.json();
-      const teacherData = await teacherRes.json();
-      const tutorData = await tutorRes.json();
+      const classData = classRes ? await classRes.json() : {};
+      const teacherData = teacherRes ? await teacherRes.json() : {};
+      const tutorData = tutorRes ? await tutorRes.json() : {};
 
       const classList = classData.data?.data || classData.data || classData.classes;
       setClasses(Array.isArray(classList) ? classList : []);
@@ -207,7 +225,7 @@ export function useTimetableState() {
     } catch (error) {
       console.error('Failed to fetch filter options:', error);
     }
-  }, []);
+  }, [canViewClasses, canViewUsers]);
 
   // Fetch Main Timetable Slots (Direct center-wide query)
   const fetchSlots = useCallback(async () => {
