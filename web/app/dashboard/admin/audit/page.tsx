@@ -2,8 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api/client';
-import { useProfile } from '@/hooks/useProfile';
-import { useRouter } from 'next/navigation';
 import {
   Search,
   RefreshCw,
@@ -16,11 +14,9 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { exportToCSV } from '@/lib/export/exportUtils';
-import { usePermissions } from '@/hooks/usePermissions';
 import PageGuard from '@/components/PageGuard';
 import { AcademicBackground } from '@/components/Academic/AcademicBackground';
 import Link from 'next/link';
-import { Icons } from '@/components/ui/Icons';
 
 interface AuditLog {
   id: string;
@@ -72,9 +68,6 @@ export default function AuditLogsPage() {
 }
 
 function AuditLogsContent() {
-  const { profile, loading: profileLoading } = useProfile();
-  const { isAdmin } = usePermissions();
-  const router = useRouter();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -110,10 +103,8 @@ function AuditLogsContent() {
   };
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchLogs();
-    }
-  }, [isAdmin, page, actionFilter, resourceFilter]);
+    fetchLogs();
+  }, [page, actionFilter, resourceFilter]);
 
   const handleExport = () => {
     const exportData = logs.map((log) => ({

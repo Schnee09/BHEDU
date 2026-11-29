@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useProfile } from '@/hooks/useProfile';
 import { apiFetch } from '@/lib/api/client';
 import {
   BookOpen,
@@ -10,18 +9,16 @@ import {
   Trash2,
   RefreshCw,
   Search,
-  ShieldAlert,
   X,
   Save,
   LayoutGrid,
   List as ListIcon,
   CheckCircle2,
   PauseCircle,
-  MoreVertical,
-  FileText,
 } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/hooks/useToast';
+import PageGuard from '@/components/PageGuard';
 
 interface Subject {
   id: string;
@@ -32,7 +29,14 @@ interface Subject {
 }
 
 export default function SubjectManagementPage() {
-  const { profile, loading: profileLoading } = useProfile();
+  return (
+    <PageGuard permissions="subjects.view">
+      <SubjectManagementContent />
+    </PageGuard>
+  );
+}
+
+function SubjectManagementContent() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,7 +58,8 @@ export default function SubjectManagementPage() {
     inactive: subjects.filter((s) => !s.is_active).length,
   };
 
-  const { isStaff } = usePermissions();
+  const { can } = usePermissions();
+  const canManageSubjects = can('subjects.manage');
   const toast = useToast();
 
   const fetchSubjects = async () => {
@@ -182,22 +187,6 @@ export default function SubjectManagementPage() {
     }
   };
 
-  if (!isStaff && !profileLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <ShieldAlert className="w-12 h-12 text-amber-500 mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-            Không có quyền truy cập
-          </h1>
-          <p className="text-gray-500">
-            Bạn không có quyền quản lý môn học. Vui lòng liên hệ quản trị viên.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-transparent relative overflow-x-hidden">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-8 relative z-10">
@@ -207,13 +196,15 @@ export default function SubjectManagementPage() {
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Quản lý Môn học</h1>
             <p className="mt-1 text-gray-600 dark:text-gray-400">Thiết lập môn học và hệ số điểm</p>
           </div>
-          <button
-            onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/20"
-          >
-            <Plus className="w-4 h-4" />
-            Thêm môn học
-          </button>
+          {canManageSubjects && (
+            <button
+              onClick={() => handleOpenModal()}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/20"
+            >
+              <Plus className="w-4 h-4" />
+              Thêm môn học
+            </button>
+          )}
         </div>
 
         {/* Stats Bar */}
@@ -363,6 +354,7 @@ export default function SubjectManagementPage() {
                           <div className="flex justify-center">
                             <button
                               onClick={() => toggleActive(subject)}
+                              disabled={!canManageSubjects}
                               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
                                 subject.is_active
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/50'
@@ -377,22 +369,24 @@ export default function SubjectManagementPage() {
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                              onClick={() => handleOpenModal(subject)}
-                              className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40 dark:hover:text-blue-400 rounded-xl transition-all"
-                              title="Chỉnh sửa"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(subject.id)}
-                              className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/40 rounded-xl transition-all"
-                              title="Xóa"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                          {canManageSubjects && (
+                            <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button
+                                onClick={() => handleOpenModal(subject)}
+                                className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40 dark:hover:text-blue-400 rounded-xl transition-all"
+                                title="Chỉnh sửa"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(subject.id)}
+                                className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/40 rounded-xl transition-all"
+                                title="Xóa"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -428,20 +422,22 @@ export default function SubjectManagementPage() {
                       >
                         <BookOpen className="w-6 h-6" />
                       </div>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => handleOpenModal(subject)}
-                          className="p-2 text-gray-500 hover:text-blue-600 hover:bg-white dark:hover:bg-gray-800 rounded-lg shadow-sm transition-all"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(subject.id)}
-                          className="p-2 text-gray-500 hover:text-red-600 hover:bg-white dark:hover:bg-gray-800 rounded-lg shadow-sm transition-all"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                      {canManageSubjects && (
+                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => handleOpenModal(subject)}
+                            className="p-2 text-gray-500 hover:text-blue-600 hover:bg-white dark:hover:bg-gray-800 rounded-lg shadow-sm transition-all"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(subject.id)}
+                            className="p-2 text-gray-500 hover:text-red-600 hover:bg-white dark:hover:bg-gray-800 rounded-lg shadow-sm transition-all"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-1">
@@ -460,6 +456,7 @@ export default function SubjectManagementPage() {
                       </p>
                       <button
                         onClick={() => toggleActive(subject)}
+                        disabled={!canManageSubjects}
                         className={`w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all ${
                           subject.is_active
                             ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400'
@@ -480,7 +477,7 @@ export default function SubjectManagementPage() {
         </div>
 
         {/* Create/Edit Modal */}
-        {showModal && (
+        {canManageSubjects && showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div
               className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
