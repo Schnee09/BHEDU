@@ -4,20 +4,12 @@ import { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks/useToast';
 import { AcademicBackground } from '@/components/Academic/AcademicBackground';
-import {
-  Award,
-  Plus,
-  Edit3,
-  Trash2,
-  CheckCircle2,
-  Search,
-  RefreshCw,
-  Sparkles,
-} from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Award, Plus, Edit3, Trash2, CheckCircle2, Search, RefreshCw } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface GradeEntry {
   letter: string;
@@ -45,6 +37,8 @@ const DEFAULT_SCALE: GradeEntry[] = [
 
 export default function GradingScalesPage() {
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManage = can('grades.manage');
   const [scales, setScales] = useState<GradingScale[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -63,7 +57,7 @@ export default function GradingScalesPage() {
     fetchScales();
   }, []);
 
-  const fetchScales = async () => {
+  async function fetchScales() {
     try {
       setLoading(true);
       const response = await apiFetch('/api/admin/grading-scales');
@@ -75,9 +69,11 @@ export default function GradingScalesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleOpenAdd = () => {
+    if (!canManage) return;
+
     setEditingScale(null);
     setFormData({
       name: 'Thang điểm chuẩn',
@@ -89,6 +85,8 @@ export default function GradingScalesPage() {
   };
 
   const handleOpenEdit = (scale: GradingScale) => {
+    if (!canManage) return;
+
     setEditingScale(scale);
     setFormData({
       name: scale.name,
@@ -100,6 +98,8 @@ export default function GradingScalesPage() {
   };
 
   const handleAddLevel = () => {
+    if (!canManage) return;
+
     setFormData((prev) => ({
       ...prev,
       scale: [...prev.scale, { letter: 'Mới', min: 0, max: 10, description: 'Mức điểm', gpa: 0 }],
@@ -107,6 +107,8 @@ export default function GradingScalesPage() {
   };
 
   const handleRemoveLevel = (index: number) => {
+    if (!canManage) return;
+
     setFormData((prev) => ({
       ...prev,
       scale: prev.scale.filter((_, i) => i !== index),
@@ -114,6 +116,8 @@ export default function GradingScalesPage() {
   };
 
   const handleUpdateLevel = (index: number, field: keyof GradeEntry, val: any) => {
+    if (!canManage) return;
+
     setFormData((prev) => ({
       ...prev,
       scale: prev.scale.map((lvl, i) => (i === index ? { ...lvl, [field]: val } : lvl)),
@@ -122,6 +126,8 @@ export default function GradingScalesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
+
     if (!formData.name.trim()) return;
 
     setSubmitting(true);
@@ -146,7 +152,7 @@ export default function GradingScalesPage() {
 
       setShowModal(false);
       fetchScales();
-    } catch (error) {
+    } catch {
       toast.error('Thất bại', 'Lỗi khi lưu thang điểm');
     } finally {
       setSubmitting(false);
@@ -154,6 +160,8 @@ export default function GradingScalesPage() {
   };
 
   const handleDelete = async (id: string, name: string) => {
+    if (!canManage) return;
+
     if (!confirm(`Bạn có chắc chắn muốn xóa thang điểm "${name}"?`)) return;
 
     try {
@@ -163,12 +171,14 @@ export default function GradingScalesPage() {
       if (!response.ok) throw new Error('Failed to delete');
       toast.success('Đã xóa', `Đã xóa thang điểm "${name}"`);
       fetchScales();
-    } catch (error) {
+    } catch {
       toast.error('Lỗi', 'Không thể xóa thang điểm này');
     }
   };
 
   const handleSetDefault = async (scale: GradingScale) => {
+    if (!canManage) return;
+
     try {
       const response = await apiFetch(`/api/admin/grading-scales/${scale.id}`, {
         method: 'PATCH',
@@ -178,7 +188,7 @@ export default function GradingScalesPage() {
       if (!response.ok) throw new Error('Failed to set default');
       toast.success('Thành công', `Đã đặt "${scale.name}" làm thang điểm mặc định`);
       fetchScales();
-    } catch (error) {
+    } catch {
       toast.error('Lỗi', 'Không thể đặt làm mặc định');
     }
   };
@@ -218,12 +228,14 @@ export default function GradingScalesPage() {
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
             </div>
 
-            <button
-              onClick={handleOpenAdd}
-              className="h-11 px-6 bg-stone-900 dark:bg-amber-600 hover:bg-stone-800 dark:hover:bg-amber-500 text-white rounded-2xl font-black uppercase tracking-widest text-[11px] transition-all shadow-lg flex items-center gap-2 shrink-0"
-            >
-              <Plus className="w-4 h-4" /> Thêm thang điểm
-            </button>
+            {canManage && (
+              <button
+                onClick={handleOpenAdd}
+                className="h-11 px-6 bg-stone-900 dark:bg-amber-600 hover:bg-stone-800 dark:hover:bg-amber-500 text-white rounded-2xl font-black uppercase tracking-widest text-[11px] transition-all shadow-lg flex items-center gap-2 shrink-0"
+              >
+                <Plus className="w-4 h-4" /> Thêm thang điểm
+              </button>
+            )}
           </div>
         </div>
 
@@ -281,14 +293,14 @@ export default function GradingScalesPage() {
                           <span className="px-3 py-1 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-black uppercase tracking-widest rounded-full border border-blue-500/30 flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Mặc định
                           </span>
-                        ) : (
+                        ) : canManage ? (
                           <button
                             onClick={() => handleSetDefault(scale)}
                             className="px-3 py-1 bg-stone-100 dark:bg-white/5 hover:bg-blue-500/10 hover:text-blue-500 text-stone-400 text-[10px] font-black uppercase tracking-widest rounded-full transition-colors"
                           >
                             Đặt mặc định
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
 
@@ -329,22 +341,24 @@ export default function GradingScalesPage() {
                     <span className="text-[11px] font-mono text-stone-400">
                       {levels.length} bậc xếp loại
                     </span>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleOpenEdit(scale)}
-                        className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-amber-500/10 hover:text-amber-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" /> Sửa
-                      </button>
-                      {!isDefault && (
+                    {canManage && (
+                      <div className="flex gap-2">
                         <button
-                          onClick={() => handleDelete(scale.id, scale.name)}
-                          className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-rose-500/10 hover:text-rose-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5"
+                          onClick={() => handleOpenEdit(scale)}
+                          className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-amber-500/10 hover:text-amber-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5"
                         >
-                          <Trash2 className="w-3.5 h-3.5" /> Xóa
+                          <Edit3 className="w-3.5 h-3.5" /> Sửa
                         </button>
-                      )}
-                    </div>
+                        {!isDefault && (
+                          <button
+                            onClick={() => handleDelete(scale.id, scale.name)}
+                            className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-rose-500/10 hover:text-rose-500 text-stone-600 dark:text-stone-300 font-bold transition-colors flex items-center gap-1.5"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Xóa
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -362,7 +376,7 @@ export default function GradingScalesPage() {
         )}
 
         {/* Modal Form */}
-        <Dialog open={showModal} onOpenChange={setShowModal}>
+        <Dialog open={canManage && showModal} onOpenChange={setShowModal}>
           <DialogContent className="sm:max-w-[640px] rounded-[36px] border border-stone-200 dark:border-white/10 bg-white dark:bg-stone-900 shadow-2xl p-0 overflow-hidden max-h-[90vh] flex flex-col">
             <form onSubmit={handleSubmit} className="flex flex-col h-full overflow-hidden">
               <div className="p-8 pb-6 border-b border-stone-100 dark:border-white/5 bg-stone-50/50 dark:bg-white/[0.02] shrink-0">
