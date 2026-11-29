@@ -49,7 +49,7 @@ export function UserMenu({
   profile,
   initials,
 }: UserMenuProps) {
-  const { can, isAdmin, isOwner } = usePermissions();
+  const { can } = usePermissions();
   const { theme, setTheme } = useCustomization();
   const [imgError, setImgError] = useState(false);
 
@@ -261,21 +261,23 @@ export function UserMenu({
             </div>
 
             {/* System Settings section */}
-            {(isAdmin || isOwner || can('system.settings')) && (
+            {(can('system.settings') || can('permissions.manage')) && (
               <div className="p-2 border-t border-stone-200 dark:border-stone-800 space-y-0.5 bg-white dark:bg-[#14120E]">
                 <p className="px-3 text-[10px] font-black uppercase tracking-widest text-stone-400">
                   Quản trị & Cấu hình
                 </p>
-                <Link
-                  href="/dashboard/settings"
-                  onClick={onClose}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-2xl hover:bg-stone-100 dark:hover:bg-[#1F1C17] transition-all text-xs font-bold text-stone-800 dark:text-stone-200 group press-effect"
-                >
-                  <div className="p-2 rounded-xl bg-stone-100 dark:bg-[#221F19] group-hover:bg-amber-500 group-hover:text-white transition-colors">
-                    <Settings className="w-3.5 h-3.5" />
-                  </div>
-                  <span>Cài đặt trung tâm</span>
-                </Link>
+                {can('system.settings') && (
+                  <Link
+                    href="/dashboard/settings"
+                    onClick={onClose}
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-2xl hover:bg-stone-100 dark:hover:bg-[#1F1C17] transition-all text-xs font-bold text-stone-800 dark:text-stone-200 group press-effect"
+                  >
+                    <div className="p-2 rounded-xl bg-stone-100 dark:bg-[#221F19] group-hover:bg-amber-500 group-hover:text-white transition-colors">
+                      <Settings className="w-3.5 h-3.5" />
+                    </div>
+                    <span>Cài đặt trung tâm</span>
+                  </Link>
+                )}
 
                 {can('permissions.manage') && (
                   <Link

@@ -23,7 +23,6 @@ import {
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useCustomization } from '@/contexts/CustomizationContext';
 import { useNotifications } from '@/hooks/useNotifications';
 import { SearchModal } from './header/SearchModal';
 import { NotificationsPanel } from './header/NotificationsPanel';
@@ -49,7 +48,6 @@ interface HeaderProps {
 export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: HeaderProps) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
-  const { accentColor } = useCustomization();
   const { can, isAdmin, isOwner, isStaff, isTeacher, isStudent, isParent } = usePermissions();
   const { notifications, unreadCount, markAllAsRead, markAsRead, deleteNotification } =
     useNotifications(profile?.id);
@@ -120,7 +118,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           category: 'Học vụ & Đào tạo',
           icon: CheckIcon,
           href: routes.attendance.list(),
-          show: can('attendance.mark') || isTeacher || isAdmin || isOwner,
+          show: can('attendance.mark'),
         },
         {
           label: 'Nhập điểm học tập',
@@ -146,7 +144,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           category: 'Tài chính & Học phí',
           icon: BanknotesIcon,
           href: '/dashboard/finance',
-          show: can('finance.manage') || isAdmin || isOwner,
+          show: can('finance.manage'),
         },
 
         // Dạy kèm & Tương tác
@@ -156,7 +154,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           category: 'Tương tác & Lịch dạy',
           icon: MegaphoneIcon,
           href: '/dashboard/admin/announcements',
-          show: can('announcements.manage') || isAdmin || isOwner,
+          show: can('announcements.manage'),
         },
         {
           label: 'Lịch dạy kèm Gia sư',
@@ -164,7 +162,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           category: 'Tương tác & Lịch dạy',
           icon: BookOpenIcon,
           href: '/dashboard/tutoring/schedule',
-          show: can('tutoring.sessions.view') || isTeacher,
+          show: can('tutoring.sessions.view'),
         },
 
         // Dành cho Học sinh / Phụ huynh
@@ -185,7 +183,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           show: isParent,
         },
       ].filter((action) => action.show),
-    [isStudent, can, isParent, isTeacher, isAdmin, isOwner]
+    [isStudent, can, isParent]
   );
 
   return (
