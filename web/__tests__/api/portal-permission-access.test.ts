@@ -10,6 +10,10 @@ import { GET as getStudentClasses } from '@/app/api/student/classes/route';
 import { GET as getStudentAttendance } from '@/app/api/student/attendance/route';
 import { GET as getStudentGrades } from '@/app/api/student/grades/route';
 import { GET as getParentLinks, POST as createParentLink } from '@/app/api/parent/links/route';
+import { GET as getTeacherRecentGrades } from '@/app/api/teacher/grades/recent/route';
+import { GET as getTeacherClassStudents } from '@/app/api/teacher/classes/[classId]/students/route';
+import { GET as getChildRecentGrades } from '@/app/api/parent/child/[id]/grades-recent/route';
+import { GET as getChildAttendanceToday } from '@/app/api/parent/child/[id]/attendance-today/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { NextRequest } from 'next/server';
 
@@ -45,6 +49,10 @@ describe('portal endpoint permissions', () => {
     ['student grades', getStudentGrades, 'grades.view', 'GET'],
     ['parent links', getParentLinks, 'parent.view_students', 'GET'],
     ['parent link request', createParentLink, 'parent.link_student', 'POST'],
+    ['teacher recent grades', getTeacherRecentGrades, 'grades.view', 'GET'],
+    ['teacher class students', getTeacherClassStudents, 'classes.view', 'GET'],
+    ['child recent grades', getChildRecentGrades, 'grades.view', 'GET'],
+    ['child attendance today', getChildAttendanceToday, 'attendance.view', 'GET'],
   ] as const)(
     'requires the effective permission for %s',
     async (_name, handler, permission, method) => {

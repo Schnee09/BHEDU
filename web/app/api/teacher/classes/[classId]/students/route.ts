@@ -10,16 +10,19 @@ export const dynamic = 'force-dynamic';
  *
  * Returns a list of students enrolled in a specific class
  */
-export const GET = createGetHandler({ allowedRoles: ['teacher'] }, async ({ params, user }) => {
-  const { classId } = params as { classId: string };
+export const GET = createGetHandler(
+  { allowedRoles: ['teacher'], permission: 'classes.view' },
+  async ({ params, user }) => {
+    const { classId } = params as { classId: string };
 
-  // Verify teacher ownership first
-  const classData = await classService.getClassById(classId);
-  if (classData.teacher_id !== user.id) {
-    throw new ForbiddenError('You are not assigned to this class');
+    // Verify teacher ownership first
+    const classData = await classService.getClassById(classId);
+    if (classData.teacher_id !== user.id) {
+      throw new ForbiddenError('You are not assigned to this class');
+    }
+
+    const students = await classService.getClassStudents(classId);
+
+    return apiSuccess(students);
   }
-
-  const students = await classService.getClassStudents(classId);
-
-  return apiSuccess(students);
-});
+);
