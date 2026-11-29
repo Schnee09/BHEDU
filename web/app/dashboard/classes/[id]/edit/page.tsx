@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks';
 import { usePermissions } from '@/hooks/usePermissions';
+import PageGuard from '@/components/PageGuard';
 import { ToastContainer } from '@/components/ui/Toast';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -211,6 +212,14 @@ function TextInput({
 }
 
 export default function EditClassPage() {
+  return (
+    <PageGuard permissions={['classes.view', 'classes.manage', 'users.view']} requireAll>
+      <EditClassContent />
+    </PageGuard>
+  );
+}
+
+function EditClassContent() {
   const params = useParams();
   const router = useRouter();
   const toast = useToast();

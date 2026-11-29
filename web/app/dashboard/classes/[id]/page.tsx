@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { getDisplayName } from '@/lib/utils/names';
 import { usePermissions, PermissionGuard } from '@/hooks/usePermissions';
+import PageGuard from '@/components/PageGuard';
 
 interface ClassDetail {
   id: string;
@@ -78,6 +79,14 @@ interface ClassDetail {
 }
 
 export default function ClassDetailPage() {
+  return (
+    <PageGuard permissions="classes.view">
+      <ClassDetailContent />
+    </PageGuard>
+  );
+}
+
+function ClassDetailContent() {
   const params = useParams();
   const router = useRouter();
   const classId = params.id as string;
