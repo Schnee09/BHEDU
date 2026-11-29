@@ -63,7 +63,9 @@ export default function AttendancePageGuarded() {
 function AttendancePage() {
   const { t, locale } = useI18n();
   const { profile, loading: isProfileLoading } = useProfile();
-  const { isStudent, isTeacher, isAdmin, isStaff } = usePermissions();
+  const { can, isStudent } = usePermissions();
+  const canMark = can('attendance.mark');
+  const canViewReports = can('attendance.reports');
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [stats, setStats] = useState<AttendanceStats>({
     totalDays: 0,
@@ -121,12 +123,12 @@ function AttendancePage() {
   useEffect(() => {
     if (isStudent && profile) {
       fetchAttendance();
-    } else if ((isTeacher || isStaff || isAdmin) && profile) {
+    } else if ((canMark || canViewReports) && profile) {
       loadTeacherContext();
     }
-  }, [isStudent, isTeacher, isStaff, isAdmin, profile, fetchAttendance]);
+  }, [isStudent, canMark, canViewReports, profile, fetchAttendance]);
 
-  const loadTeacherContext = async () => {
+  async function loadTeacherContext() {
     try {
       setLoading(true);
       const res = await apiFetch('/api/classes/my-classes');
@@ -143,7 +145,7 @@ function AttendancePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   if (isProfileLoading || (isStudent && loading)) {
     return (
@@ -446,6 +448,7 @@ function AttendancePage() {
       href: routes.attendance.mark(),
       icon: PresentationChartLineIcon,
       color: 'text-emerald-600 bg-emerald-500/10 border-emerald-500/20',
+      show: canMark,
     },
     {
       title: t('attendance.dashboard.reports'),
@@ -453,6 +456,7 @@ function AttendancePage() {
       href: routes.attendance.reports(),
       icon: ChartBarIcon,
       color: 'text-amber-600 bg-amber-500/10 border-amber-500/20',
+      show: canViewReports,
     },
     {
       title: t('attendance.dashboard.history'),
@@ -460,8 +464,9 @@ function AttendancePage() {
       href: '/dashboard/attendance/history',
       icon: ClockIcon,
       color: 'text-blue-600 bg-blue-500/10 border-blue-500/20',
+      show: true,
     },
-  ];
+  ].filter((section) => section.show);
 
   return (
     <div className="min-h-screen bg-transparent py-4 sm:py-8 px-3 sm:px-6 lg:px-10 pb-28 md:pb-12">
@@ -505,7 +510,7 @@ function AttendancePage() {
         </div>
 
         {/* Teacher Recent Activity */}
-        {(isTeacher || isStaff || isAdmin) && recentClasses.length > 0 && (
+        {canMark && recentClasses.length > 0 && (
           <div className="space-y-4 sm:space-y-6">
             <h2 className="text-base sm:text-lg font-black text-stone-900 dark:text-white tracking-tight flex items-center gap-2.5 px-1">
               <ClipboardDocumentCheckIcon className="w-5 h-5 text-emerald-500" />
