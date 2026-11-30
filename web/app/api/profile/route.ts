@@ -29,7 +29,6 @@ const profileUpdateSchema = z
     personal_email: z
       .union([z.string().trim().email().max(254), z.literal(''), z.null()])
       .optional(),
-    photo_url: z.union([z.string().url().max(2048), z.literal(''), z.null()]).optional(),
   })
   .strict();
 
@@ -141,16 +140,8 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const {
-      full_name,
-      first_name,
-      last_name,
-      phone,
-      address,
-      date_of_birth,
-      personal_email,
-      photo_url,
-    } = parsed.data;
+    const { full_name, first_name, last_name, phone, address, date_of_birth, personal_email } =
+      parsed.data;
 
     // 3. Build safe payload — never touch id, role, email, user_id directly
     const updatePayload: Record<string, unknown> = {
@@ -161,7 +152,6 @@ export async function PATCH(request: Request) {
       address: address || null,
       date_of_birth: date_of_birth || null,
       personal_email: personal_email || null,
-      photo_url: photo_url || null,
       updated_at: new Date().toISOString(),
     };
 
