@@ -1,7 +1,7 @@
 import { apiPaginated, createGetHandler } from '@/lib/api';
-import { gradeService } from '@/lib/services';
 import { GradeRepository } from '@/lib/repositories/GradeRepository';
 import { createServiceClient } from '@/lib/supabase/server';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,8 +19,11 @@ export const GET = createGetHandler(
 
     const filters = {
       student_id: user.id,
-      page: Number(searchParams.get('page')) || 1,
-      pageSize: Number(searchParams.get('pageSize')) || Number(searchParams.get('limit')) || 50,
+      page: parseBoundedInteger(searchParams.get('page'), { defaultValue: 1, max: 10_000 }),
+      pageSize: parseBoundedInteger(searchParams.get('pageSize') ?? searchParams.get('limit'), {
+        defaultValue: 50,
+        max: 100,
+      }),
       subject_id: searchParams.get('subjectId') || undefined,
       semester: searchParams.get('semester') || undefined,
     };
