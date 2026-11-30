@@ -1,38 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
+import { getAuthContext } from '@/lib/auth/guard';
 
 export async function GET(request: NextRequest) {
   try {
-    const authSupabase = await createClientFromRequest(request);
-
-    // Get current user
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+    }
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
     const serviceSupabase = createServiceClient();
-
-    // 1. Get profile.id for this user
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile && user.email) {
-      const byEmail = await serviceSupabase
-        .from('profiles')
-        .select('id')
-        .eq('email', user.email)
-        .maybeSingle();
-      profile = byEmail.data;
-    }
-
-    const profileId = profile?.id || user.id;
+    const profileId = auth.profile.id;
+    const authUserId = auth.user.id;
 
     const { searchParams } = new URL(request.url);
     const parsedLimit = Number(searchParams.get('limit') || '20');
@@ -47,7 +29,7 @@ export async function GET(request: NextRequest) {
     let query = serviceSupabase
       .from('notifications')
       .select('*', { count: 'exact' })
-      .or(`user_id.eq.${profileId},user_id.eq.${user.id}`)
+      .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -85,42 +67,23 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const authSupabase = await createClientFromRequest(request);
-
-    // Get current user
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+    }
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
     const serviceSupabase = createServiceClient();
-
-    // 1. Get profile.id for this user
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile && user.email) {
-      const byEmail = await serviceSupabase
-        .from('profiles')
-        .select('id')
-        .eq('email', user.email)
-        .maybeSingle();
-      profile = byEmail.data;
-    }
-
-    const profileId = profile?.id || user.id;
+    const profileId = auth.profile.id;
+    const authUserId = auth.user.id;
 
     // Mark all as read for user
     const { error } = await serviceSupabase
       .from('notifications')
       .update({ is_read: true })
-      .or(`user_id.eq.${profileId},user_id.eq.${user.id}`)
+      .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`)
       .eq('is_read', false);
 
     if (error) {
