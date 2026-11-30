@@ -4,42 +4,32 @@
  * Updated: 2025-12-05
  */
 
-import { NextResponse } from 'next/server'
-import { createClientFromRequest } from '@/lib/supabase/server'
-import { handleApiError, AuthenticationError } from '@/lib/api/errors'
-import { logger } from '@/lib/logger'
+import { NextResponse } from 'next/server';
+import { handleApiError, AuthenticationError, AuthorizationError } from '@/lib/api/errors';
+import { getAuthContext } from '@/lib/auth/guard';
 
 export async function GET(request: Request) {
   try {
-    const supabase = createClientFromRequest(request)
-    
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      throw new AuthenticationError('Not authenticated')
+    const auth = await getAuthContext(request);
+    if (!auth.profile || !auth.user) {
+      throw new AuthenticationError(auth.reason || 'Not authenticated');
     }
-
-    // Get profile info
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    if (profileError) {
-      logger.error('Error fetching profile:', profileError)
-      throw new Error(`Failed to fetch profile: ${profileError.message}`)
+    if (!auth.authorized) {
+      throw new AuthorizationError(auth.reason || 'Forbidden');
     }
 
     return NextResponse.json({
       success: true,
       user: {
-        id: user.id,
-        email: user.email,
-        ...profile
-      }
-    })
+        id: auth.profile.id,
+        auth_user_id: auth.user.id,
+        email: auth.profile.email || auth.user.email,
+        full_name: auth.profile.full_name,
+        role: auth.role,
+        is_active: auth.profile.is_active,
+      },
+    });
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error);
   }
 }
