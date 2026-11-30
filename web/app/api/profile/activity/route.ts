@@ -1,38 +1,21 @@
 import { NextResponse } from 'next/server';
-import { createServiceClient, createClientFromRequest } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
+import { getAuthContext } from '@/lib/auth/guard';
 
 export async function GET(request: Request) {
   try {
-    const authSupabase = createClientFromRequest(request);
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Not authenticated' }, { status: 401 });
+    }
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
     const serviceSupabase = createServiceClient();
-
-    // 1. Get profile.id for this auth user
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile && user.email) {
-      const byEmail = await serviceSupabase
-        .from('profiles')
-        .select('id')
-        .eq('email', user.email)
-        .maybeSingle();
-      profile = byEmail.data;
-    }
-
-    const profileId = profile?.id || user.id;
+    const profileId = auth.profile.id;
+    const userEmail = auth.user.email;
 
     // 2. Query audit logs matching profileId or email
     let query = serviceSupabase
@@ -41,8 +24,8 @@ export async function GET(request: Request) {
       .order('created_at', { ascending: false })
       .limit(10);
 
-    if (user.email) {
-      query = query.or(`user_id.eq.${profileId},user_email.eq.${user.email}`);
+    if (userEmail) {
+      query = query.or(`user_id.eq.${profileId},user_email.eq.${userEmail}`);
     } else {
       query = query.eq('user_id', profileId);
     }
@@ -50,7 +33,10 @@ export async function GET(request: Request) {
     const { data: logs, error } = await query;
 
     if (error) {
-      logger.error('Failed to fetch profile activities from database', { error, userId: user.id });
+      logger.error('Failed to fetch profile activities from database', {
+        error,
+        userId: auth.user.id,
+      });
       return NextResponse.json({ data: [] });
     }
 
