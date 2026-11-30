@@ -2,12 +2,13 @@
  * @jest-environment node
  */
 import { GET } from '@/app/api/sidebar/badge-counts/route';
+import { getAuthContext } from '@/lib/auth/guard';
 import { resolveServerPermission } from '@/lib/auth/permissionResolver';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 
+jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/auth/permissionResolver', () => ({ resolveServerPermission: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({
-  createClientFromRequest: jest.fn(),
   createServiceClient: jest.fn(),
 }));
 
@@ -16,18 +17,6 @@ function request() {
 }
 
 function setupServiceClient() {
-  const profileQuery: any = {
-    select: jest.fn(),
-    eq: jest.fn(),
-    maybeSingle: jest.fn(),
-  };
-  profileQuery.select.mockReturnValue(profileQuery);
-  profileQuery.eq.mockReturnValue(profileQuery);
-  profileQuery.maybeSingle.mockResolvedValue({
-    data: { id: 'staff-1', role: 'staff' },
-    error: null,
-  });
-
   const notificationQuery: any = {
     select: jest.fn(),
     or: jest.fn(),
@@ -45,7 +34,6 @@ function setupServiceClient() {
   parentLinkQuery.eq.mockResolvedValue({ count: 3, error: null });
 
   const from = jest.fn((table: string) => {
-    if (table === 'profiles') return profileQuery;
     if (table === 'notifications') return notificationQuery;
     if (table === 'parent_student_links') return parentLinkQuery;
     throw new Error(`Unexpected table: ${table}`);
@@ -57,14 +45,12 @@ function setupServiceClient() {
 describe('GET /api/sidebar/badge-counts permissions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(createClientFromRequest).mockReturnValue({
-      auth: {
-        getUser: jest.fn().mockResolvedValue({
-          data: { user: { id: 'auth-1', email: 'staff@example.com' } },
-          error: null,
-        }),
-      },
-    } as any);
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'staff-1' },
+      role: 'staff',
+      user: { id: 'auth-1', email: 'staff@example.com' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
   });
 
   it('shows pending parent links to a custom role with the effective permission', async () => {
@@ -92,5 +78,21 @@ describe('GET /api/sidebar/badge-counts permissions', () => {
 
     expect(response.status).toBe(200);
     expect(from).not.toHaveBeenCalledWith('parent_student_links');
+  });
+
+  it('rejects a disabled profile before creating the service client', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: false,
+      profile: { id: 'staff-1', is_active: false },
+      role: 'staff',
+      user: { id: 'auth-1' },
+      reason: 'Unauthorized: account disabled',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await GET(request());
+
+    expect(response.status).toBe(403);
+    expect(createServiceClient).not.toHaveBeenCalled();
+    expect(resolveServerPermission).not.toHaveBeenCalled();
   });
 });

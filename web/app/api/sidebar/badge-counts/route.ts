@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { resolveServerPermission } from '@/lib/auth/permissionResolver';
+import { getAuthContext } from '@/lib/auth/guard';
 
 /**
  * GET /api/sidebar/badge-counts
@@ -13,39 +14,22 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = createClientFromRequest(request);
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+    }
+    if (!auth.authorized || !auth.role || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
-    // Fetch profile to determine role
     const serviceClient = createServiceClient();
-    let { data: profile } = await serviceClient
-      .from('profiles')
-      .select('id, role')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile) {
-      const result = await serviceClient
-        .from('profiles')
-        .select('id, role')
-        .eq('id', user.id)
-        .maybeSingle();
-      profile = result.data;
-    }
-
-    const role = profile?.role ?? '';
-
-    const profileId = profile?.id || user.id;
-    const canApproveParentLinks = profile
-      ? await resolveServerPermission(profileId, role, 'parent_links.approve')
-      : false;
+    const profileId = auth.profile.id;
+    const authUserId = auth.user.id;
+    const canApproveParentLinks = await resolveServerPermission(
+      profileId,
+      auth.role,
+      'parent_links.approve'
+    );
 
     // Run actionable badge queries in parallel for minimum latency
     const [notificationsResult, parentLinksResult] = await Promise.allSettled([
@@ -53,7 +37,7 @@ export async function GET(request: NextRequest) {
       serviceClient
         .from('notifications')
         .select('*', { count: 'exact', head: true })
-        .or(`user_id.eq.${profileId},user_id.eq.${user.id}`)
+        .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`)
         .eq('is_read', false),
 
       // 2. Pending parent links for users with the effective approval permission.
