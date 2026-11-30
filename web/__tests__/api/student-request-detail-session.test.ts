@@ -3,12 +3,12 @@
  */
 import { PATCH } from '@/app/api/requests/[id]/route';
 import { getAuthContext } from '@/lib/auth/guard';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { studentRequestRepository } from '@/lib/repositories/StudentRequestRepository';
+import { studentRequestService } from '@/lib/services/StudentRequestService';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({
-  createClientFromRequest: jest.fn(),
   createServiceClient: jest.fn(),
 }));
 jest.mock('@/lib/repositories/StudentRequestRepository', () => ({
@@ -19,6 +19,10 @@ jest.mock('@/lib/services/StudentRequestService', () => ({
 }));
 
 describe('student request detail session validation', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('rejects an inactive profile before reading the request', async () => {
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: false,
@@ -34,8 +38,43 @@ describe('student request detail session validation', () => {
     );
 
     expect(response.status).toBe(403);
-    expect(createClientFromRequest).not.toHaveBeenCalled();
     expect(createServiceClient).not.toHaveBeenCalled();
     expect(studentRequestRepository.findById).not.toHaveBeenCalled();
+  });
+
+  it('allows a student to cancel their own pending request using the guarded identity', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'student-1', role: 'student' },
+      role: 'student',
+      user: { id: 'auth-1' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(createServiceClient).mockReturnValue({} as never);
+    jest.mocked(studentRequestRepository.findById).mockResolvedValue({
+      id: 'request-1',
+      student_id: 'student-1',
+      parent_id: null,
+      class_id: null,
+      status: 'pending',
+    } as never);
+    jest.mocked(studentRequestService.reviewRequest).mockResolvedValue({
+      id: 'request-1',
+      status: 'cancelled',
+    } as never);
+
+    const response = await PATCH(
+      new Request('http://localhost/api/requests/request-1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'cancelled' }),
+      }),
+      { params: Promise.resolve({ id: 'request-1' }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(studentRequestService.reviewRequest).toHaveBeenCalledWith(
+      'request-1',
+      expect.objectContaining({ status: 'cancelled', reviewer_id: 'student-1' })
+    );
   });
 });
