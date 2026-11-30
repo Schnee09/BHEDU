@@ -5,7 +5,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { studentRequestRepository } from '@/lib/repositories/StudentRequestRepository';
 import { studentRequestService } from '@/lib/services/StudentRequestService';
 import { canSubmitStudentRequest } from '@/lib/auth/studentRequestAccess';
@@ -120,16 +120,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
-    const supabase = createClientFromRequest(request as any);
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const body = await request.json();
     const parsed = createRequestSchema.safeParse(body);
 
@@ -141,20 +131,7 @@ export async function POST(request: Request) {
     }
 
     const serviceSupabase = createServiceClient();
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id, user_id, role, full_name')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile) {
-      const result = await serviceSupabase
-        .from('profiles')
-        .select('id, user_id, role, full_name')
-        .eq('id', user.id)
-        .maybeSingle();
-      profile = result.data;
-    }
+    const profile = auth.profile;
 
     if (!profile) {
       return NextResponse.json({ error: 'Profile not found' }, { status: 404 });

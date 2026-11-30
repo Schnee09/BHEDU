@@ -3,18 +3,20 @@
  */
 import { GET, POST } from '@/app/api/requests/route';
 import { getAuthContext } from '@/lib/auth/guard';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { studentRequestRepository } from '@/lib/repositories/StudentRequestRepository';
+import { studentRequestService } from '@/lib/services/StudentRequestService';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({
-  createClientFromRequest: jest.fn(),
   createServiceClient: jest.fn(),
 }));
 jest.mock('@/lib/repositories/StudentRequestRepository', () => ({
   studentRequestRepository: { findRequests: jest.fn() },
 }));
-jest.mock('@/lib/services/StudentRequestService', () => ({ studentRequestService: {} }));
+jest.mock('@/lib/services/StudentRequestService', () => ({
+  studentRequestService: { submitRequest: jest.fn() },
+}));
 
 const classQuery = { select: jest.fn(), eq: jest.fn() };
 
@@ -98,7 +100,6 @@ describe('GET /api/requests role scope', () => {
     const response = await GET(request());
 
     expect(response.status).toBe(403);
-    expect(createClientFromRequest).not.toHaveBeenCalled();
     expect(createServiceClient).not.toHaveBeenCalled();
     expect(studentRequestRepository.findRequests).not.toHaveBeenCalled();
   });
@@ -115,7 +116,37 @@ describe('GET /api/requests role scope', () => {
     const response = await POST(new Request('http://localhost/api/requests', { method: 'POST' }));
 
     expect(response.status).toBe(403);
-    expect(createClientFromRequest).not.toHaveBeenCalled();
     expect(createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('submits a request using the identity already validated by the guard', async () => {
+    const studentId = '11111111-1111-4111-8111-111111111111';
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: studentId, role: 'student' },
+      role: 'student',
+      user: { id: 'auth-1' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(createServiceClient).mockReturnValue({} as never);
+    jest
+      .mocked(studentRequestService.submitRequest)
+      .mockResolvedValue({ id: 'request-1' } as never);
+
+    const response = await POST(
+      new Request('http://localhost/api/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student_id: studentId,
+          request_type: 'leave_absence',
+          reason: 'Xin nghi vi bi om',
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(studentRequestService.submitRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ student_id: studentId, parent_id: null })
+    );
   });
 });
