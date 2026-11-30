@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
 import { getAvatarExtension, hasValidImageSignature } from '@/lib/uploads/avatarValidation';
+import { getAuthContext } from '@/lib/auth/guard';
 
 export async function POST(request: NextRequest) {
   try {
     // 1. Authenticate user from session
-    const authSupabase = createClientFromRequest(request);
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
+    const auth = await getAuthContext(request);
+    const user = auth.user;
+    const authError = !auth.profile || !auth.authorized;
+
+    if (auth.profile && !auth.authorized) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
+    }
 
     if (authError || !user) {
       return NextResponse.json(
@@ -175,11 +178,13 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     // 1. Authenticate user from session
-    const authSupabase = createClientFromRequest(request);
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
+    const auth = await getAuthContext(request);
+    const user = auth.user;
+    const authError = !auth.profile || !auth.authorized;
+
+    if (auth.profile && !auth.authorized) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
+    }
 
     if (authError || !user) {
       return NextResponse.json(
