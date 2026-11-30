@@ -16,7 +16,6 @@ jest.mock('@/lib/repositories/StudentRequestRepository', () => ({
 }));
 jest.mock('@/lib/services/StudentRequestService', () => ({ studentRequestService: {} }));
 
-const profileQuery = { select: jest.fn(), eq: jest.fn(), maybeSingle: jest.fn() };
 const classQuery = { select: jest.fn(), eq: jest.fn() };
 
 function request(search = '') {
@@ -28,25 +27,14 @@ describe('GET /api/requests role scope', () => {
     jest.clearAllMocks();
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: true,
-      profile: { id: 'coordinator-1' },
+      profile: { id: 'coordinator-1', role: 'academic_coordinator' },
       role: 'academic_coordinator',
       user: { id: 'auth-1' },
     } as Awaited<ReturnType<typeof getAuthContext>>);
-    jest.mocked(createClientFromRequest).mockReturnValue({
-      auth: {
-        getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'auth-1' } }, error: null }),
-      },
-    } as any);
-    profileQuery.select.mockReturnValue(profileQuery);
-    profileQuery.eq.mockReturnValue(profileQuery);
-    profileQuery.maybeSingle.mockResolvedValue({
-      data: { id: 'coordinator-1', user_id: 'auth-1', role: 'academic_coordinator' },
-      error: null,
-    });
     classQuery.select.mockReturnValue(classQuery);
     classQuery.eq.mockResolvedValue({ data: [{ id: 'class-1' }], error: null });
     jest.mocked(createServiceClient).mockReturnValue({
-      from: jest.fn((table: string) => (table === 'profiles' ? profileQuery : classQuery)),
+      from: jest.fn(() => classQuery),
     } as any);
     jest.mocked(studentRequestRepository.findRequests).mockResolvedValue({ data: [], total: 0 });
   });
@@ -69,10 +57,12 @@ describe('GET /api/requests role scope', () => {
   });
 
   it('scopes parents to approved student links only', async () => {
-    profileQuery.maybeSingle.mockResolvedValue({
-      data: { id: 'parent-1', user_id: 'auth-1', role: 'parent' },
-      error: null,
-    });
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'parent-1', role: 'parent' },
+      role: 'parent',
+      user: { id: 'auth-1' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
     const linkQuery = {
       select: jest.fn(),
       eq: jest.fn(),
@@ -83,7 +73,7 @@ describe('GET /api/requests role scope', () => {
       error: null,
     });
     jest.mocked(createServiceClient).mockReturnValue({
-      from: jest.fn((table: string) => (table === 'profiles' ? profileQuery : linkQuery)),
+      from: jest.fn(() => linkQuery),
     } as any);
 
     const response = await GET(request());

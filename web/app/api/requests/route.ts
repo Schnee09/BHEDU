@@ -35,33 +35,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
-    const supabase = createClientFromRequest(request as any);
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const serviceSupabase = createServiceClient();
-
-    // Get user profile role via service client with fallback on user_id and id
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id, user_id, role, full_name')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile) {
-      const result = await serviceSupabase
-        .from('profiles')
-        .select('id, user_id, role, full_name')
-        .eq('id', user.id)
-        .maybeSingle();
-      profile = result.data;
-    }
+    const profile = auth.profile;
 
     if (!profile) {
       return NextResponse.json(
