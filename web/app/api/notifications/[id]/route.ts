@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
+import { getAuthContext } from '@/lib/auth/guard';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -7,41 +8,25 @@ interface RouteParams {
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   try {
-    const authSupabase = await createClientFromRequest(request);
     const { id } = await params;
 
-    // Get current user
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+    }
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
     const serviceSupabase = createServiceClient();
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile && user.email) {
-      const byEmail = await serviceSupabase
-        .from('profiles')
-        .select('id')
-        .eq('email', user.email)
-        .maybeSingle();
-      profile = byEmail.data;
-    }
-
-    const profileId = profile?.id || user.id;
+    const profileId = auth.profile.id;
+    const authUserId = auth.user.id;
 
     const { error } = await serviceSupabase
       .from('notifications')
       .update({ is_read: true })
       .eq('id', id)
-      .or(`user_id.eq.${profileId},user_id.eq.${user.id}`);
+      .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`);
 
     if (error) {
       console.error('Error updating notification:', error);
@@ -62,41 +47,25 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
-    const authSupabase = await createClientFromRequest(request);
     const { id } = await params;
 
-    // Get current user
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+    }
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
     const serviceSupabase = createServiceClient();
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile && user.email) {
-      const byEmail = await serviceSupabase
-        .from('profiles')
-        .select('id')
-        .eq('email', user.email)
-        .maybeSingle();
-      profile = byEmail.data;
-    }
-
-    const profileId = profile?.id || user.id;
+    const profileId = auth.profile.id;
+    const authUserId = auth.user.id;
 
     const { error } = await serviceSupabase
       .from('notifications')
       .delete()
       .eq('id', id)
-      .or(`user_id.eq.${profileId},user_id.eq.${user.id}`);
+      .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`);
 
     if (error) {
       console.error('Error deleting notification:', error);
