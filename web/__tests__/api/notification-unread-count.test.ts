@@ -3,37 +3,26 @@
  */
 import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/notifications/unread-count/route';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { getAuthContext } from '@/lib/auth/guard';
+import { createServiceClient } from '@/lib/supabase/server';
 
+jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({
-  createClientFromRequest: jest.fn(),
   createServiceClient: jest.fn(),
 }));
 
 describe('notification unread count', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'profile-1' },
+      role: 'student',
+      user: { id: 'auth-1', email: 'user@example.com' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
   });
 
   it('counts notifications addressed to either the profile or auth user id', async () => {
-    jest.mocked(createClientFromRequest).mockReturnValue({
-      auth: {
-        getUser: jest.fn().mockResolvedValue({
-          data: { user: { id: 'auth-1', email: 'user@example.com' } },
-          error: null,
-        }),
-      },
-    } as never);
-
-    const profileQuery = {
-      select: jest.fn(),
-      eq: jest.fn(),
-      maybeSingle: jest.fn(),
-    };
-    profileQuery.select.mockReturnValue(profileQuery);
-    profileQuery.eq.mockReturnValue(profileQuery);
-    profileQuery.maybeSingle.mockResolvedValue({ data: { id: 'profile-1' }, error: null });
-
     const notificationQuery = {
       select: jest.fn(),
       or: jest.fn(),
@@ -44,7 +33,7 @@ describe('notification unread count', () => {
     notificationQuery.eq.mockResolvedValue({ count: 4, error: null });
 
     jest.mocked(createServiceClient).mockReturnValue({
-      from: jest.fn((table: string) => (table === 'profiles' ? profileQuery : notificationQuery)),
+      from: jest.fn(() => notificationQuery),
     } as never);
 
     const response = await GET(new NextRequest('http://localhost/api/notifications/unread-count'));
@@ -54,5 +43,20 @@ describe('notification unread count', () => {
     expect(notificationQuery.or).toHaveBeenCalledWith('user_id.eq.profile-1,user_id.eq.auth-1');
     expect(notificationQuery.eq).toHaveBeenCalledWith('is_read', false);
     expect(body.count).toBe(4);
+  });
+
+  it('rejects an inactive profile before creating the service client', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: false,
+      profile: { id: 'profile-1', is_active: false },
+      role: 'student',
+      user: { id: 'auth-1' },
+      reason: 'Unauthorized: account disabled',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await GET(new NextRequest('http://localhost/api/notifications/unread-count'));
+
+    expect(response.status).toBe(403);
+    expect(createServiceClient).not.toHaveBeenCalled();
   });
 });

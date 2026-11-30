@@ -1,49 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
+import { getAuthContext } from '@/lib/auth/guard';
 
 // Force dynamic evaluation for auth-scoped route
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClientFromRequest(request);
-
-    // Get current user
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user) {
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
       return NextResponse.json(
-        { error: 'Unauthorized' },
+        { error: auth.reason || 'Unauthorized' },
         {
           status: 401,
         }
       );
     }
-
-    const serviceSupabase = createServiceClient();
-    let { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (!profile && user.email) {
-      const byEmail = await serviceSupabase
-        .from('profiles')
-        .select('id')
-        .eq('email', user.email)
-        .maybeSingle();
-      profile = byEmail.data;
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
-    const profileId = profile?.id || user.id;
+    const serviceSupabase = createServiceClient();
+    const profileId = auth.profile.id;
+    const authUserId = auth.user.id;
 
     const { count, error } = await serviceSupabase
       .from('notifications')
       .select('*', { count: 'exact', head: true })
-      .or(`user_id.eq.${profileId},user_id.eq.${user.id}`)
+      .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`)
       .eq('is_read', false);
 
     if (error) {
