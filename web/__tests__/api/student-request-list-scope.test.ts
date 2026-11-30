@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { GET } from '@/app/api/requests/route';
+import { GET, POST } from '@/app/api/requests/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
 import { studentRequestRepository } from '@/lib/repositories/StudentRequestRepository';
@@ -111,5 +111,21 @@ describe('GET /api/requests role scope', () => {
     expect(createClientFromRequest).not.toHaveBeenCalled();
     expect(createServiceClient).not.toHaveBeenCalled();
     expect(studentRequestRepository.findRequests).not.toHaveBeenCalled();
+  });
+
+  it('rejects inactive profiles before parsing or submitting a request', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: false,
+      profile: { id: 'student-1', is_active: false },
+      role: 'student',
+      user: { id: 'auth-1' },
+      reason: 'Unauthorized: account disabled',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await POST(new Request('http://localhost/api/requests', { method: 'POST' }));
+
+    expect(response.status).toBe(403);
+    expect(createClientFromRequest).not.toHaveBeenCalled();
+    expect(createServiceClient).not.toHaveBeenCalled();
   });
 });
