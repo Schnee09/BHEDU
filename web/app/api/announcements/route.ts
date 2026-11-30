@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
 
 // Public endpoint — no auth required
 // Returns the latest published announcements for the landing page
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(Number(searchParams.get('limit')) || 3, 10);
+    const limit = parseBoundedInteger(searchParams.get('limit'), { defaultValue: 3, max: 10 });
 
     const supabase = createServiceClient();
 

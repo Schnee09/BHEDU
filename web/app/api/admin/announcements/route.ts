@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth/guard';
 import { createServiceClient } from '@/lib/supabase/server';
 import { z } from 'zod';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
 
 const announcementSchema = z.object({
   title: z.string().min(1, 'Title is required').max(100),
@@ -30,7 +31,10 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(Number(searchParams.get('limit')) || 50, 100);
+    const limit = parseBoundedInteger(searchParams.get('limit'), {
+      defaultValue: 50,
+      max: 100,
+    });
 
     const supabase = createServiceClient();
     const { data, error } = await supabase
