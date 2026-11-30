@@ -2,9 +2,11 @@
  * @jest-environment node
  */
 import { GET } from '@/app/api/requests/route';
+import { getAuthContext } from '@/lib/auth/guard';
 import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
 import { studentRequestRepository } from '@/lib/repositories/StudentRequestRepository';
 
+jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({
   createClientFromRequest: jest.fn(),
   createServiceClient: jest.fn(),
@@ -24,6 +26,12 @@ function request(search = '') {
 describe('GET /api/requests role scope', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'coordinator-1' },
+      role: 'academic_coordinator',
+      user: { id: 'auth-1' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
     jest.mocked(createClientFromRequest).mockReturnValue({
       auth: {
         getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'auth-1' } }, error: null }),
@@ -86,5 +94,22 @@ describe('GET /api/requests role scope', () => {
     expect(studentRequestRepository.findRequests).toHaveBeenCalledWith(
       expect.objectContaining({ student_ids: ['student-1'] })
     );
+  });
+
+  it('rejects inactive profiles before querying requests', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: false,
+      profile: { id: 'student-1', is_active: false },
+      role: 'student',
+      user: { id: 'auth-1' },
+      reason: 'Unauthorized: account disabled',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await GET(request());
+
+    expect(response.status).toBe(403);
+    expect(createClientFromRequest).not.toHaveBeenCalled();
+    expect(createServiceClient).not.toHaveBeenCalled();
+    expect(studentRequestRepository.findRequests).not.toHaveBeenCalled();
   });
 });

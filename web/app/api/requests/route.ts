@@ -9,6 +9,7 @@ import { createClientFromRequest, createServiceClient } from '@/lib/supabase/ser
 import { studentRequestRepository } from '@/lib/repositories/StudentRequestRepository';
 import { studentRequestService } from '@/lib/services/StudentRequestService';
 import { canSubmitStudentRequest } from '@/lib/auth/studentRequestAccess';
+import { getAuthContext } from '@/lib/auth/guard';
 import type { UserRole } from '@/lib/auth/core';
 import { z } from 'zod';
 
@@ -26,6 +27,14 @@ const createRequestSchema = z.object({
 
 export async function GET(request: Request) {
   try {
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: 401 });
+    }
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
+    }
+
     const supabase = createClientFromRequest(request as any);
     const {
       data: { user },
