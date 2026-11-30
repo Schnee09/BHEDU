@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { createClientFromRequest } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
+import { getAuthContext } from '@/lib/auth/guard';
 import { z } from 'zod';
 
 const optionalNullableText = (max: number) =>
@@ -34,19 +34,22 @@ const profileUpdateSchema = z
 
 export async function GET(request: Request) {
   try {
-    const authSupabase = createClientFromRequest(request);
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
-
-    if (authError || !user) {
-      logger.warn('Profile fetch failed: Not authenticated', { authError });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      logger.warn('Profile fetch failed: Not authenticated', { reason: auth.reason });
       return NextResponse.json(
-        { error: 'Not authenticated', code: 'UNAUTHENTICATED' },
+        { error: auth.reason || 'Not authenticated', code: 'UNAUTHENTICATED' },
         { status: 401 }
       );
     }
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json(
+        { error: auth.reason || 'Forbidden', code: 'FORBIDDEN' },
+        { status: 403 }
+      );
+    }
+
+    const user = auth.user;
 
     const serviceSupabase = createServiceClient();
 
@@ -120,15 +123,15 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     // 1. Authenticate
-    const authSupabase = createClientFromRequest(request);
-    const {
-      data: { user },
-      error: authError,
-    } = await authSupabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const auth = await getAuthContext(request);
+    if (!auth.profile) {
+      return NextResponse.json({ error: auth.reason || 'Not authenticated' }, { status: 401 });
     }
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
+    }
+
+    const user = auth.user;
 
     // 2. Parse body
     const body = await request.json().catch(() => null);

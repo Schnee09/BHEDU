@@ -1,11 +1,12 @@
 /**
  * @jest-environment node
  */
-import { PATCH } from '@/app/api/profile/route';
-import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
+import { GET, PATCH } from '@/app/api/profile/route';
+import { getAuthContext } from '@/lib/auth/guard';
+import { createServiceClient } from '@/lib/supabase/server';
 
+jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({
-  createClientFromRequest: jest.fn(),
   createServiceClient: jest.fn(),
 }));
 jest.mock('@/lib/logger', () => ({
@@ -15,14 +16,12 @@ jest.mock('@/lib/logger', () => ({
 describe('profile update fields', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(createClientFromRequest).mockReturnValue({
-      auth: {
-        getUser: jest.fn().mockResolvedValue({
-          data: { user: { id: 'auth-1', email: 'user@example.com' } },
-          error: null,
-        }),
-      },
-    } as never);
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'profile-1' },
+      role: 'student',
+      user: { id: 'auth-1', email: 'user@example.com' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
   });
 
   it('rejects direct photo_url updates before creating a service client', async () => {
@@ -40,4 +39,30 @@ describe('profile update fields', () => {
     expect(response.status).toBe(400);
     expect(createServiceClient).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['read', GET, 'GET' as const],
+    ['update', PATCH, 'PATCH' as const],
+  ])(
+    'rejects inactive profiles before attempting to %s the profile',
+    async (_name, handler, method) => {
+      jest.mocked(getAuthContext).mockResolvedValue({
+        authorized: false,
+        profile: { id: 'profile-1', is_active: false },
+        role: 'student',
+        user: { id: 'auth-1' },
+        reason: 'Unauthorized: account disabled',
+      } as Awaited<ReturnType<typeof getAuthContext>>);
+      const request = new Request('http://localhost/api/profile', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: method === 'PATCH' ? JSON.stringify({ full_name: 'Nguyen Van A' }) : undefined,
+      });
+
+      const response = await handler(request);
+
+      expect(response.status).toBe(403);
+      expect(createServiceClient).not.toHaveBeenCalled();
+    }
+  );
 });
