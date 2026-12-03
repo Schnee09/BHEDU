@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { ReportsRepository } from '@/lib/repositories/ReportsRepository';
 import { AuthorizationError } from '@/lib/api/errors';
 import { resolveServerPermission } from '@/lib/auth/permissionResolver';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +13,11 @@ export const GET = createGetHandler(
   async ({ request, user }) => {
     const url = new URL(request.url);
     const format = url.searchParams.get('format') || 'json';
-    const limit = Math.min(
-      10000,
-      Math.max(100, parseInt(url.searchParams.get('limit') || '5000', 10))
-    );
+    const limit = parseBoundedInteger(url.searchParams.get('limit'), {
+      defaultValue: 5_000,
+      min: 100,
+      max: 10_000,
+    });
 
     const supabase = createServiceClient();
     const repository = new ReportsRepository(supabase);

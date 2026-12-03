@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { ReportsRepository } from '@/lib/repositories/ReportsRepository';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { ValidationError } from '@/lib/api/errors';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,10 +18,11 @@ export const GET = createGetHandler(
     const academicYearId = url.searchParams.get('academic_year_id') || undefined;
     const classId = url.searchParams.get('class_id') || undefined;
     const courseId = url.searchParams.get('subject_id') || undefined;
-    const limit = Math.min(
-      10000,
-      Math.max(100, parseInt(url.searchParams.get('limit') || '5000', 10))
-    );
+    const limit = parseBoundedInteger(url.searchParams.get('limit'), {
+      defaultValue: 5_000,
+      min: 100,
+      max: 10_000,
+    });
 
     const supabase = createServiceClient();
 
@@ -42,12 +44,7 @@ export const GET = createGetHandler(
       academicYearId,
       classId,
       courseId,
-      limit: format === 'csv' ? limit : undefined,
-      // Logic: if JSON, return defaults (repo default? or all? Repo currently returns all if no limit).
-      // Original JSON path didn't limit strictly unless paginated?
-      // Original: "if (format === 'csv') query = query.limit(limit)"
-      // It implies JSON returns ALL rows? That's dangerous.
-      // But let's follow migration equivalence.
+      limit,
     });
 
     if ((result as any).note) {
