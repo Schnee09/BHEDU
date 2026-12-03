@@ -5,6 +5,7 @@ import { ReportsRepository } from '@/lib/repositories/ReportsRepository';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { ValidationError } from '@/lib/api/errors';
 import { parseBoundedInteger } from '@/lib/api/queryParams';
+import { encodeCsvRow } from '@/lib/export/csv';
 
 export const dynamic = 'force-dynamic';
 
@@ -129,10 +130,7 @@ export const GET = createGetHandler(
         (p.notes || '').replace(/"/g, '""'),
       ]);
 
-      const csv = [
-        headers.join(','),
-        ...csvRows.map((r: any[]) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')),
-      ].join('\n');
+      const csv = [headers.join(','), ...csvRows.map(encodeCsvRow)].join('\n');
 
       const res = new NextResponse(csv, { status: 200 });
       res.headers.set('Content-Type', 'text/csv; charset=utf-8');

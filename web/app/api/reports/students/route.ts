@@ -5,6 +5,7 @@ import { ReportsRepository } from '@/lib/repositories/ReportsRepository';
 import { AuthorizationError } from '@/lib/api/errors';
 import { resolveServerPermission } from '@/lib/auth/permissionResolver';
 import { parseBoundedInteger } from '@/lib/api/queryParams';
+import { encodeCsvRow } from '@/lib/export/csv';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,10 +43,7 @@ export const GET = createGetHandler(
         s.created_at ? new Date(s.created_at).toISOString() : '',
       ]);
 
-      const csv = [
-        headers.join(','),
-        ...rows.map((r: any[]) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')),
-      ].join('\n');
+      const csv = [headers.join(','), ...rows.map(encodeCsvRow)].join('\n');
 
       const res = new NextResponse(csv, { status: 200 });
       res.headers.set('Content-Type', 'text/csv; charset=utf-8');
