@@ -83,4 +83,55 @@ describe('GET /api/enrollments scope', () => {
     expect(classQuery.eq).toHaveBeenCalledWith('teacher_id', 'coordinator-1');
     expect(findAll).toHaveBeenCalledWith(expect.objectContaining({ class_ids: ['class-1'] }));
   });
+
+  it('preserves requested pagination when an assigned-class scope is empty', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'teacher-1' },
+      role: 'teacher',
+    } as any);
+    classQuery.eq.mockResolvedValue({ data: [], error: null });
+
+    const response = await GET(request('?page=3&limit=20'), {
+      params: Promise.resolve({}),
+    } as any);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      data: [],
+      total: 0,
+      page: 3,
+      pageSize: 20,
+      totalPages: 0,
+    });
+    expect(findAll).not.toHaveBeenCalled();
+  });
+
+  it('preserves requested pagination when a parent has no linked students', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'parent-1' },
+      role: 'parent',
+    } as any);
+    const parentQuery = { select: jest.fn(), eq: jest.fn() };
+    parentQuery.select.mockReturnValue(parentQuery);
+    parentQuery.eq
+      .mockReturnValueOnce(parentQuery)
+      .mockResolvedValueOnce({ data: [], error: null });
+    from.mockReturnValue(parentQuery);
+
+    const response = await GET(request('?page=2&pageSize=15'), {
+      params: Promise.resolve({}),
+    } as any);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      data: [],
+      total: 0,
+      page: 2,
+      pageSize: 15,
+      totalPages: 0,
+    });
+    expect(findAll).not.toHaveBeenCalled();
+  });
 });

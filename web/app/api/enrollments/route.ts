@@ -48,7 +48,13 @@ export const GET = createGetHandler(
         }
         scopedFilters.class_ids = (assignedClasses || []).map((item) => item.id);
         if (scopedFilters.class_ids.length === 0) {
-          return apiSuccess({ data: [], total: 0, page: validatedQuery.page, pageSize: 50 });
+          return apiSuccess({
+            data: [],
+            total: 0,
+            page: validatedQuery.page,
+            pageSize: validatedQuery.limit,
+            totalPages: 0,
+          });
         }
       }
     } else if (user.role === 'student') {
@@ -70,7 +76,13 @@ export const GET = createGetHandler(
       } else {
         scopedFilters.student_ids = linkedStudentIds;
         if (scopedFilters.student_ids.length === 0) {
-          return apiSuccess({ data: [], total: 0, page: validatedQuery.page, pageSize: 50 });
+          return apiSuccess({
+            data: [],
+            total: 0,
+            page: validatedQuery.page,
+            pageSize: validatedQuery.limit,
+            totalPages: 0,
+          });
         }
       }
     } else if (!['admin', 'owner', 'super_admin'].includes(user.role)) {
