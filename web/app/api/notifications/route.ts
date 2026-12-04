@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { getAuthContext } from '@/lib/auth/guard';
+import { notificationQuerySchema } from '@/lib/schemas/requests/notification';
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,19 +13,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
+    const { searchParams } = new URL(request.url);
+    const parsedQuery = notificationQuerySchema.safeParse(Object.fromEntries(searchParams));
+    if (!parsedQuery.success) {
+      return NextResponse.json(
+        { error: 'Bộ lọc thông báo không hợp lệ', details: parsedQuery.error.format() },
+        { status: 400 }
+      );
+    }
+    const { page, limit, is_read: isRead } = parsedQuery.data;
+    const offset = (page - 1) * limit;
     const serviceSupabase = createServiceClient();
     const profileId = auth.profile.id;
     const authUserId = auth.user.id;
-
-    const { searchParams } = new URL(request.url);
-    const parsedLimit = Number(searchParams.get('limit') || '20');
-    const parsedPage = Number(searchParams.get('page') || '1');
-    const limit = Number.isFinite(parsedLimit)
-      ? Math.min(100, Math.max(1, Math.floor(parsedLimit)))
-      : 20;
-    const page = Number.isFinite(parsedPage) ? Math.max(1, Math.floor(parsedPage)) : 1;
-    const isRead = searchParams.get('is_read');
-    const offset = (page - 1) * limit;
 
     let query = serviceSupabase
       .from('notifications')
@@ -33,8 +34,8 @@ export async function GET(request: NextRequest) {
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
-    if (isRead !== null && isRead !== undefined) {
-      query = query.eq('is_read', isRead === 'true');
+    if (isRead !== undefined) {
+      query = query.eq('is_read', isRead);
     }
 
     const { data, count, error } = await query;

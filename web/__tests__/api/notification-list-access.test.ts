@@ -34,4 +34,23 @@ describe('notification list session validation', () => {
     expect(response.status).toBe(403);
     expect(createServiceClient).not.toHaveBeenCalled();
   });
+
+  it.each(['?page=0', '?limit=101', '?is_read=yes'])(
+    'rejects invalid notification filters before service access: %s',
+    async (search) => {
+      jest.mocked(getAuthContext).mockResolvedValue({
+        authorized: true,
+        profile: { id: 'profile-1', is_active: true },
+        role: 'student',
+        user: { id: 'auth-1' },
+      } as Awaited<ReturnType<typeof getAuthContext>>);
+
+      const response = await GET(
+        new NextRequest(`http://localhost/api/notifications${search}`, { method: 'GET' })
+      );
+
+      expect(response.status).toBe(400);
+      expect(createServiceClient).not.toHaveBeenCalled();
+    }
+  );
 });
