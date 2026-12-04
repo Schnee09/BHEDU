@@ -77,4 +77,26 @@ describe('student request detail session validation', () => {
       expect.objectContaining({ status: 'cancelled', reviewer_id: 'student-1' })
     );
   });
+
+  it('rejects oversized reviewer notes before reading the request', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'staff-1', role: 'staff' },
+      role: 'staff',
+      user: { id: 'auth-1' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await PATCH(
+      new Request('http://localhost/api/requests/request-1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'approved', reviewer_note: 'a'.repeat(2_001) }),
+      }),
+      { params: Promise.resolve({ id: 'request-1' }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(createServiceClient).not.toHaveBeenCalled();
+    expect(studentRequestRepository.findById).not.toHaveBeenCalled();
+  });
 });

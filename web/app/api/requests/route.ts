@@ -11,19 +11,7 @@ import { studentRequestService } from '@/lib/services/StudentRequestService';
 import { canSubmitStudentRequest } from '@/lib/auth/studentRequestAccess';
 import { getAuthContext } from '@/lib/auth/guard';
 import type { UserRole } from '@/lib/auth/core';
-import { z } from 'zod';
-
-const createRequestSchema = z.object({
-  student_id: z.string().uuid(),
-  parent_id: z.string().uuid().optional().nullable(),
-  request_type: z.enum(['leave_absence', 'makeup_class', 'class_transfer', 'deferral']),
-  class_id: z.string().uuid().optional().nullable(),
-  target_class_id: z.string().uuid().optional().nullable(),
-  request_date: z.string().optional().nullable(),
-  end_date: z.string().optional().nullable(),
-  reason: z.string().min(5, 'Lý do phải có ít nhất 5 ký tự'),
-  metadata: z.record(z.string(), z.any()).optional(),
-});
+import { createStudentRequestSchema } from '@/lib/schemas/requests/studentRequest';
 
 export async function GET(request: Request) {
   try {
@@ -121,7 +109,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const parsed = createRequestSchema.safeParse(body);
+    const parsed = createStudentRequestSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json(

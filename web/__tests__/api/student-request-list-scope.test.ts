@@ -149,4 +149,31 @@ describe('GET /api/requests role scope', () => {
       expect.objectContaining({ student_id: studentId, parent_id: null })
     );
   });
+
+  it('rejects invalid request dates before creating a service client', async () => {
+    const studentId = '11111111-1111-4111-8111-111111111111';
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: studentId, role: 'student' },
+      role: 'student',
+      user: { id: 'auth-1' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await POST(
+      new Request('http://localhost/api/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student_id: studentId,
+          request_type: 'leave_absence',
+          request_date: '2026-02-30',
+          reason: 'Xin nghỉ vì bị ốm',
+        }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(createServiceClient).not.toHaveBeenCalled();
+    expect(studentRequestService.submitRequest).not.toHaveBeenCalled();
+  });
 });

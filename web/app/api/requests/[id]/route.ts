@@ -11,12 +11,7 @@ import { studentRequestService } from '@/lib/services/StudentRequestService';
 import { canChangeStudentRequestStatus } from '@/lib/auth/studentRequestAccess';
 import { getAuthContext } from '@/lib/auth/guard';
 import type { UserRole } from '@/lib/auth/core';
-import { z } from 'zod';
-
-const reviewRequestSchema = z.object({
-  status: z.enum(['approved', 'rejected', 'cancelled']),
-  reviewer_note: z.string().optional().nullable(),
-});
+import { reviewStudentRequestSchema } from '@/lib/schemas/requests/studentRequest';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -31,7 +26,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const resolvedParams = await params;
     const requestId = resolvedParams.id;
 
-    const serviceSupabase = createServiceClient();
     const profile = auth.profile;
 
     if (!profile) {
@@ -39,7 +33,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     const body = await request.json();
-    const parsed = reviewRequestSchema.safeParse(body);
+    const parsed = reviewStudentRequestSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -47,6 +41,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         { status: 400 }
       );
     }
+
+    const serviceSupabase = createServiceClient();
 
     // Permission check
     const existing = await studentRequestRepository.findById(requestId);
