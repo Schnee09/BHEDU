@@ -1,22 +1,6 @@
 import { apiSuccess, createApiHandler, createGetHandler } from '@/lib/api';
 import { createServiceClient } from '@/lib/supabase/server';
-import { z } from 'zod';
-
-const eventSchema = z.object({
-  title: z.string().min(1, 'Tiêu đề là bắt buộc'),
-  event_type: z.string().min(1, 'Loại sự kiện là bắt buộc'),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Định dạng ngày không hợp lệ'),
-  end_date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Định dạng ngày không hợp lệ')
-    .nullable()
-    .optional(),
-  start_time: z.string().nullable().optional(),
-  end_time: z.string().nullable().optional(),
-  is_all_day: z.boolean().default(true),
-  color: z.string().optional(),
-  description: z.string().nullable().optional(),
-});
+import { calendarEventSchema } from '@/lib/schemas/requests/calendar';
 
 export const GET = createGetHandler({ requireAuth: true }, async ({ request }) => {
   const { searchParams } = new URL(request.url);
@@ -56,7 +40,7 @@ export const GET = createGetHandler({ requireAuth: true }, async ({ request }) =
 export const POST = createApiHandler(
   {
     permission: 'calendar.manage',
-    bodySchema: eventSchema,
+    bodySchema: calendarEventSchema,
   },
   async ({ body, user }) => {
     const supabase = createServiceClient();
