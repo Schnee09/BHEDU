@@ -11,7 +11,10 @@ import { studentRequestService } from '@/lib/services/StudentRequestService';
 import { canSubmitStudentRequest } from '@/lib/auth/studentRequestAccess';
 import { getAuthContext } from '@/lib/auth/guard';
 import type { UserRole } from '@/lib/auth/core';
-import { createStudentRequestSchema } from '@/lib/schemas/requests/studentRequest';
+import {
+  createStudentRequestSchema,
+  studentRequestQuerySchema,
+} from '@/lib/schemas/requests/studentRequest';
 
 export async function GET(request: Request) {
   try {
@@ -23,7 +26,6 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
-    const serviceSupabase = createServiceClient();
     const profile = auth.profile;
 
     if (!profile) {
@@ -34,13 +36,15 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status') || undefined;
-    const request_type = searchParams.get('request_type') || undefined;
-    const class_id = searchParams.get('class_id') || undefined;
-    const parsedLimit = parseInt(searchParams.get('limit') || '50', 10);
-    const parsedOffset = parseInt(searchParams.get('offset') || '0', 10);
-    const limit = Number.isFinite(parsedLimit) ? Math.min(100, Math.max(1, parsedLimit)) : 50;
-    const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0;
+    const parsedQuery = studentRequestQuerySchema.safeParse(Object.fromEntries(searchParams));
+    if (!parsedQuery.success) {
+      return NextResponse.json(
+        { error: 'Bộ lọc danh sách đơn không hợp lệ', details: parsedQuery.error.format() },
+        { status: 400 }
+      );
+    }
+    const { status, request_type, class_id, student_id, limit, offset } = parsedQuery.data;
+    const serviceSupabase = createServiceClient();
 
     const filters: any = {
       status,
@@ -62,7 +66,7 @@ export async function GET(request: Request) {
         .eq('status', 'approved');
 
       const studentIds = links?.map((l: any) => l.student_id) || [];
-      const requestedStudent = searchParams.get('student_id');
+      const requestedStudent = student_id;
 
       if (requestedStudent && studentIds.includes(requestedStudent)) {
         filters.student_id = requestedStudent;

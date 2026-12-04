@@ -1,6 +1,7 @@
 import {
   createStudentRequestSchema,
   reviewStudentRequestSchema,
+  studentRequestQuerySchema,
 } from '@/lib/schemas/requests/studentRequest';
 
 const validRequest = {
@@ -31,5 +32,23 @@ describe('student request schemas', () => {
         reviewer_note: 'a'.repeat(2_001),
       }).success
     ).toBe(false);
+  });
+
+  it('coerces valid request list pagination', () => {
+    expect(studentRequestQuerySchema.parse({ limit: '25', offset: '50' })).toMatchObject({
+      limit: 25,
+      offset: 50,
+    });
+  });
+
+  it.each([
+    { limit: '0' },
+    { limit: '101' },
+    { offset: '-1' },
+    { status: 'unknown' },
+    { request_type: 'unknown' },
+    { class_id: 'not-a-uuid' },
+  ])('rejects invalid request list filters', (query) => {
+    expect(studentRequestQuerySchema.safeParse(query).success).toBe(false);
   });
 });

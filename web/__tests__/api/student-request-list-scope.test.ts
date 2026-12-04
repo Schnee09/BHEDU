@@ -19,6 +19,8 @@ jest.mock('@/lib/services/StudentRequestService', () => ({
 }));
 
 const classQuery = { select: jest.fn(), eq: jest.fn() };
+const ASSIGNED_CLASS_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_CLASS_ID = '22222222-2222-4222-8222-222222222222';
 
 function request(search = '') {
   return new Request(`http://localhost/api/requests${search}`);
@@ -34,7 +36,7 @@ describe('GET /api/requests role scope', () => {
       user: { id: 'auth-1' },
     } as Awaited<ReturnType<typeof getAuthContext>>);
     classQuery.select.mockReturnValue(classQuery);
-    classQuery.eq.mockResolvedValue({ data: [{ id: 'class-1' }], error: null });
+    classQuery.eq.mockResolvedValue({ data: [{ id: ASSIGNED_CLASS_ID }], error: null });
     jest.mocked(createServiceClient).mockReturnValue({
       from: jest.fn(() => classQuery),
     } as any);
@@ -47,12 +49,12 @@ describe('GET /api/requests role scope', () => {
     expect(response.status).toBe(200);
     expect(classQuery.eq).toHaveBeenCalledWith('teacher_id', 'coordinator-1');
     expect(studentRequestRepository.findRequests).toHaveBeenCalledWith(
-      expect.objectContaining({ class_ids: ['class-1'] })
+      expect.objectContaining({ class_ids: [ASSIGNED_CLASS_ID] })
     );
   });
 
   it('rejects a requested class outside the custom role scope', async () => {
-    const response = await GET(request('?class_id=class-2'));
+    const response = await GET(request(`?class_id=${OTHER_CLASS_ID}`));
 
     expect(response.status).toBe(403);
     expect(studentRequestRepository.findRequests).not.toHaveBeenCalled();
@@ -103,6 +105,17 @@ describe('GET /api/requests role scope', () => {
     expect(createServiceClient).not.toHaveBeenCalled();
     expect(studentRequestRepository.findRequests).not.toHaveBeenCalled();
   });
+
+  it.each(['?limit=101', '?offset=-1', '?status=unknown', '?class_id=not-a-uuid'])(
+    'rejects invalid list filters before creating a service client: %s',
+    async (search) => {
+      const response = await GET(request(search));
+
+      expect(response.status).toBe(400);
+      expect(createServiceClient).not.toHaveBeenCalled();
+      expect(studentRequestRepository.findRequests).not.toHaveBeenCalled();
+    }
+  );
 
   it('rejects inactive profiles before parsing or submitting a request', async () => {
     jest.mocked(getAuthContext).mockResolvedValue({

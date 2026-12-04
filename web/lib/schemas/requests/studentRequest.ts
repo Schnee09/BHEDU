@@ -35,3 +35,14 @@ export const reviewStudentRequestSchema = z.object({
   status: z.enum(['approved', 'rejected', 'cancelled']),
   reviewer_note: z.string().trim().max(2_000).optional().nullable(),
 });
+
+export const studentRequestQuerySchema = z.object({
+  student_id: uuidSchema.optional(),
+  class_id: uuidSchema.optional(),
+  status: z.enum(['pending', 'approved', 'rejected', 'cancelled', 'all']).optional(),
+  request_type: z
+    .enum(['leave_absence', 'makeup_class', 'class_transfer', 'deferral', 'all'])
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
