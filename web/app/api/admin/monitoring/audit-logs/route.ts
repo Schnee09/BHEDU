@@ -7,7 +7,9 @@
 
 import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth/guard';
-import { queryAuditLogs, exportAuditLogs, type AuditEventType } from '@/lib/auth/auditLog';
+import { queryAuditLogs, type AuditEventType } from '@/lib/auth/auditLog';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
+import { encodeCsvRow } from '@/lib/export/csv';
 
 export async function GET(request: Request) {
   try {
@@ -21,7 +23,10 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const format = (searchParams.get('format') || 'json') as 'json' | 'csv';
-    const hours = parseInt(searchParams.get('hours') || '24', 10);
+    const hours = parseBoundedInteger(searchParams.get('hours'), {
+      defaultValue: 24,
+      max: 24 * 365,
+    });
     const type = searchParams.get('type');
     const userId = searchParams.get('userId');
 
@@ -35,8 +40,31 @@ export async function GET(request: Request) {
     });
 
     if (format === 'csv') {
-      // Generate CSV
-      const csv = exportAuditLogs('csv');
+      const headers = [
+        'Timestamp',
+        'Type',
+        'User ID',
+        'User Email',
+        'Role',
+        'Resource',
+        'Action',
+        'Success',
+        'Reason',
+        'IP',
+      ];
+      const rows = logs.map((event) => [
+        new Date(event.timestamp).toISOString(),
+        event.type,
+        event.userId || '',
+        event.userEmail || '',
+        event.userRole || '',
+        event.resource || '',
+        event.action || '',
+        event.success ? 'Yes' : 'No',
+        event.reason || '',
+        event.request?.ip || '',
+      ]);
+      const csv = [headers.join(','), ...rows.map(encodeCsvRow)].join('\n');
 
       return new NextResponse(csv, {
         headers: {
