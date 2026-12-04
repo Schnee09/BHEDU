@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
     let query = serviceSupabase
       .from('notifications')
-      .select('*', { count: 'exact' })
+      .select('id, title, message, type, is_read, category, link, created_at', { count: 'exact' })
       .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);

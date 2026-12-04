@@ -53,4 +53,39 @@ describe('notification list session validation', () => {
       expect(createServiceClient).not.toHaveBeenCalled();
     }
   );
+
+  it('returns only fields needed by notification interfaces', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'profile-1', is_active: true },
+      role: 'student',
+      user: { id: 'auth-1' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    const query = {
+      select: jest.fn(),
+      or: jest.fn(),
+      order: jest.fn(),
+      range: jest.fn(),
+      eq: jest.fn(),
+    };
+    query.select.mockReturnValue(query);
+    query.or.mockReturnValue(query);
+    query.order.mockReturnValue(query);
+    query.range.mockReturnValue(query);
+    query.eq.mockResolvedValue({ data: [], count: 0, error: null });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn(() => query),
+    } as never);
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/notifications?is_read=false', { method: 'GET' })
+    );
+
+    expect(response.status).toBe(200);
+    expect(query.select).toHaveBeenCalledWith(
+      'id, title, message, type, is_read, category, link, created_at',
+      { count: 'exact' }
+    );
+    expect(query.eq).toHaveBeenCalledWith('is_read', false);
+  });
 });
