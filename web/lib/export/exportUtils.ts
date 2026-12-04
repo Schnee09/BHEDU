@@ -3,6 +3,19 @@
  * Client-side export functionality for reports and data
  */
 
+import { encodeCsvRow } from './csv';
+
+export function buildCsvContent(data: Record<string, unknown>[]): string {
+  const firstRow = data[0];
+  if (!firstRow) return '';
+
+  const headers = Object.keys(firstRow);
+  return [
+    encodeCsvRow(headers),
+    ...data.map((row) => encodeCsvRow(headers.map((key) => row[key]))),
+  ].join('\n');
+}
+
 // CSV Export
 export function exportToCSV(data: Record<string, unknown>[], filename: string): void {
   if (!data.length) {
@@ -10,32 +23,8 @@ export function exportToCSV(data: Record<string, unknown>[], filename: string): 
     return;
   }
 
-  // Get headers from first row
-  const firstRow = data[0];
-  if (!firstRow) return;
-  const headers = Object.keys(firstRow);
-
-  // Build CSV content
-  const csvRows: string[] = [];
-
-  // Add header row
-  csvRows.push(headers.join(','));
-
-  // Add data rows
-  for (const row of data) {
-    const values = headers.map((header) => {
-      const value = row[header];
-      // Handle strings with commas/quotes
-      if (typeof value === 'string') {
-        return `"${value.replace(/"/g, '""')}"`;
-      }
-      return value ?? '';
-    });
-    csvRows.push(values.join(','));
-  }
-
   // Create blob and download
-  const csvContent = csvRows.join('\n');
+  const csvContent = buildCsvContent(data);
   const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
   downloadBlob(blob, `${filename}.csv`);
 }
@@ -46,6 +35,7 @@ export function exportToExcel(
   filename: string,
   _sheetName?: string
 ): void {
+  void _sheetName;
   // For basic Excel export, we use CSV format
   // For more complex Excel features, consider using xlsx library
   exportToCSV(data, filename);
