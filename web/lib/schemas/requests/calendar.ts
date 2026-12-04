@@ -47,3 +47,10 @@ export const calendarEventSchema = z
   });
 
 export type CalendarEventInput = z.infer<typeof calendarEventSchema>;
+
+export const calendarQuerySchema = z.object({
+  all: z.enum(['true', 'false']).optional(),
+  scope: z.enum(['month', 'year']).optional(),
+  year: z.coerce.number().int().min(1900).max(2200).optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
+});

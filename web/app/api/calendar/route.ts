@@ -1,12 +1,13 @@
 import { apiSuccess, createApiHandler, createGetHandler } from '@/lib/api';
+import { validateQuery } from '@/lib/api/validation';
 import { createServiceClient } from '@/lib/supabase/server';
-import { calendarEventSchema } from '@/lib/schemas/requests/calendar';
+import { calendarEventSchema, calendarQuerySchema } from '@/lib/schemas/requests/calendar';
 
 export const GET = createGetHandler({ requireAuth: true }, async ({ request }) => {
-  const { searchParams } = new URL(request.url);
-  const isAllYear = searchParams.get('all') === 'true' || searchParams.get('scope') === 'year';
-  const year = searchParams.get('year') || new Date().getFullYear().toString();
-  const month = searchParams.get('month') || (new Date().getMonth() + 1).toString();
+  const queryParams = validateQuery(request, calendarQuerySchema);
+  const isAllYear = queryParams.all === 'true' || queryParams.scope === 'year';
+  const year = queryParams.year ?? new Date().getFullYear();
+  const month = queryParams.month ?? new Date().getMonth() + 1;
 
   const supabase = createServiceClient();
 
@@ -19,9 +20,9 @@ export const GET = createGetHandler({ requireAuth: true }, async ({ request }) =
 
   if (!isAllYear) {
     // Calculate date range for the specified month
-    const startDate = `${year}-${month.padStart(2, '0')}-01`;
-    const nextMonth = parseInt(month) === 12 ? 1 : parseInt(month) + 1;
-    const nextYear = parseInt(month) === 12 ? parseInt(year) + 1 : parseInt(year);
+    const startDate = `${year}-${month.toString().padStart(2, '0')}-01`;
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
     const endDate = `${nextYear}-${nextMonth.toString().padStart(2, '0')}-01`;
 
     query = query.gte('start_date', startDate).lt('start_date', endDate);

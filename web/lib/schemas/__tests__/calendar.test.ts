@@ -1,4 +1,4 @@
-import { calendarEventSchema } from '@/lib/schemas/requests/calendar';
+import { calendarEventSchema, calendarQuerySchema } from '@/lib/schemas/requests/calendar';
 
 const validEvent = {
   title: 'Kiểm tra giữa kỳ',
@@ -33,4 +33,20 @@ describe('calendarEventSchema', () => {
       }).success
     ).toBe(false);
   });
+});
+
+describe('calendarQuerySchema', () => {
+  it('coerces valid year and month values', () => {
+    expect(calendarQuerySchema.parse({ year: '2026', month: '12' })).toMatchObject({
+      year: 2026,
+      month: 12,
+    });
+  });
+
+  it.each([{ month: '0' }, { month: '13' }, { month: 'abc' }, { year: '2500' }])(
+    'rejects invalid calendar filters: %s',
+    (query) => {
+      expect(calendarQuerySchema.safeParse(query).success).toBe(false);
+    }
+  );
 });

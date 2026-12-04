@@ -68,6 +68,25 @@ describe('calendar management authorization', () => {
     expect(createServiceClient).not.toHaveBeenCalled();
   });
 
+  it.each(['0', '13', 'invalid'])(
+    'rejects an invalid calendar month before querying data: %s',
+    async (month) => {
+      jest.mocked(getAuthContext).mockResolvedValue({
+        authorized: true,
+        profile: { id: 'staff-1' },
+        role: 'staff',
+      } as Awaited<ReturnType<typeof getAuthContext>>);
+
+      const response = await GET(
+        new NextRequest(`http://localhost/api/calendar?year=2026&month=${month}`),
+        { params: Promise.resolve({}) } as never
+      );
+
+      expect(response.status).toBe(400);
+      expect(createServiceClient).not.toHaveBeenCalled();
+    }
+  );
+
   it('allows staff granted calendar.manage through database role permissions', async () => {
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: true,
