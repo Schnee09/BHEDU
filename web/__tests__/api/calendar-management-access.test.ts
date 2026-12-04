@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { NextRequest } from 'next/server';
-import { POST } from '@/app/api/calendar/route';
+import { GET, POST } from '@/app/api/calendar/route';
 import { DELETE, PUT } from '@/app/api/calendar/[id]/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { createServiceClient } from '@/lib/supabase/server';
@@ -49,6 +49,22 @@ describe('calendar management authorization', () => {
 
     expect(response.status).toBe(403);
     expect(getAuthContext).toHaveBeenCalledWith(expect.any(NextRequest), 'calendar.manage');
+    expect(createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('requires an active session to view the center calendar', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: false,
+      profile: null,
+      role: null,
+      reason: 'Not authenticated',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await GET(new NextRequest('http://localhost/api/calendar?all=true'), {
+      params: Promise.resolve({}),
+    } as never);
+
+    expect(response.status).toBe(401);
     expect(createServiceClient).not.toHaveBeenCalled();
   });
 

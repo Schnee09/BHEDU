@@ -18,7 +18,7 @@ const eventSchema = z.object({
   description: z.string().nullable().optional(),
 });
 
-export const GET = createGetHandler({ requireAuth: false }, async ({ request }) => {
+export const GET = createGetHandler({ requireAuth: true }, async ({ request }) => {
   const { searchParams } = new URL(request.url);
   const isAllYear = searchParams.get('all') === 'true' || searchParams.get('scope') === 'year';
   const year = searchParams.get('year') || new Date().getFullYear().toString();
