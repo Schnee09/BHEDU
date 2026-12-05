@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks/useToast';
 import { AcademicBackground } from '@/components/Academic/AcademicBackground';
@@ -45,6 +45,18 @@ interface AcademicYear {
   terms?: Array<{ name: string; start_date: string; end_date: string }>;
 }
 
+async function loadAcademicYears(): Promise<AcademicYear[]> {
+  const response = await apiFetch('/api/admin/academic-years');
+  const data = await response.json();
+  return Array.isArray(data) ? data : data.data || [];
+}
+
+async function loadSemesters(): Promise<Semester[]> {
+  const response = await apiFetch('/api/admin/semesters');
+  const data = await response.json();
+  return data.semesters || (Array.isArray(data) ? data : data.data || []);
+}
+
 export default function AcademicYearsAndSemestersPage() {
   return (
     <PageGuard permissions="classes.view">
@@ -55,6 +67,7 @@ export default function AcademicYearsAndSemestersPage() {
 
 function AcademicYearsAndSemestersContent() {
   const toast = useToast();
+  const showError = toast.error;
   const { can } = usePermissions();
   const canManage = can('classes.manage');
   const [years, setYears] = useState<AcademicYear[]>([]);
@@ -62,6 +75,7 @@ function AcademicYearsAndSemestersContent() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'hierarchical' | 'semesters'>('hierarchical');
+  const [renderedAt] = useState(Date.now);
 
   // Academic Year Modal
   const [showYearModal, setShowYearModal] = useState(false);
@@ -87,37 +101,53 @@ function AcademicYearsAndSemestersContent() {
     is_active: false,
   });
 
-  useEffect(() => {
-    fetchAllData();
-  }, []);
-
-  async function fetchAllData() {
-    setLoading(true);
-    await Promise.allSettled([fetchYears(), fetchSemesters()]);
-    setLoading(false);
-  }
-
-  async function fetchYears() {
+  const fetchYears = useCallback(async () => {
     try {
-      const response = await apiFetch('/api/admin/academic-years');
-      const data = await response.json();
-      setYears(Array.isArray(data) ? data : data.data || []);
+      setYears(await loadAcademicYears());
     } catch (error) {
       console.error('Error fetching academic years:', error);
-      toast.error('Lỗi', 'Không thể tải danh sách năm học');
+      showError('Lỗi', 'Không thể tải danh sách năm học');
     }
-  }
+  }, [showError]);
 
-  async function fetchSemesters() {
+  const fetchSemesters = useCallback(async () => {
     try {
-      const response = await apiFetch('/api/admin/semesters');
-      const data = await response.json();
-      setSemesters(data.semesters || (Array.isArray(data) ? data : data.data || []));
+      setSemesters(await loadSemesters());
     } catch (error) {
       console.error('Error fetching semesters:', error);
-      toast.error('Lỗi', 'Không thể tải danh sách học kỳ');
+      showError('Lỗi', 'Không thể tải danh sách học kỳ');
     }
-  }
+  }, [showError]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void Promise.allSettled([loadAcademicYears(), loadSemesters()]).then(
+      ([yearsResult, semestersResult]) => {
+        if (cancelled) return;
+
+        if (yearsResult.status === 'fulfilled') {
+          setYears(yearsResult.value);
+        } else {
+          console.error('Error fetching academic years:', yearsResult.reason);
+          showError('Lỗi', 'Không thể tải danh sách năm học');
+        }
+
+        if (semestersResult.status === 'fulfilled') {
+          setSemesters(semestersResult.value);
+        } else {
+          console.error('Error fetching semesters:', semestersResult.reason);
+          showError('Lỗi', 'Không thể tải danh sách học kỳ');
+        }
+
+        setLoading(false);
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showError]);
 
   // --- Year Actions ---
   const handleOpenAddYear = () => {
@@ -331,7 +361,7 @@ function AcademicYearsAndSemestersContent() {
     try {
       const start = new Date(startDateStr).getTime();
       const end = new Date(endDateStr).getTime();
-      const now = Date.now();
+      const now = renderedAt;
       if (now <= start) return 0;
       if (now >= end) return 100;
       const total = end - start;
