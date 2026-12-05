@@ -6,6 +6,7 @@ import { EnrollmentRepository } from '@/lib/repositories/EnrollmentRepository';
 import { getDataClient } from '@/lib/auth/dataClient';
 import { createServiceClient } from '@/lib/supabase/server';
 import { canAccessClass } from '@/lib/auth/classAccess';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 // GET /api/enrollments
 export const GET = createGetHandler(
@@ -108,7 +109,7 @@ export const POST = createApiHandler(
   async ({ body, user }) => {
     const supabase = createServiceClient();
     const payload = body as Record<string, any>;
-    const enrollmentDate = payload.enrollment_date || new Date().toISOString().slice(0, 10);
+    const enrollmentDate = payload.enrollment_date || getCurrentDateOnly();
 
     const { studentId, classId, studentIds, student_id, class_id, student_ids } = payload;
 

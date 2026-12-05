@@ -32,6 +32,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface Class {
   id: string;
@@ -76,7 +77,7 @@ export default function EnrollmentManager({
   const [loading, setLoading] = useState(true);
   const [showAddDropdown, setShowAddDropdown] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState('');
-  const [enrollmentDate, setEnrollmentDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [enrollmentDate, setEnrollmentDate] = useState(getCurrentDateOnly);
   const [scheduleConflicts, setScheduleConflicts] = useState<string[]>([]);
   const [processingEnrollment, setProcessingEnrollment] = useState<string | null>(null);
 
@@ -87,7 +88,7 @@ export default function EnrollmentManager({
     null
   );
   const [lifecycleAction, setLifecycleAction] = useState<'end' | 'transfer'>('end');
-  const [lifecycleDate, setLifecycleDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [lifecycleDate, setLifecycleDate] = useState(getCurrentDateOnly);
   const [lifecycleReason, setLifecycleReason] = useState('');
   const [transferClassId, setTransferClassId] = useState('');
   const [capacityWarning, setCapacityWarning] = useState<{ enrolled: number; max: number } | null>(
@@ -256,7 +257,7 @@ export default function EnrollmentManager({
 
     setEnrollmentToRemove({ id: enrollmentId, name: className });
     setLifecycleAction('end');
-    setLifecycleDate(new Date().toISOString().slice(0, 10));
+    setLifecycleDate(getCurrentDateOnly());
     setLifecycleReason('');
     setTransferClassId('');
     setShowRemoveDialog(true);

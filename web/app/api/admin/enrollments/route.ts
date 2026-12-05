@@ -6,6 +6,7 @@ import { createEnrollmentSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase/server';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { AuthorizationError } from '@/lib/api/errors';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 const listSchema = z.object({
   student_id: z.string().uuid().optional(),
@@ -113,7 +114,7 @@ export const POST = createApiHandler(
     const { data, error } = await supabase.rpc('enroll_student_atomic', {
       p_student_id: body.student_id,
       p_class_id: body.class_id,
-      p_enrollment_date: body.enrollment_date || new Date().toISOString().slice(0, 10),
+      p_enrollment_date: body.enrollment_date || getCurrentDateOnly(),
       p_notes: body.notes || null,
       p_source_system: null,
       p_source_key: null,

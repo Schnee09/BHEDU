@@ -20,6 +20,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 import { ClassResponse } from '@/lib/schemas/responses/class';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface Class extends ClassResponse {
   _count?: {
@@ -45,13 +46,6 @@ interface Enrollment {
   status?: string;
 }
 
-const getLocalDateInputValue = () => {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-};
-
 export default function EnrollmentsPage() {
   return (
     <PageGuard permissions={['classes.view', 'enrollments.view']} requireAll>
@@ -73,7 +67,7 @@ function EnrollmentsContent() {
   const [loading, setLoading] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [selectedToEnroll, setSelectedToEnroll] = useState<Set<string>>(new Set());
-  const [enrollmentDate, setEnrollmentDate] = useState(getLocalDateInputValue);
+  const [enrollmentDate, setEnrollmentDate] = useState(getCurrentDateOnly);
   const [enrollmentNotes, setEnrollmentNotes] = useState('');
   const [selectedToRemove, setSelectedToRemove] = useState<Set<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<
@@ -84,7 +78,7 @@ function EnrollmentsContent() {
     targets: Enrollment[];
     status: 'withdrawn' | 'dropped' | 'completed';
   } | null>(null);
-  const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+  const [endDate, setEndDate] = useState(getCurrentDateOnly);
   const [endReason, setEndReason] = useState('');
   const [ending, setEnding] = useState(false);
   const enrollmentRequestIdRef = useRef(0);
@@ -207,7 +201,7 @@ function EnrollmentsContent() {
     const enrollment = enrolledStudents.find((item) => item.enrollment_id === enrollmentId);
     if (!enrollment?.enrollment_id) return;
     setEndDialog({ targets: [enrollment], status: 'withdrawn' });
-    setEndDate(new Date().toISOString().slice(0, 10));
+    setEndDate(getCurrentDateOnly());
     setEndReason('');
   };
 
@@ -223,7 +217,7 @@ function EnrollmentsContent() {
       return;
     }
     setEndDialog({ targets, status: 'withdrawn' });
-    setEndDate(new Date().toISOString().slice(0, 10));
+    setEndDate(getCurrentDateOnly());
     setEndReason('');
   };
 
@@ -239,7 +233,7 @@ function EnrollmentsContent() {
       targets: [enrollment],
       status: newStatus as 'withdrawn' | 'dropped' | 'completed',
     });
-    setEndDate(new Date().toISOString().slice(0, 10));
+    setEndDate(getCurrentDateOnly());
     setEndReason('');
     setEditingEnrollment(null);
   };
