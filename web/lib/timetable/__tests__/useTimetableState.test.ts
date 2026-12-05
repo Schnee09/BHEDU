@@ -1,7 +1,22 @@
 import {
   getTimetableFilterEndpoints,
   getTimetableSlotsEndpoint,
+  resolveInitialDisplayLayout,
 } from '@/lib/timetable/useTimetableState';
+
+describe('resolveInitialDisplayLayout', () => {
+  it('preserves a valid saved preference', () => {
+    expect(resolveInitialDisplayLayout('grid', 390)).toBe('grid');
+  });
+
+  it('defaults to agenda on narrow screens', () => {
+    expect(resolveInitialDisplayLayout(null, 390)).toBe('agenda');
+  });
+
+  it('defaults to timeline on wide screens or invalid preferences', () => {
+    expect(resolveInitialDisplayLayout('unsupported', 1280)).toBe('timeline');
+  });
+});
 
 describe('getTimetableSlotsEndpoint', () => {
   const currentWeekStart = '2026-11-23';

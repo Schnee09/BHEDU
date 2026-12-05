@@ -9,6 +9,30 @@ import { TimetableSlot, ClassOption, TeacherOption } from './types';
 export type PrimaryTab = 'personal' | 'room' | 'class' | 'teacher';
 export type DisplayLayout = 'timeline' | 'agenda' | 'grid';
 
+export function resolveInitialDisplayLayout(
+  savedLayout: string | null,
+  viewportWidth: number
+): DisplayLayout {
+  if (savedLayout === 'timeline' || savedLayout === 'grid' || savedLayout === 'agenda') {
+    return savedLayout;
+  }
+
+  return viewportWidth < 768 ? 'agenda' : 'timeline';
+}
+
+function getInitialDisplayLayout(): DisplayLayout {
+  if (typeof window === 'undefined') return 'timeline';
+
+  try {
+    return resolveInitialDisplayLayout(
+      window.localStorage.getItem('timetable_display_layout'),
+      window.innerWidth
+    );
+  } catch {
+    return resolveInitialDisplayLayout(null, window.innerWidth);
+  }
+}
+
 export function getTimetableSlotsEndpoint({
   selectedClass,
   currentWeekStart,
@@ -56,10 +80,9 @@ export function useTimetableState() {
 
   // Primary Navigation Tab
   const [activeTab, setActiveTab] = useState<PrimaryTab>('class');
-  const [isTabInitialized, setIsTabInitialized] = useState(false);
 
   // Display Layout (timeline, agenda, grid)
-  const [displayLayout, setDisplayLayout] = useState<DisplayLayout>('timeline');
+  const [displayLayout, setDisplayLayout] = useState<DisplayLayout>(getInitialDisplayLayout);
 
   // Filter & Search States
   const [currentWeek, setCurrentWeek] = useState<Date>(new Date());
@@ -133,23 +156,13 @@ export function useTimetableState() {
   const weekDates = useMemo(() => getWeekDates(currentWeek), [currentWeek]);
   const currentWeekStart = weekDates[0]?.toISOString().split('T')[0] || '';
 
-  // Auto-initialize device layout preference
-  useEffect(() => {
-    if (isTabInitialized) return;
-
-    const savedLayout = localStorage.getItem('timetable_display_layout') as DisplayLayout;
-    if (savedLayout && ['timeline', 'grid', 'agenda'].includes(savedLayout)) {
-      setDisplayLayout(savedLayout);
-    } else if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      setDisplayLayout('agenda');
-    }
-
-    setIsTabInitialized(true);
-  }, [isTabInitialized]);
-
   const handleLayoutChange = (newLayout: DisplayLayout) => {
     setDisplayLayout(newLayout);
-    localStorage.setItem('timetable_display_layout', newLayout);
+    try {
+      localStorage.setItem('timetable_display_layout', newLayout);
+    } catch {
+      // The selected layout still works when storage is unavailable.
+    }
   };
 
   // Fetch Filter Dropdowns & Real Resource Settings
