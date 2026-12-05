@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import Icons from '@/components/ui/Icons';
 import { Button } from '@/components/ui';
@@ -14,6 +14,7 @@ import FinanceRefundAction from '@/components/finance/FinanceRefundAction';
 import { useFetch } from '@/hooks/useFetch';
 import { usePermissions } from '@/hooks/usePermissions';
 import { resolveFinanceAcademicYear } from '@/lib/finance/academicYear';
+import { useIsClient } from '@/hooks/useIsClient';
 import {
   BarChart,
   Bar,
@@ -80,16 +81,6 @@ interface PaymentRecord {
     invoice: { id: string; invoice_number: string } | null;
   }>;
   refunds: Array<{ id: string; refund_number: string; amount: number; reason: string }>;
-}
-
-const subscribeToClientRuntime = () => () => {};
-
-function useIsClient() {
-  return useSyncExternalStore(
-    subscribeToClientRuntime,
-    () => true,
-    () => false
-  );
 }
 
 export default function FinanceDashboardPage() {

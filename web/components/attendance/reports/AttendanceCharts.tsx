@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useIsClient } from '@/hooks/useIsClient';
 import {
   ATTENDANCE_STATUS_META,
   getAttendanceStatusLabel,
@@ -26,7 +27,7 @@ interface AttendanceChartsProps {
 }
 
 export function AttendanceCharts({ byStatus, byClass, t }: AttendanceChartsProps) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const statusData = (Object.keys(ATTENDANCE_STATUS_META) as AttendanceStatusValue[])
     .map((status) => ({
       name: getAttendanceStatusLabel(status, t),
@@ -34,10 +35,6 @@ export function AttendanceCharts({ byStatus, byClass, t }: AttendanceChartsProps
       color: ATTENDANCE_STATUS_META[status].chartColor,
     }))
     .filter((item) => item.value > 0);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
