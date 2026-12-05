@@ -744,7 +744,10 @@ export interface AttendanceListParams extends PaginationParams {
   status?: string;
 }
 
-export async function getAttendance(params?: AttendanceListParams): Promise<{
+export async function getAttendance(
+  params?: AttendanceListParams,
+  options?: { signal?: AbortSignal }
+): Promise<{
   data: any[];
   summary?: {
     present: number;
@@ -778,7 +781,9 @@ export async function getAttendance(params?: AttendanceListParams): Promise<{
     searchParams.set('status', params.status);
   }
 
-  const response = await apiFetch(`/api/attendance?${searchParams.toString()}`);
+  const response = await apiFetch(`/api/attendance?${searchParams.toString()}`, {
+    signal: options?.signal,
+  });
   const result = await safeParseJson(response);
 
   if (!response.ok) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useI18n } from '@/contexts/I18nContext';
 import Link from 'next/link';
 import { Card, CardBody } from '@/components/ui/Card';
@@ -82,58 +82,61 @@ function AttendancePage() {
     endDate: '',
     status: 'all',
   });
+  const requestIdRef = useRef(0);
 
   const dateLocale = locale === 'vi' ? vi : enUS;
 
-  const fetchAttendance = useCallback(async () => {
+  const fetchAttendance = useCallback(
+    async (signal?: AbortSignal) => {
+      const requestId = ++requestIdRef.current;
+      try {
+        setLoading(true);
+        setError(null);
+
+        const params: any = {};
+        if (filters.startDate) params.startDate = filters.startDate;
+        if (filters.endDate) params.endDate = filters.endDate;
+        if (filters.status && filters.status !== 'all') params.status = filters.status;
+
+        const res = await getAttendance(params, { signal });
+        if (signal?.aborted || requestId !== requestIdRef.current) return;
+        const recordsData = res.data || [];
+
+        setAttendanceRecords(recordsData);
+
+        const totalDays = res.summary?.total ?? recordsData.length;
+        const presentDays =
+          res.summary?.present ??
+          recordsData.filter((r: AttendanceRecord) => r.status === 'present').length;
+        const absentDays =
+          res.summary?.absent ??
+          recordsData.filter((r: AttendanceRecord) => r.status === 'absent').length;
+        const attendanceRate = totalDays > 0 ? (res.summary?.attendanceRate ?? 0) : null;
+
+        setStats({ totalDays, presentDays, absentDays, attendanceRate });
+      } catch (err: unknown) {
+        if (signal?.aborted || requestId !== requestIdRef.current) return;
+        const errorMessage = err instanceof Error ? err.message : t('common.error');
+        console.error('Failed to fetch attendance:', err);
+        setError(errorMessage);
+        setAttendanceRecords([]);
+      } finally {
+        if (!signal?.aborted && requestId === requestIdRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [filters, t]
+  );
+
+  const loadTeacherContext = useCallback(async (signal?: AbortSignal) => {
+    const requestId = ++requestIdRef.current;
     try {
       setLoading(true);
-      setError(null);
-
-      const params: any = {};
-      if (filters.startDate) params.startDate = filters.startDate;
-      if (filters.endDate) params.endDate = filters.endDate;
-      if (filters.status && filters.status !== 'all') params.status = filters.status;
-
-      const res = await getAttendance(params);
-      const recordsData = res.data || [];
-
-      setAttendanceRecords(recordsData);
-
-      const totalDays = res.summary?.total ?? recordsData.length;
-      const presentDays =
-        res.summary?.present ??
-        recordsData.filter((r: AttendanceRecord) => r.status === 'present').length;
-      const absentDays =
-        res.summary?.absent ??
-        recordsData.filter((r: AttendanceRecord) => r.status === 'absent').length;
-      const attendanceRate = totalDays > 0 ? (res.summary?.attendanceRate ?? 0) : null;
-
-      setStats({ totalDays, presentDays, absentDays, attendanceRate });
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : t('common.error');
-      console.error('Failed to fetch attendance:', err);
-      setError(errorMessage);
-      setAttendanceRecords([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, t]);
-
-  useEffect(() => {
-    if (isStudent && profile) {
-      fetchAttendance();
-    } else if ((canMark || canViewReports) && profile) {
-      loadTeacherContext();
-    }
-  }, [isStudent, canMark, canViewReports, profile, fetchAttendance]);
-
-  async function loadTeacherContext() {
-    try {
-      setLoading(true);
-      const res = await apiFetch('/api/classes/my-classes');
+      const res = await apiFetch('/api/classes/my-classes', { signal });
       if (res.ok) {
         const data = await res.json();
+        if (signal?.aborted || requestId !== requestIdRef.current) return;
         const personal = data.myClasses || [];
         const others = (data.classes || []).filter(
           (c: any) => !personal.some((p: any) => p.id === c.id)
@@ -141,11 +144,27 @@ function AttendancePage() {
         setRecentClasses([...personal, ...others].slice(0, 6));
       }
     } catch (err) {
+      if (signal?.aborted || requestId !== requestIdRef.current) return;
       console.error('Failed to load teacher context:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!profile) return;
+
+    const controller = new AbortController();
+    if (isStudent) {
+      void fetchAttendance(controller.signal);
+    } else if (canMark || canViewReports) {
+      void loadTeacherContext(controller.signal);
+    }
+
+    return () => controller.abort();
+  }, [isStudent, canMark, canViewReports, profile, fetchAttendance, loadTeacherContext]);
 
   if (isProfileLoading || (isStudent && loading)) {
     return (
