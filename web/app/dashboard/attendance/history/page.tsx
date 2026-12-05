@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/contexts/I18nContext';
 import { apiFetch } from '@/lib/api/client';
@@ -120,55 +120,69 @@ function AttendanceHistoryPageContent() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const limit = 20;
+  const recordsRequestIdRef = useRef(0);
 
-  useEffect(() => {
-    if (!permsLoading) {
-      loadClasses();
-    }
-  }, [permsLoading]);
-
-  const loadClasses = async () => {
+  const loadClasses = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await apiFetch('/api/classes/my-classes');
+      const response = await apiFetch('/api/classes/my-classes', { signal });
       if (response.ok) {
         const data = await response.json();
-        setClasses(data.classes || data.data || []);
+        if (!signal?.aborted) setClasses(data.classes || data.data || []);
       }
     } catch (error) {
+      if (signal?.aborted) return;
       console.error('Failed to load classes:', error);
     }
-  };
+  }, []);
 
-  const loadRecords = useCallback(async () => {
-    try {
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (selectedClass) params.append('classId', selectedClass);
-      if (selectedStatus) params.append('status', selectedStatus);
-      if (startDate) params.append('from_date', startDate);
-      if (endDate) params.append('to_date', endDate);
-      params.append('page', page.toString());
-      params.append('limit', limit.toString());
+  const loadRecords = useCallback(
+    async (signal?: AbortSignal) => {
+      const requestId = ++recordsRequestIdRef.current;
+      try {
+        setLoading(true);
+        const params = new URLSearchParams();
+        if (selectedClass) params.append('classId', selectedClass);
+        if (selectedStatus) params.append('status', selectedStatus);
+        if (startDate) params.append('from_date', startDate);
+        if (endDate) params.append('to_date', endDate);
+        params.append('page', page.toString());
+        params.append('limit', limit.toString());
 
-      const response = await apiFetch(`/api/attendance/reports?${params}`);
-      if (response.ok) {
-        const data = await response.json();
-        setRecords(data.data || []);
-        const total = data.total || data.data?.length || 0;
-        setTotalPages(Math.max(1, Math.ceil(total / limit)));
+        const response = await apiFetch(`/api/attendance/reports?${params}`, { signal });
+        if (response.ok) {
+          const data = await response.json();
+          if (signal?.aborted || requestId !== recordsRequestIdRef.current) return;
+          setRecords(data.data || []);
+          const total = data.total || data.data?.length || 0;
+          setTotalPages(Math.max(1, Math.ceil(total / limit)));
+        }
+      } catch (error) {
+        if (signal?.aborted || requestId !== recordsRequestIdRef.current) return;
+        console.error('Failed to load records:', error);
+        toast.error(t('common.error'));
+      } finally {
+        if (!signal?.aborted && requestId === recordsRequestIdRef.current) {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      console.error('Failed to load records:', error);
-      toast.error(t('common.error'));
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedClass, selectedStatus, startDate, endDate, page, t]);
+    },
+    [selectedClass, selectedStatus, startDate, endDate, page, t]
+  );
 
   useEffect(() => {
-    if (!permsLoading) {
-      loadRecords();
-    }
+    if (permsLoading) return;
+
+    const controller = new AbortController();
+    void loadClasses(controller.signal);
+    return () => controller.abort();
+  }, [permsLoading, loadClasses]);
+
+  useEffect(() => {
+    if (permsLoading) return;
+
+    const controller = new AbortController();
+    void loadRecords(controller.signal);
+    return () => controller.abort();
   }, [permsLoading, loadRecords]);
 
   // Helper functions to reliably extract student name & code
@@ -396,7 +410,7 @@ function AttendanceHistoryPageContent() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadRecords}
+                onClick={() => void loadRecords()}
                 disabled={loading}
                 className="rounded-xl border-stone-200 dark:border-white/10 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 h-9 px-3 text-xs font-black uppercase tracking-wider cursor-pointer"
                 title="Tải lại dữ liệu"
@@ -687,7 +701,7 @@ function AttendanceHistoryPageContent() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={loadRecords}
+                onClick={() => void loadRecords()}
                 className="mt-4 rounded-xl px-4 border-stone-200 dark:border-white/10 font-bold uppercase text-xs"
               >
                 {t('attendance.history.reload')}
