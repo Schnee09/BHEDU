@@ -137,6 +137,32 @@ describe('useFetch normalization', () => {
     expect(result.current.data).toMatchObject(expected);
   });
 
+  it('uses the latest success callback without refetching', async () => {
+    let resolveRequest!: (value: any) => void;
+    apiFetch.mockImplementationOnce(() => new Promise((resolve) => (resolveRequest = resolve)));
+    const firstCallback = jest.fn();
+    const latestCallback = jest.fn();
+
+    const { rerender } = renderHook(
+      ({ onSuccess }) => useFetch<any>('/api/callback-latest-test', { onSuccess }),
+      { initialProps: { onSuccess: firstCallback } }
+    );
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledTimes(1);
+    });
+    rerender({ onSuccess: latestCallback });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+
+    resolveRequest(await mockJsonResponse({ success: true, data: { id: 'student-1' } }));
+
+    await waitFor(() => {
+      expect(latestCallback).toHaveBeenCalledWith({ id: 'student-1' });
+    });
+    expect(firstCallback).not.toHaveBeenCalled();
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't fetch when url is empty", async () => {
     const { result } = renderHook(() => useFetch<any>(''));
 

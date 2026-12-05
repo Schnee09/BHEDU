@@ -10,8 +10,6 @@ import { apiFetch } from '@/lib/api/client';
 import { getTTL, requestCache } from '@/lib/api/requestCache';
 import { logger } from '@/lib/logger';
 
-import { ApiErrorResponse, ApiPaginatedResponse, ApiResponse } from '@/lib/api/types';
-
 type AnyRecord = Record<string, any>;
 
 interface UseFetchOptions<T = any> {
@@ -49,8 +47,11 @@ export function useFetch<T = any>(
   // including it in useCallback deps (prevents re-fetch on every render).
   const onSuccessRef = useRef(onSuccess);
   const onErrorRef = useRef(onError);
-  onSuccessRef.current = onSuccess;
-  onErrorRef.current = onError;
+
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+    onErrorRef.current = onError;
+  }, [onSuccess, onError]);
 
   // Prevent state updates after unmount.
   const mountedRef = useRef(true);
@@ -93,7 +94,7 @@ export function useFetch<T = any>(
 
     try {
       return await response.json();
-    } catch (_e) {
+    } catch {
       const text = await response.text().catch(() => '');
       return { __invalidJson: true, text };
     }
@@ -232,7 +233,7 @@ export function useFetch<T = any>(
           if (last && last.endsWith('s')) {
             envelope[last] = arr;
           }
-        } catch (_e) {
+        } catch {
           // ignore URL parsing errors - envelope will still contain `data` and `total`
         }
 
@@ -256,7 +257,7 @@ export function useFetch<T = any>(
         }
         // Allow consumers that truly want text to still get it.
         safeSetData(result as any);
-        onSuccess?.(result);
+        onSuccessRef.current?.(result as T);
         logger.info('Data fetched successfully (non-JSON)', { url });
         return;
       }
@@ -302,7 +303,7 @@ export function useFetch<T = any>(
                 if (last && last.endsWith('s') && !fetchedData[last]) {
                   fetchedData = { ...fetchedData, [last]: dataValue };
                 }
-              } catch (_e) {
+              } catch {
                 // ignore URL parsing errors
               }
             }
@@ -429,7 +430,7 @@ export function useMutation<TData = any, TResult = any>(
 
     try {
       return await response.json();
-    } catch (_e) {
+    } catch {
       const text = await response.text().catch(() => '');
       return { __invalidJson: true, text };
     }
