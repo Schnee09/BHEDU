@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -87,20 +87,12 @@ function EnrollmentsContent() {
   const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
   const [endReason, setEndReason] = useState('');
   const [ending, setEnding] = useState(false);
+  const enrollmentRequestIdRef = useRef(0);
 
   useEffect(() => {
     loadClasses();
     if (canAddStudents) loadAllStudents();
   }, [canAddStudents]);
-
-  useEffect(() => {
-    if (selectedClass) {
-      loadEnrollments();
-      setSelectedToRemove(new Set());
-    } else {
-      setEnrolledStudents([]);
-    }
-  }, [selectedClass]);
 
   async function loadClasses() {
     try {
@@ -126,20 +118,53 @@ function EnrollmentsContent() {
     }
   }
 
-  async function loadEnrollments() {
+  const loadEnrollments = useCallback(async (classId: string) => {
+    const requestId = ++enrollmentRequestIdRef.current;
     try {
       setLoading(true);
-      const response = await apiFetch(`/api/classes/${selectedClass}/enrollments`);
+      const response = await apiFetch(`/api/classes/${classId}/enrollments`);
       if (response.ok) {
         const data = await response.json();
+        if (requestId !== enrollmentRequestIdRef.current) return;
         setEnrolledStudents(data.enrollments || data.data || []);
       }
     } catch (error) {
+      if (requestId !== enrollmentRequestIdRef.current) return;
       console.error('Failed to load enrollments:', error);
+      setEnrolledStudents([]);
     } finally {
-      setLoading(false);
+      if (requestId === enrollmentRequestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (selectedClass) void loadEnrollments(selectedClass);
+  }, [selectedClass, loadEnrollments]);
+
+  const handleClassChange = (nextClass: string) => {
+    if (nextClass === selectedClass) return;
+
+    const hasPendingSelection =
+      selectedToEnroll.size > 0 || selectedToRemove.size > 0 || endDialog !== null;
+    if (
+      hasPendingSelection &&
+      !window.confirm('Bạn có lựa chọn ghi danh chưa xử lý. Bạn có muốn bỏ các lựa chọn này không?')
+    ) {
+      return;
+    }
+
+    enrollmentRequestIdRef.current += 1;
+    setSelectedClass(nextClass);
+    setLoading(false);
+    setEnrolledStudents([]);
+    setSelectedToEnroll(new Set());
+    setSelectedToRemove(new Set());
+    setEditingEnrollment(null);
+    setEndDialog(null);
+    setSearchTerm('');
+  };
 
   const handleEnrollStudents = async () => {
     if (!canAddStudents) return;
@@ -163,7 +188,7 @@ function EnrollmentsContent() {
         toast.success(`Đã ghi danh ${selectedToEnroll.size} học sinh`);
         setSelectedToEnroll(new Set());
         setEnrollmentNotes('');
-        loadEnrollments();
+        void loadEnrollments(selectedClass);
         loadClasses(); // Refresh count
       } else {
         const data = await response.json();
@@ -245,7 +270,7 @@ function EnrollmentsContent() {
       toast.success(`Đã kết thúc ${successCount} ghi danh`);
       setSelectedToRemove(new Set());
       setEndDialog(null);
-      await Promise.all([loadEnrollments(), loadClasses()]);
+      await Promise.all([loadEnrollments(selectedClass), loadClasses()]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể kết thúc ghi danh');
     } finally {
@@ -426,7 +451,8 @@ function EnrollmentsContent() {
           </label>
           <select
             value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
+            onChange={(e) => handleClassChange(e.target.value)}
+            disabled={enrolling || ending}
             className="w-full md:w-96 px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary dark:bg-gray-700 dark:text-white"
           >
             <option value="">Chọn lớp...</option>
