@@ -8,3 +8,10 @@ export function getAttendanceClassId(searchParams: SearchParamsReader): string {
     ''
   ).trim();
 }
+
+export function canLeaveAttendanceScope(
+  hasUnsavedChanges: boolean,
+  confirmDiscard: () => boolean
+): boolean {
+  return !hasUnsavedChanges || confirmDiscard();
+}

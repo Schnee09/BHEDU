@@ -12,7 +12,7 @@ import {
 } from '@/lib/api/client';
 import { AttendanceStatus } from '@/lib/attendance/types';
 import { calculateAttendanceRate } from '@/lib/attendance/metrics';
-import { getAttendanceClassId } from '@/lib/attendance/navigation';
+import { canLeaveAttendanceScope, getAttendanceClassId } from '@/lib/attendance/navigation';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { Button, LoadingState } from '@/components/ui';
 import { Input } from '@/components/ui/input';
@@ -195,6 +195,39 @@ function AttendanceMarkingPageContent() {
   useEffect(() => {
     if (selectedClass && date) void loadAttendance();
   }, [selectedClass, date, loadAttendance]);
+
+  const confirmLeaveScope = () =>
+    canLeaveAttendanceScope(hasUnsavedChanges, () =>
+      window.confirm('Bạn có thay đổi điểm danh chưa lưu. Bạn có muốn bỏ các thay đổi này không?')
+    );
+
+  const resetScopeDraft = () => {
+    attendanceRequestIdRef.current += 1;
+    setStudents([]);
+    setHasUnsavedChanges(false);
+    setShowExceptionForm(false);
+    setCandidateSearch('');
+    setCandidates([]);
+    setCandidateSearchAttempted(false);
+    setSelectedCandidate(null);
+    setExceptionDetail('');
+  };
+
+  const handleClassChange = (nextClass: string) => {
+    if (nextClass === selectedClass || !confirmLeaveScope()) return;
+    resetScopeDraft();
+    setSelectedClass(nextClass);
+  };
+
+  const handleDateChange = (nextDate: string) => {
+    if (nextDate === date || !confirmLeaveScope()) return;
+    resetScopeDraft();
+    setDate(nextDate);
+  };
+
+  const handleBack = () => {
+    if (confirmLeaveScope()) router.push('/dashboard/attendance');
+  };
 
   const updateStudentStatus = (studentId: string, status: string) => {
     setStudents((prev) => {
@@ -392,7 +425,7 @@ function AttendanceMarkingPageContent() {
             <div className="flex items-start sm:items-center gap-2 min-w-0">
               <button
                 type="button"
-                onClick={() => router.push('/dashboard/attendance')}
+                onClick={handleBack}
                 className="p-2 sm:p-2.5 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 rounded-xl text-stone-600 dark:text-stone-300 transition-all cursor-pointer shrink-0 mt-0.5 sm:mt-0"
                 title={t('attendance.mark.backToDashboard')}
               >
@@ -416,7 +449,7 @@ function AttendanceMarkingPageContent() {
                 <Select
                   value={selectedClass}
                   className="rounded-xl border-stone-200 dark:border-white/10 bg-stone-50 dark:bg-stone-800 h-9 sm:h-10 text-xs font-bold uppercase tracking-tight"
-                  onChange={(e: any) => setSelectedClass(e.target.value)}
+                  onChange={(e: any) => handleClassChange(e.target.value)}
                 >
                   {classes.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -430,7 +463,7 @@ function AttendanceMarkingPageContent() {
                   type="date"
                   value={date}
                   max={getCurrentDateOnly()}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => handleDateChange(e.target.value)}
                   className="rounded-xl border-stone-200 dark:border-white/10 bg-stone-50 dark:bg-stone-800 h-9 sm:h-10 text-xs font-bold uppercase tracking-tight"
                 />
               </div>

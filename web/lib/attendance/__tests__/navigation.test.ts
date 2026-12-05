@@ -1,4 +1,4 @@
-import { getAttendanceClassId } from '../navigation';
+import { canLeaveAttendanceScope, getAttendanceClassId } from '../navigation';
 
 describe('getAttendanceClassId', () => {
   it.each([
@@ -13,5 +13,18 @@ describe('getAttendanceClassId', () => {
     expect(getAttendanceClassId(new URLSearchParams('classId=current&class=legacy'))).toBe(
       'current'
     );
+  });
+});
+
+describe('canLeaveAttendanceScope', () => {
+  it('does not prompt when there are no pending changes', () => {
+    const confirmDiscard = jest.fn(() => false);
+    expect(canLeaveAttendanceScope(false, confirmDiscard)).toBe(true);
+    expect(confirmDiscard).not.toHaveBeenCalled();
+  });
+
+  it('uses the confirmation result when changes are pending', () => {
+    expect(canLeaveAttendanceScope(true, () => true)).toBe(true);
+    expect(canLeaveAttendanceScope(true, () => false)).toBe(false);
   });
 });
