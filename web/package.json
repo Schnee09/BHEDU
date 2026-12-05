@@ -16,6 +16,7 @@
     "test:coverage": "jest --coverage",
     "typecheck": "tsc --noEmit",
     "security:audit": "node scripts/audit-production.mjs",
+    "smoke:production": "node scripts/smoke-production.mjs",
     "check-vercel": "node scripts/check-vercel-config.js",
     "seed": "npx tsx scripts/seed.ts"
   },
