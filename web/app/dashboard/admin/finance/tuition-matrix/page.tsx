@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -22,6 +22,7 @@ import { useFetch } from '@/hooks/useFetch';
 import { useToast } from '@/hooks/useToast';
 import { cn } from '@/lib/utils';
 import TuitionConfigurationPanel from '@/components/finance/TuitionConfigurationPanel';
+import { resolveFinanceAcademicYear, resolveFinanceClass } from '@/lib/finance/academicYear';
 
 interface AcademicYear {
   id: string;
@@ -61,6 +62,8 @@ interface MatrixResponse {
   matrix: Record<string, Record<string, MatrixCell>>;
 }
 
+const EMPTY_PENDING_UPDATES: Record<string, boolean> = {};
+
 export default function TuitionMatrixPage() {
   return (
     <PageGuard permissions="finance.manage">
@@ -71,14 +74,17 @@ export default function TuitionMatrixPage() {
 
 function TuitionMatrixContent() {
   const toast = useToast();
-  const [selectedYear, setSelectedYear] = useState<string>('');
-  const [selectedClass, setSelectedClass] = useState<string>('');
+  const [selectedYearOverride, setSelectedYear] = useState('');
+  const [selectedClassOverride, setSelectedClass] = useState('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [mobileView, setMobileView] = useState<'grid' | 'cards'>('grid');
   const [showConfiguration, setShowConfiguration] = useState(false);
 
   // Track pending grid changes: { [studentId_month]: paid_boolean }
-  const [pendingUpdates, setPendingUpdates] = useState<Record<string, boolean>>({});
+  const [pendingUpdateState, setPendingUpdateState] = useState<{
+    scope: string;
+    updates: Record<string, boolean>;
+  }>({ scope: '', updates: EMPTY_PENDING_UPDATES });
   const [isSaving, setIsSaving] = useState(false);
 
   // Fetch options
@@ -89,13 +95,26 @@ function TuitionMatrixContent() {
     '/api/admin/classes?limit=100'
   );
 
-  const years = yearsRes?.data || [];
-  const classes = classesRes?.data || [];
+  const years = useMemo(() => yearsRes?.data || [], [yearsRes]);
+  const classes = useMemo(() => classesRes?.data || [], [classesRes]);
+  const selectedYear = useMemo(
+    () => resolveFinanceAcademicYear(years, selectedYearOverride),
+    [selectedYearOverride, years]
+  );
+  const selectedClass = useMemo(
+    () => resolveFinanceClass(classes, selectedClassOverride),
+    [classes, selectedClassOverride]
+  );
   const selectedAcademicYear = years.find((year) => year.id === selectedYear);
   const selectedClassOption = classes.find((item) => item.id === selectedClass);
+  const selectionScope = `${selectedYear}:${selectedClass}`;
+  const pendingUpdates =
+    pendingUpdateState.scope === selectionScope
+      ? pendingUpdateState.updates
+      : EMPTY_PENDING_UPDATES;
 
   const months = useMemo(() => {
-    const academicYear = years.find((year) => year.id === selectedYear);
+    const academicYear = selectedAcademicYear;
     if (!academicYear?.start_date || !academicYear?.end_date) return [];
 
     const start = new Date(`${academicYear.start_date.slice(0, 7)}-01T00:00:00Z`);
@@ -109,22 +128,7 @@ function TuitionMatrixContent() {
       cursor.setUTCMonth(cursor.getUTCMonth() + 1);
     }
     return result;
-  }, [years, selectedYear]);
-
-  // Default year selection
-  useEffect(() => {
-    if (years.length > 0 && !selectedYear) {
-      const current = years.find((y) => y.is_current);
-      setSelectedYear(current ? current.id : years[0]?.id || '');
-    }
-  }, [years, selectedYear]);
-
-  // Default class selection
-  useEffect(() => {
-    if (classes.length > 0 && !selectedClass) {
-      setSelectedClass(classes[0]?.id || '');
-    }
-  }, [classes, selectedClass]);
+  }, [selectedAcademicYear]);
 
   // Fetch tuition matrix data
   const matrixQuery = new URLSearchParams({
@@ -144,7 +148,7 @@ function TuitionMatrixContent() {
       : ''
   );
 
-  const rawStudents = matrixData?.students || [];
+  const rawStudents = useMemo(() => matrixData?.students || [], [matrixData]);
   const matrix = matrixData?.matrix || {};
 
   // Filter students by search query
@@ -157,11 +161,6 @@ function TuitionMatrixContent() {
         (s.student_code && s.student_code.toLowerCase().includes(q))
     );
   }, [rawStudents, searchQuery]);
-
-  // Reset updates when class/year changes
-  useEffect(() => {
-    setPendingUpdates({});
-  }, [selectedClass, selectedYear]);
 
   const handleCheckboxChange = (
     studentId: string,
@@ -180,7 +179,9 @@ function TuitionMatrixContent() {
     const key = `${studentId}_${month}`;
     const newPaidValue = !currentPaid;
 
-    setPendingUpdates((prev) => {
+    setPendingUpdateState((previousState) => {
+      const prev =
+        previousState.scope === selectionScope ? previousState.updates : EMPTY_PENDING_UPDATES;
       const next = { ...prev };
       const originalCell = matrix[studentId]?.[month];
       const originalPaid = originalCell?.status === 'paid';
@@ -191,7 +192,7 @@ function TuitionMatrixContent() {
         next[key] = newPaidValue;
       }
 
-      return next;
+      return { scope: selectionScope, updates: next };
     });
   };
 
@@ -226,7 +227,7 @@ function TuitionMatrixContent() {
           'Đã ghi nhận thanh toán',
           `Đã tạo ${data.data?.updatedCount || updateList.length} phiếu thu tiền mặt.`
         );
-        setPendingUpdates({});
+        setPendingUpdateState({ scope: selectionScope, updates: EMPTY_PENDING_UPDATES });
         refetch();
       } else {
         toast.error('Lỗi', data.error || 'Không thể lưu các thay đổi học phí');

@@ -1,4 +1,4 @@
-import { resolveFinanceAcademicYear } from '@/lib/finance/academicYear';
+import { resolveFinanceAcademicYear, resolveFinanceClass } from '@/lib/finance/academicYear';
 
 const years = [
   { id: 'year-old', is_current: false },
@@ -17,5 +17,15 @@ describe('resolveFinanceAcademicYear', () => {
   it('falls back safely when a previous selection is no longer available', () => {
     expect(resolveFinanceAcademicYear(years, 'deleted-year')).toBe('year-current');
     expect(resolveFinanceAcademicYear([], 'deleted-year')).toBe('');
+  });
+});
+
+describe('resolveFinanceClass', () => {
+  const classes = [{ id: 'class-1' }, { id: 'class-2' }];
+
+  it('keeps a valid selection and otherwise uses the first available class', () => {
+    expect(resolveFinanceClass(classes, 'class-2')).toBe('class-2');
+    expect(resolveFinanceClass(classes, 'deleted-class')).toBe('class-1');
+    expect(resolveFinanceClass([], 'deleted-class')).toBe('');
   });
 });
