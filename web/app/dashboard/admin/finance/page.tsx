@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Card } from '@/components/ui/Card';
 import Icons from '@/components/ui/Icons';
 import { Button } from '@/components/ui';
@@ -13,6 +13,7 @@ import FinanceWorkQueue from '@/components/finance/FinanceWorkQueue';
 import FinanceRefundAction from '@/components/finance/FinanceRefundAction';
 import { useFetch } from '@/hooks/useFetch';
 import { usePermissions } from '@/hooks/usePermissions';
+import { resolveFinanceAcademicYear } from '@/lib/finance/academicYear';
 import {
   BarChart,
   Bar,
@@ -81,6 +82,16 @@ interface PaymentRecord {
   refunds: Array<{ id: string; refund_number: string; amount: number; reason: string }>;
 }
 
+const subscribeToClientRuntime = () => () => {};
+
+function useIsClient() {
+  return useSyncExternalStore(
+    subscribeToClientRuntime,
+    () => true,
+    () => false
+  );
+}
+
 export default function FinanceDashboardPage() {
   return (
     <PageGuard permissions="finance.view">
@@ -93,15 +104,11 @@ function FinanceDashboardContent() {
   const { can } = usePermissions();
   const canManage = can('finance.manage');
   const canRefund = can('finance.refund');
-  const [mounted, setMounted] = useState(false);
-  const [selectedYear, setSelectedYear] = useState<string>('');
+  const mounted = useIsClient();
+  const [selectedYearOverride, setSelectedYear] = useState('');
   const [activeTab, setActiveTab] = useState<
     'overview' | 'invoices' | 'payments' | 'reconciliation'
   >('overview');
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Invoice filters
   const [invoiceSearch, setInvoiceSearch] = useState('');
@@ -147,16 +154,12 @@ function FinanceDashboardContent() {
   }>('/api/admin/finance/payment-methods');
   const paymentMethods = paymentMethodsRes?.data || [];
 
-  const years = yearsRes?.data || [];
+  const years = useMemo(() => yearsRes?.data || [], [yearsRes]);
   const classes = classesRes?.data || [];
-
-  // Set current year default
-  useEffect(() => {
-    if (years.length > 0 && !selectedYear) {
-      const current = years.find((y) => y.is_current);
-      setSelectedYear(current ? current.id : years[0]?.id || '');
-    }
-  }, [years, selectedYear]);
+  const selectedYear = useMemo(
+    () => resolveFinanceAcademicYear(years, selectedYearOverride),
+    [selectedYearOverride, years]
+  );
 
   // Fetch overview stats
   const { data: overviewRes, refetch: refetchOverview } = useFetch<OverviewStats>(
