@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslation } from '@/contexts/I18nContext';
 import {
@@ -127,6 +127,7 @@ function AttendanceMarkingPageContent() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const attendanceRequestIdRef = useRef(0);
 
   // Warn about unsaved changes
   useEffect(() => {
@@ -156,9 +157,11 @@ function AttendanceMarkingPageContent() {
   }, []);
 
   const loadAttendance = useCallback(async () => {
+    const requestId = ++attendanceRequestIdRef.current;
     setLoading(true);
     try {
       const attendance = await getClassAttendance(selectedClass, date);
+      if (requestId !== attendanceRequestIdRef.current) return;
       const mappedStudents: StudentAttendanceView[] = attendance.students.map((student) => ({
         studentId: student.studentId,
         studentName: student.studentName,
@@ -173,10 +176,15 @@ function AttendanceMarkingPageContent() {
       setStudents(mappedStudents);
       setHasUnsavedChanges(false);
     } catch (error) {
+      if (requestId !== attendanceRequestIdRef.current) return;
       console.error('Failed to load attendance', error);
+      setStudents([]);
+      setHasUnsavedChanges(false);
       toast.error(t('attendance.mark.table.noStudents'));
     } finally {
-      setLoading(false);
+      if (requestId === attendanceRequestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [selectedClass, date, t]);
 
@@ -213,6 +221,7 @@ function AttendanceMarkingPageContent() {
       toast.error('Vui lòng chọn trạng thái điểm danh cho học sinh học thử hoặc học bù');
       return;
     }
+    const requestVersion = attendanceRequestIdRef.current;
     setSaving(true);
     try {
       const recordsToSave = students
@@ -238,8 +247,10 @@ function AttendanceMarkingPageContent() {
       });
 
       toast.success(t('common.success'));
-      setHasUnsavedChanges(false);
-      loadAttendance();
+      if (requestVersion === attendanceRequestIdRef.current) {
+        setHasUnsavedChanges(false);
+        void loadAttendance();
+      }
     } catch (error) {
       console.error('Failed to save attendance', error);
       toast.error(t('common.error'));
@@ -700,7 +711,7 @@ function AttendanceMarkingPageContent() {
 
               <Button
                 onClick={saveAttendance}
-                disabled={saving}
+                disabled={saving || loading || !hasUnsavedChanges}
                 className="relative rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase text-xs h-8 px-3 sm:px-5 shadow-md shadow-emerald-500/20 cursor-pointer justify-center whitespace-nowrap"
               >
                 {hasUnsavedChanges && (
