@@ -128,6 +128,7 @@ function AttendanceMarkingPageContent() {
   const [saving, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const attendanceRequestIdRef = useRef(0);
+  const candidateRequestIdRef = useRef(0);
 
   // Warn about unsaved changes
   useEffect(() => {
@@ -203,6 +204,7 @@ function AttendanceMarkingPageContent() {
 
   const resetScopeDraft = () => {
     attendanceRequestIdRef.current += 1;
+    candidateRequestIdRef.current += 1;
     setStudents([]);
     setHasUnsavedChanges(false);
     setShowExceptionForm(false);
@@ -299,18 +301,44 @@ function AttendanceMarkingPageContent() {
       return;
     }
 
+    const requestId = ++candidateRequestIdRef.current;
     setSearchingCandidates(true);
     setCandidateSearchAttempted(false);
     setSelectedCandidate(null);
     try {
-      setCandidates(await searchAttendanceCandidates(selectedClass, date, search));
+      const result = await searchAttendanceCandidates(selectedClass, date, search);
+      if (requestId !== candidateRequestIdRef.current) return;
+      setCandidates(result);
     } catch (error) {
+      if (requestId !== candidateRequestIdRef.current) return;
       console.error('Failed to search attendance candidates', error);
       toast.error('Không thể tìm học sinh lúc này');
     } finally {
-      setSearchingCandidates(false);
-      setCandidateSearchAttempted(true);
+      if (requestId === candidateRequestIdRef.current) {
+        setSearchingCandidates(false);
+        setCandidateSearchAttempted(true);
+      }
     }
+  };
+
+  const handleCandidateSearchChange = (value: string) => {
+    candidateRequestIdRef.current += 1;
+    setCandidateSearch(value);
+    setCandidates([]);
+    setSelectedCandidate(null);
+    setSearchingCandidates(false);
+    setCandidateSearchAttempted(false);
+  };
+
+  const handleToggleExceptionForm = () => {
+    if (showExceptionForm) {
+      candidateRequestIdRef.current += 1;
+      setCandidates([]);
+      setSelectedCandidate(null);
+      setSearchingCandidates(false);
+      setCandidateSearchAttempted(false);
+    }
+    setShowExceptionForm((current) => !current);
   };
 
   const addExceptionStudent = () => {
@@ -342,6 +370,7 @@ function AttendanceMarkingPageContent() {
       return updated;
     });
     setHasUnsavedChanges(true);
+    candidateRequestIdRef.current += 1;
     setShowExceptionForm(false);
     setCandidateSearch('');
     setCandidates([]);
@@ -544,7 +573,7 @@ function AttendanceMarkingPageContent() {
         <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-white/10 shadow-sm overflow-hidden">
           <button
             type="button"
-            onClick={() => setShowExceptionForm((current) => !current)}
+            onClick={handleToggleExceptionForm}
             disabled={!selectedClass}
             className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             aria-expanded={showExceptionForm}
@@ -580,10 +609,7 @@ function AttendanceMarkingPageContent() {
                   <Input
                     id="attendance-candidate-search"
                     value={candidateSearch}
-                    onChange={(event) => {
-                      setCandidateSearch(event.target.value);
-                      setCandidateSearchAttempted(false);
-                    }}
+                    onChange={(event) => handleCandidateSearchChange(event.target.value)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') void findExceptionCandidates();
                     }}
