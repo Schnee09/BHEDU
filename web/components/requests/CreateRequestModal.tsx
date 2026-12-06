@@ -33,10 +33,11 @@ export function CreateRequestModal({
   // Load student's enrolled classes
   useEffect(() => {
     if (!isOpen || !studentId) return;
+    const controller = new AbortController();
 
     async function loadStudentClasses() {
       try {
-        const res = await apiFetch(`/api/students/${studentId}`);
+        const res = await apiFetch(`/api/students/${studentId}`, { signal: controller.signal });
         if (res.ok) {
           const json = await res.json();
           const enrollments = json.data?.enrollments || [];
@@ -47,16 +48,17 @@ export function CreateRequestModal({
               name: e.classes.name,
             }));
           setClasses(clsList);
-          if (clsList.length > 0 && !classId) {
-            setClassId(clsList[0].id);
-          }
+          setClassId(clsList[0]?.id || '');
         }
       } catch (err) {
-        console.warn('Failed to load student classes:', err);
+        if ((err as Error).name !== 'AbortError') {
+          console.warn('Failed to load student classes:', err);
+        }
       }
     }
 
-    loadStudentClasses();
+    void loadStudentClasses();
+    return () => controller.abort();
   }, [isOpen, studentId]);
 
   if (!isOpen) return null;

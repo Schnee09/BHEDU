@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   Database,
   Download,
@@ -8,10 +8,8 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  FileText,
   Users,
   BookOpen,
-  GraduationCap,
   Award,
   Receipt,
   Shield,
@@ -19,7 +17,6 @@ import {
   Eye,
   Layers,
   HardDrive,
-  Calendar,
   Lock,
   ArrowDownToLine,
   Sparkles,

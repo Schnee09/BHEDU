@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import {
   Search,
@@ -77,9 +77,11 @@ function AuditLogsContent() {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
+  const latestRequestId = useRef(0);
 
   // Fetch logs
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
+    const requestId = ++latestRequestId.current;
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -92,20 +94,22 @@ function AuditLogsContent() {
       const response = await apiFetch(`/api/admin/audit-logs?${params}`);
       const result = await response.json();
 
-      if (result.success && result.data) {
+      if (requestId === latestRequestId.current && result.success && result.data) {
         setLogs(result.data);
         setTotalCount(result.pagination?.total || result.data.length);
       }
     } catch (error) {
       console.error('Failed to fetch audit logs:', error);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequestId.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [actionFilter, page, resourceFilter]);
 
   useEffect(() => {
-    fetchLogs();
-  }, [page, actionFilter, resourceFilter]);
+    void fetchLogs();
+  }, [fetchLogs]);
 
   const handleExport = () => {
     const exportData = logs.map((log) => ({
