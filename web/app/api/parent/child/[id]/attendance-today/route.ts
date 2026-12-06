@@ -1,4 +1,5 @@
 import { apiSuccess, createGetHandler } from '@/lib/api';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { createServiceClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
@@ -24,7 +25,7 @@ export const GET = createGetHandler(
     }
 
     // 2. Fetch today's attendance status
-    const today = new Date().toISOString().split('T')[0];
+    const today = getCurrentDateOnly();
     const { data: attendance, error: attError } = await supabase
       .from('attendance')
       .select('status')

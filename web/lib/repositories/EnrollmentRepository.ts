@@ -383,7 +383,7 @@ export class EnrollmentRepository
     studentId: string,
     fromClassId: string,
     toClassId: string,
-    effectiveDate = new Date().toISOString().split('T')[0],
+    effectiveDate = getCurrentDateOnly(),
     reason = 'Class transfer',
     actorId?: string
   ): Promise<Enrollment> {

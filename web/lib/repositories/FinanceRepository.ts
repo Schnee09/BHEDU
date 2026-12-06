@@ -7,6 +7,7 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import { BaseRepository, PaginatedResult } from './base';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 export interface Invoice {
   id: string;
@@ -249,7 +250,7 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
         student_id: invoiceInput.student_id,
         student_account_id: account.id,
         academic_year_id: invoiceInput.academic_year_id,
-        issue_date: invoiceInput.issue_date || new Date().toISOString().split('T')[0],
+        issue_date: invoiceInput.issue_date || getCurrentDateOnly(),
         due_date: invoiceInput.due_date,
         total_amount: invoiceInput.total_amount,
         paid_amount: 0,
@@ -353,7 +354,7 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
         payment_method_id: paymentInput.payment_method_id,
         amount: paymentInput.amount,
         reference_number: paymentInput.reference_number || null,
-        payment_date: paymentInput.payment_date || new Date().toISOString().split('T')[0],
+        payment_date: paymentInput.payment_date || getCurrentDateOnly(),
         received_by: paymentInput.received_by || null,
         notes: paymentInput.notes || null,
         status: 'completed',

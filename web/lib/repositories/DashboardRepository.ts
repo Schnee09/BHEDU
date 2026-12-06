@@ -1,6 +1,7 @@
 import { BaseRepository } from './base';
 import { calculateAttendanceRate } from '@/lib/attendance/rate';
 import { UserRole } from '@/lib/auth/core';
+import { addDaysToDateOnly, getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { SupabaseClient } from '@supabase/supabase-js';
 
 export interface DashboardStats {
@@ -37,7 +38,7 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
    * Get basic counts for the dashboard
    */
   async getBasicStats(role: UserRole, profileId: string): Promise<DashboardStats> {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getCurrentDateOnly();
 
     // Determine visibility
     const isStaff = role === 'super_admin' || role === 'owner' || role === 'admin';
@@ -250,8 +251,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     todayAttendanceMarked: boolean;
     todaySlotsCount: number;
   }> {
-    const today = new Date().toISOString().split('T')[0];
-    const jsDay = new Date().getDay();
+    const today = getCurrentDateOnly();
+    const jsDay = new Date(`${today}T00:00:00Z`).getUTCDay();
     const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
 
     // 1. Get class list
@@ -363,10 +364,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     );
 
     // 4. Upcoming assignments due in 7 days
-    const today = new Date();
-    const sevenDaysLater = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const todayStr = today.toISOString().split('T')[0];
-    const sevenDaysLaterStr = sevenDaysLater.toISOString().split('T')[0];
+    const todayStr = getCurrentDateOnly();
+    const sevenDaysLaterStr = addDaysToDateOnly(todayStr, 7);
 
     let upcomingAssignmentsCount = 0;
     let upcomingAssignmentsList: any[] = [];
