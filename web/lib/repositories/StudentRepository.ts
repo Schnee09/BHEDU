@@ -407,7 +407,8 @@ export class StudentRepository
 
     // Remove the nested enrollment data from the result to match the Student type
     const cleanedData = (data || []).map((s: any) => {
-      const { enrollments, ...rest } = s;
+      const rest = { ...s };
+      delete rest.enrollments;
       return rest;
     }) as Student[];
 

@@ -13,7 +13,7 @@ const createTeachingUserSchema = createUserSchema.extend({
  * GET /api/admin/teachers
  * Standardized teacher list with class counts
  */
-export const GET = createGetHandler({ permission: 'users.view' }, async ({ request, user }) => {
+export const GET = createGetHandler({ permission: 'users.view' }, async ({ request }) => {
   const query = validateQuery(request, teacherQuerySchema);
 
   // Build filter based on schema

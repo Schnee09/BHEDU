@@ -210,6 +210,9 @@ export async function PATCH(request: Request) {
           personal_email: updated.personal_email,
         },
       });
+      if (logErr) {
+        logger.warn('Failed to record profile update audit log', { auditErr: logErr });
+      }
     } catch (auditErr) {
       logger.warn('Failed to record profile update audit log', { auditErr });
     }

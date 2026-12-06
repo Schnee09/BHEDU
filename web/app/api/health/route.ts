@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     const dbStart = Date.now();
     try {
       const supabase = createServiceClient();
-      const { data, error } = await supabase.from('profiles').select('count').limit(1);
+      const { error } = await supabase.from('profiles').select('count').limit(1);
 
       if (error) throw error;
 
