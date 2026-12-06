@@ -11,6 +11,7 @@ import * as dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import ExcelJS, { type Worksheet } from 'exceljs';
 import * as path from 'path';
+import { normalizeExcelDate } from '../lib/imports/excelDate';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config({ path: '.env' });
@@ -26,22 +27,6 @@ if (!supabaseUrl || !supabaseServiceKey) {
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
-
-// Helper: Excel date serial to string (YYYY-MM-DD)
-function excelSerialToDate(serial: any): string {
-  if (serial instanceof Date) {
-    return serial.toISOString().split('T')[0] || '';
-  }
-  if (typeof serial !== 'number') {
-    // If it's already a date-like string
-    if (typeof serial === 'string' && serial.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      return serial;
-    }
-    return new Date().toISOString().split('T')[0] || '';
-  }
-  const date = new Date(Math.round((serial - 25569) * 86400 * 1000));
-  return date.toISOString().split('T')[0] || '';
-}
 
 function worksheetToRows(worksheet: Worksheet): any[][] {
   const rows: any[][] = [];
@@ -280,7 +265,7 @@ async function main() {
             typeof val === 'number' ||
             (typeof val === 'string' && val.match(/^\d{4}-\d{2}-\d{2}$/))
           ) {
-            const dateStr = excelSerialToDate(val);
+            const dateStr = normalizeExcelDate(val);
             monthColumns.push({ index: c, dateStr });
           }
         }
@@ -299,9 +284,7 @@ async function main() {
         const address = row[2]?.toString().trim() || null;
         const phone = row[3]?.toString().trim() || null;
         const studentCode = row[4]?.toString().trim() || null;
-        const enrollDate = row[5]
-          ? excelSerialToDate(row[5])
-          : new Date().toISOString().split('T')[0];
+        const enrollDate = normalizeExcelDate(row[5]);
         // Try to find existing student profile (de-duplicate)
         let studentProfileId: string | null = null;
 
