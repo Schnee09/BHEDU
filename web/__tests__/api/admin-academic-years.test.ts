@@ -8,7 +8,7 @@ import { getDataClient } from '@/lib/auth/dataClient';
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/auth/dataClient', () => ({ getDataClient: jest.fn() }));
 
-const insert = jest.fn();
+const rpc = jest.fn();
 
 function request(method: 'GET' | 'POST', body?: unknown) {
   return new Request('http://localhost/api/admin/academic-years', {
@@ -21,13 +21,9 @@ function request(method: 'GET' | 'POST', body?: unknown) {
 describe('/api/admin/academic-years authorization', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    insert.mockReturnValue({
-      select: jest.fn(() => ({
-        single: jest.fn().mockResolvedValue({ data: { id: 'year-1' }, error: null }),
-      })),
-    });
+    rpc.mockResolvedValue({ data: { id: 'year-1' }, error: null });
     jest.mocked(getDataClient).mockResolvedValue({
-      supabase: { from: jest.fn(() => ({ insert })) },
+      supabase: { rpc },
     } as unknown as Awaited<ReturnType<typeof getDataClient>>);
   });
 
@@ -81,11 +77,34 @@ describe('/api/admin/academic-years authorization', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(insert).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith('create_academic_year_atomic', {
+      p_name: '2026-2027',
+      p_start_date: '2026-08-01',
+      p_end_date: '2027-05-31',
+      p_is_current: false,
+      p_terms: [],
+      p_created_by: 'admin-1',
+    });
+  });
+
+  it('returns an error when the atomic creation fails', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    rpc.mockResolvedValue({ data: null, error: { message: 'transaction failed' } });
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await POST(
+      request('POST', {
         name: '2026-2027',
-        created_by: 'admin-1',
+        start_date: '2026-08-01',
+        end_date: '2027-05-31',
+        is_current: true,
       })
     );
+
+    expect(response.status).toBe(500);
   });
 });

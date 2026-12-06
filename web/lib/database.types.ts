@@ -1415,29 +1415,35 @@ export type Database = {
       };
       academic_years: {
         Row: {
+          created_by: string | null;
           id: string;
           name: string;
           start_date: string;
           end_date: string;
           is_current: boolean;
+          terms: Json;
           created_at: string;
           updated_at: string;
         };
         Insert: {
+          created_by?: string | null;
           id?: string;
           name: string;
           start_date: string;
           end_date: string;
           is_current: boolean;
+          terms?: Json;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
+          created_by?: string | null;
           id?: string;
           name?: string;
           start_date?: string;
           end_date?: string;
           is_current?: boolean;
+          terms?: Json;
           created_at?: string;
           updated_at?: string;
         };
@@ -2578,6 +2584,27 @@ export type Database = {
       check_in_with_qr: {
         Args: { p_student_id: string; p_token: string };
         Returns: Json;
+      };
+      create_academic_year_atomic: {
+        Args: {
+          p_created_by?: string | null;
+          p_end_date: string;
+          p_is_current?: boolean;
+          p_name: string;
+          p_start_date: string;
+          p_terms?: Json | null;
+        };
+        Returns: {
+          created_at: string;
+          created_by: string | null;
+          end_date: string;
+          id: string;
+          is_current: boolean;
+          name: string;
+          start_date: string;
+          terms: Json;
+          updated_at: string;
+        };
       };
       convert_student_code_to_vietnamese:
         | { Args: { old_code: string }; Returns: string }
