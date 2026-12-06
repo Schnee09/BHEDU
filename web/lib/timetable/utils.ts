@@ -1,6 +1,7 @@
 import { TimetableSlot } from './types';
 import { DAYS } from './constants';
 import { getStartOfWeek } from '@/lib/utils/date';
+import { getCurrentDateOnly, isValidDateOnly } from '@/lib/enrollments/effectiveDates';
 
 const normalizeTime = (time?: string) => {
   if (!time) return '';
@@ -73,4 +74,14 @@ export const getWeekDates = (currentWeek: Date) => {
     date.setDate(start.getDate() + i);
     return date;
   });
+};
+
+/** Convert a center calendar date to the timetable index where Monday is 0 and Sunday is 6. */
+export const getTimetableDayIndex = (dateOnly = getCurrentDateOnly()): number => {
+  if (!isValidDateOnly(dateOnly)) {
+    throw new Error('dateOnly must use YYYY-MM-DD format');
+  }
+
+  const day = new Date(`${dateOnly}T00:00:00Z`).getUTCDay();
+  return day === 0 ? 6 : day - 1;
 };

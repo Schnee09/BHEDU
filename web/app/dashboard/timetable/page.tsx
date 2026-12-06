@@ -56,7 +56,6 @@ export default function TimetablePage() {
               onSelectSlotForAction={state.openSlotAction}
               onPrint={state.handlePrint}
               isLoading={state.loading}
-              role={state.role}
               isAdmin={state.isAdmin}
               isTeacherUser={isTeacherUser}
               onAttendanceClick={() => router.push('/dashboard/attendance/mark')}

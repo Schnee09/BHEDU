@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -19,13 +19,13 @@ import {
   SlidersHorizontal,
   ClipboardCheck,
 } from 'lucide-react';
-import { Badge } from '@/components/ui';
 import { downloadExcelWorkbook } from '@/lib/export/excelWorkbook';
 import { TimetableSlot, ClassOption, TeacherOption } from '@/lib/timetable/types';
 import { DAYS } from '@/lib/timetable/constants';
 import { getSubjectColor } from '@/lib/timetable/subject-colors';
 import { getDisplayName } from '@/lib/utils/names';
 import { formatDateISO } from '@/lib/utils/date';
+import { getTimetableDayIndex } from '@/lib/timetable/utils';
 import MobileTimetableList from './MobileTimetableList';
 
 export type TimetableUnifiedViewMode = 'week' | 'room' | 'agenda';
@@ -66,7 +66,6 @@ interface UnifiedTimetableBoardProps {
   onSelectSlotForAction?: (slot: TimetableSlot) => void;
   onPrint: () => void;
   isLoading?: boolean;
-  role?: string | null;
   isAdmin?: boolean;
   isTeacherUser?: boolean;
   onAttendanceClick?: () => void;
@@ -99,23 +98,16 @@ export default function UnifiedTimetableBoard({
   onSelectSlotForAction,
   onPrint,
   isLoading = false,
-  role,
   isAdmin = false,
   isTeacherUser = false,
   onAttendanceClick,
 }: UnifiedTimetableBoardProps) {
   const [viewMode, setViewMode] = useState<TimetableUnifiedViewMode>('week');
   const [showFilters, setShowFilters] = useState<boolean>(false);
-  const [selectedDayForRoomView, setSelectedDayForRoomView] = useState<number>(() => {
-    const today = new Date().getDay();
-    return today === 0 ? 6 : today - 1; // 0: T2, 6: CN
-  });
 
   // Calculate today index (0 = T2, ..., 6 = CN)
-  const todayIndex = useMemo(() => {
-    const today = new Date().getDay();
-    return today === 0 ? 6 : today - 1;
-  }, []);
+  const todayIndex = getTimetableDayIndex();
+  const [selectedDayForRoomView, setSelectedDayForRoomView] = useState<number>(todayIndex);
 
   // ── DYNAMIC REAL SOURCE: SESSIONS / SHIFTS ──
   const effectiveSessions = useMemo<TimetableSessionConfig[]>(() => {
