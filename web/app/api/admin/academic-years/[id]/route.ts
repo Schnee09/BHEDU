@@ -66,35 +66,21 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const { supabase } = await getDataClient(request);
 
-    // If setting as current, unset any other current year
-    if (is_current) {
-      await supabase
-        .from('academic_years')
-        .update({ is_current: false })
-        .eq('is_current', true)
-        .neq('id', resolvedParams.id); // Don't update the current record
-    }
-
-    const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (name !== undefined) updates.name = name;
-    if (start_date !== undefined) updates.start_date = start_date;
-    if (end_date !== undefined) updates.end_date = end_date;
-    if (is_current !== undefined) updates.is_current = is_current;
-    if (terms !== undefined) updates.terms = terms;
-
-    const { data, error } = await supabase
-      .from('academic_years')
-      .update(updates)
-      .eq('id', resolvedParams.id)
-      .select()
-      .single();
+    const { data, error } = await supabase.rpc('update_academic_year_atomic', {
+      p_id: resolvedParams.id,
+      p_name: name ?? null,
+      p_start_date: start_date ?? null,
+      p_end_date: end_date ?? null,
+      p_is_current: is_current ?? null,
+      p_terms: terms ?? null,
+    });
 
     if (error) {
-      if (error.code === 'PGRST116') {
-        return NextResponse.json({ error: 'Academic year not found' }, { status: 404 });
-      }
       console.error('Error updating academic year:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!data) {
+      return NextResponse.json({ error: 'Academic year not found' }, { status: 404 });
     }
 
     return NextResponse.json(data);

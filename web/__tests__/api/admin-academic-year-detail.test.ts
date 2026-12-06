@@ -58,4 +58,64 @@ describe('/api/admin/academic-years/[id] authorization', () => {
       expect(getDataClient).not.toHaveBeenCalled();
     }
   );
+
+  it('updates an academic year through the atomic RPC', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    const rpc = jest.fn().mockResolvedValue({
+      data: { id: 'year-1', name: '2026-2027' },
+      error: null,
+    });
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: { rpc },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+
+    const response = await PATCH(request('PATCH'), context);
+
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('update_academic_year_atomic', {
+      p_id: 'year-1',
+      p_name: '2026-2027',
+      p_start_date: null,
+      p_end_date: null,
+      p_is_current: null,
+      p_terms: null,
+    });
+  });
+
+  it('returns not found when the atomic RPC updates no year', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: { rpc: jest.fn().mockResolvedValue({ data: null, error: null }) },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+
+    const response = await PATCH(request('PATCH'), context);
+
+    expect(response.status).toBe(404);
+  });
+
+  it('reports an atomic update failure', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: {
+        rpc: jest.fn().mockResolvedValue({ data: null, error: { message: 'transaction failed' } }),
+      },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await PATCH(request('PATCH'), context);
+
+    expect(response.status).toBe(500);
+  });
 });

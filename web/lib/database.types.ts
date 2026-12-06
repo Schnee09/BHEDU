@@ -2667,6 +2667,27 @@ export type Database = {
           source: string;
         }[];
       };
+      update_academic_year_atomic: {
+        Args: {
+          p_end_date?: string | null;
+          p_id: string;
+          p_is_current?: boolean | null;
+          p_name?: string | null;
+          p_start_date?: string | null;
+          p_terms?: Json | null;
+        };
+        Returns: {
+          created_at: string;
+          created_by: string | null;
+          end_date: string;
+          id: string;
+          is_current: boolean;
+          name: string;
+          start_date: string;
+          terms: Json;
+          updated_at: string;
+        };
+      };
       get_user_statistics: { Args: never; Returns: Json };
       has_active_enrollments: {
         Args: { p_student_id: string };
