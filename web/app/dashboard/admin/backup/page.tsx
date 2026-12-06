@@ -29,6 +29,7 @@ import { apiFetch } from '@/lib/api/client';
 import { exportToJSON } from '@/lib/export/exportUtils';
 import PageGuard from '@/components/PageGuard';
 import { useToast } from '@/hooks/useToast';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface TableMeta {
   name: string;
@@ -189,7 +190,7 @@ function BackupDataCenterContent() {
       if (!res.ok) throw new Error('Không thể tạo bản sao lưu');
       const data = await res.json();
 
-      const fileName = `bh-edu-full-backup-${new Date().toISOString().split('T')[0]}`;
+      const fileName = `bh-edu-full-backup-${getCurrentDateOnly()}`;
       exportToJSON(data, fileName);
       toast.success('Thành công', 'Đã tải về bản sao lưu Snapshot toàn diện!');
     } catch (err: any) {
@@ -206,7 +207,7 @@ function BackupDataCenterContent() {
       if (!res.ok) throw new Error(`Không thể xuất dữ liệu phân hệ ${moduleLabel}`);
       const data = await res.json();
 
-      const fileName = `bh-edu-${moduleKey}-${new Date().toISOString().split('T')[0]}`;
+      const fileName = `bh-edu-${moduleKey}-${getCurrentDateOnly()}`;
       exportToJSON(data, fileName);
       toast.success('Thành công', `Đã xuất dữ liệu phân hệ "${moduleLabel}"!`);
     } catch (err: any) {
@@ -223,7 +224,7 @@ function BackupDataCenterContent() {
       if (!res.ok) throw new Error(`Không thể xuất bảng ${tableName}`);
       const data = await res.json();
 
-      const fileName = `table-${tableName}-${new Date().toISOString().split('T')[0]}`;
+      const fileName = `table-${tableName}-${getCurrentDateOnly()}`;
       exportToJSON(data, fileName);
       toast.success('Thành công', `Đã tải về dữ liệu bảng "${tableName}"!`);
     } catch (err: any) {

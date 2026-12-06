@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Icons } from '@/components/ui/Icons';
 import { cn } from '@/lib/utils';
 import PageGuard from '@/components/PageGuard';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 const gradeOptions = [
   { value: '', label: 'Tùy chọn khối lớp (Để trống nếu chưa rõ)' },
@@ -123,10 +124,7 @@ function BulkCreatePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute(
-      'download',
-      `danh_sach_truy_cap_hoc_sinh_${new Date().toISOString().slice(0, 10)}.csv`
-    );
+    link.setAttribute('download', `danh_sach_truy_cap_hoc_sinh_${getCurrentDateOnly()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

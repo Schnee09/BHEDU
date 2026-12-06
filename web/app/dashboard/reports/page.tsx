@@ -16,6 +16,7 @@ import { Button, Card, Badge, SkeletonStatCard } from '@/components/ui';
 import { StatCard, CardBody, CardHeader } from '@/components/ui/Card';
 import { Icons } from '@/components/ui/Icons';
 import { ToastContainer } from '@/components/ui/Toast';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface ReportStats {
   students: {
@@ -220,7 +221,7 @@ function ReportsPageContent() {
         const blob = await response.blob();
         const contentDisposition = response.headers.get('Content-Disposition') || '';
         const inferredName = contentDisposition.match(/filename="?([^";]+)"?/)?.[1];
-        filename = inferredName || `student_report_${new Date().toISOString().split('T')[0]}.csv`;
+        filename = inferredName || `student_report_${getCurrentDateOnly()}.csv`;
         const urlObj = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.setAttribute('href', urlObj);
@@ -256,7 +257,7 @@ function ReportsPageContent() {
             headers.join(','),
             ...rows.map((row: string[]) => row.map((cell) => `"${cell}"`).join(',')),
           ].join('\n');
-          filename = `class_report_${new Date().toISOString().split('T')[0]}.csv`;
+          filename = `class_report_${getCurrentDateOnly()}.csv`;
         }
       } else if (type === 'grades') {
         // Use server-side grades report CSV export, include filters
@@ -270,7 +271,7 @@ function ReportsPageContent() {
         const blob = await response.blob();
         const contentDisposition = response.headers.get('Content-Disposition') || '';
         const inferredName = contentDisposition.match(/filename="?([^";]+)"?/)?.[1];
-        filename = inferredName || `grades_report_${new Date().toISOString().split('T')[0]}.csv`;
+        filename = inferredName || `grades_report_${getCurrentDateOnly()}.csv`;
         const urlObj = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.setAttribute('href', urlObj);
@@ -294,8 +295,7 @@ function ReportsPageContent() {
         const blob = await response.blob();
         const contentDisposition = response.headers.get('Content-Disposition') || '';
         const inferredName = contentDisposition.match(/filename="?([^";]+)"?/)?.[1];
-        filename =
-          inferredName || `attendance_report_${new Date().toISOString().split('T')[0]}.csv`;
+        filename = inferredName || `attendance_report_${getCurrentDateOnly()}.csv`;
         const urlObj = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.setAttribute('href', urlObj);

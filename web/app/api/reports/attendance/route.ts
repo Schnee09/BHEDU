@@ -6,6 +6,7 @@ import { canAccessClass } from '@/lib/auth/classAccess';
 import { ValidationError } from '@/lib/api/errors';
 import { parseBoundedInteger } from '@/lib/api/queryParams';
 import { encodeCsvRow } from '@/lib/export/csv';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 export const dynamic = 'force-dynamic';
 
@@ -136,7 +137,7 @@ export const GET = createGetHandler(
       res.headers.set('Content-Type', 'text/csv; charset=utf-8');
       res.headers.set(
         'Content-Disposition',
-        `attachment; filename="attendance_report_${new Date().toISOString().split('T')[0]}.csv"`
+        `attachment; filename="attendance_report_${getCurrentDateOnly()}.csv"`
       );
       return res;
     }

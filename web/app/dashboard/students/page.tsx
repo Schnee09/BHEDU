@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useFetch, useMutation, usePagination, useDebounce, useToast, useUser } from '@/hooks';
 import { apiFetch, bulkArchiveStudents, deleteStudent } from '@/lib/api/client';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import {
   Button,
   Card,
@@ -471,7 +472,7 @@ function StudentsPage() {
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
-    link.setAttribute('download', `students_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `students_${getCurrentDateOnly()}.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();

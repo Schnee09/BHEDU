@@ -17,6 +17,7 @@ import { exportToCSV } from '@/lib/export/exportUtils';
 import PageGuard from '@/components/PageGuard';
 import { AcademicBackground } from '@/components/Academic/AcademicBackground';
 import Link from 'next/link';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface AuditLog {
   id: string;
@@ -114,7 +115,7 @@ function AuditLogsContent() {
       Loại: resourceLabels[log.resource_type] || log.resource_type,
       ID: log.resource_id || '-',
     }));
-    exportToCSV(exportData, `audit_logs_${new Date().toISOString().split('T')[0]}`);
+    exportToCSV(exportData, `audit_logs_${getCurrentDateOnly()}`);
   };
 
   const totalPages = Math.ceil(totalCount / pageSize);

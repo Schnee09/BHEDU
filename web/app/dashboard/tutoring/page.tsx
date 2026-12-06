@@ -7,6 +7,7 @@ import { BookOpen, Plus, Download } from 'lucide-react';
 import { useTimetableState, DisplayLayout } from '@/lib/timetable/useTimetableState';
 import { DAYS } from '@/lib/timetable/constants';
 import { getDisplayName } from '@/lib/utils/names';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 // Components
 import TutoringStatsWidget from '@/components/tutoring/TutoringStatsWidget';
@@ -99,8 +100,8 @@ export default function TutoringManagementPage() {
     link.setAttribute(
       'download',
       isManager
-        ? `Bang_Cham_Cong_Gia_Su_${new Date().toISOString().substring(0, 10)}.csv`
-        : `Lich_Day_Gia_Su_${new Date().toISOString().substring(0, 10)}.csv`
+        ? `Bang_Cham_Cong_Gia_Su_${getCurrentDateOnly()}.csv`
+        : `Lich_Day_Gia_Su_${getCurrentDateOnly()}.csv`
     );
     document.body.appendChild(link);
     link.click();

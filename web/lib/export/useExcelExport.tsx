@@ -1,6 +1,7 @@
 'use client';
 
 import { downloadExcelWorkbook, type ExcelCell } from './excelWorkbook';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 /**
  * Excel Export Utility Hook
@@ -43,7 +44,7 @@ export function useExcelExport() {
       ),
     ];
 
-    const timestamp = new Date().toISOString().split('T')[0];
+    const timestamp = getCurrentDateOnly();
     await downloadExcelWorkbook({
       rows: wsData,
       sheetName,
@@ -125,7 +126,7 @@ export const exportStudents = async (students: any[], filename = 'danh_sach_hoc_
     ),
   ];
 
-  const timestamp = new Date().toISOString().split('T')[0];
+  const timestamp = getCurrentDateOnly();
   await downloadExcelWorkbook({
     rows: wsData,
     sheetName: 'Học sinh',
@@ -160,7 +161,7 @@ export const exportGrades = async (grades: any[], filename = 'bang_diem') => {
     ),
   ];
 
-  const timestamp = new Date().toISOString().split('T')[0];
+  const timestamp = getCurrentDateOnly();
   await downloadExcelWorkbook({
     rows: wsData,
     sheetName: 'Điểm',

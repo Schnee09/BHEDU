@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import PageGuard from '@/components/PageGuard';
 import { useToast } from '@/hooks/useToast';
 import type { UserRole } from '@/lib/auth/core';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 // Modular User Subcomponents
 import { UserStatsHero, type UserStatsData } from '@/components/users/UserStatsHero';
@@ -261,7 +262,7 @@ function UserManagementContent() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `BH_EDU_Users_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `BH_EDU_Users_${getCurrentDateOnly()}.csv`);
     document.body.appendChild(link);
     link.click();
     link.remove();
