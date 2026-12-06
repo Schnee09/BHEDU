@@ -2557,6 +2557,19 @@ export type Database = {
       };
     };
     Functions: {
+      activate_semester_atomic: {
+        Args: { p_id: string };
+        Returns: {
+          code: string;
+          created_at: string;
+          end_date: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          start_date: string;
+          updated_at: string;
+        };
+      };
       auth_profile_id: { Args: never; Returns: string };
       auth_role: { Args: never; Returns: string };
       batch_insert_enrollments: {

@@ -21,28 +21,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const { supabase } = await getDataClient(request);
 
-    // Set all semesters to inactive
-    const { error: deactivateError } = await supabase
-      .from('semesters')
-      .update({ is_active: false })
-      .eq('is_active', true);
-
-    if (deactivateError) {
-      logger.error('Error deactivating semesters:', deactivateError);
-      return NextResponse.json({ error: 'Failed to deactivate other semesters' }, { status: 500 });
-    }
-
-    // Activate the selected semester
-    const { data: semester, error: activateError } = await supabase
-      .from('semesters')
-      .update({ is_active: true })
-      .eq('id', id)
-      .select()
-      .single();
+    const { data: semester, error: activateError } = await supabase.rpc(
+      'activate_semester_atomic',
+      { p_id: id }
+    );
 
     if (activateError) {
       logger.error('Error activating semester:', activateError);
       return NextResponse.json({ error: 'Failed to activate semester' }, { status: 500 });
+    }
+    if (!semester) {
+      return NextResponse.json({ error: 'Semester not found' }, { status: 404 });
     }
 
     return NextResponse.json({
