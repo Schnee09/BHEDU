@@ -25,6 +25,7 @@ import { TimetableSlot, ClassOption, TeacherOption } from '@/lib/timetable/types
 import { DAYS } from '@/lib/timetable/constants';
 import { getSubjectColor } from '@/lib/timetable/subject-colors';
 import { getDisplayName } from '@/lib/utils/names';
+import { formatDateISO } from '@/lib/utils/date';
 import MobileTimetableList from './MobileTimetableList';
 
 export type TimetableUnifiedViewMode = 'week' | 'room' | 'agenda';
@@ -408,7 +409,7 @@ export default function UnifiedTimetableBoard({
       };
     });
 
-    const dateStr = weekDates[0]?.toISOString().split('T')[0] || 'TKB';
+    const dateStr = weekDates[0] ? formatDateISO(weekDates[0]) : 'TKB';
     const firstRow = rows[0];
     if (!firstRow) return;
     const headers = Object.keys(firstRow);

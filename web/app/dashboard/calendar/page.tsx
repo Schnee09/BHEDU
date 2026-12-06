@@ -23,6 +23,7 @@ import {
   DEFAULT_ACADEMIC_MILESTONES,
   AcademicMilestone,
 } from '@/lib/utils/academicMasterPlan';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface CalendarEvent {
   id: string;
@@ -101,6 +102,7 @@ const COLOR_PRESETS = [
 export default function AcademicCalendarPage() {
   const { can } = usePermissions();
   const canManage = can('calendar.manage');
+  const currentDate = getCurrentDateOnly();
 
   // 3 distinct views: 'list' (Table / Mobile Cards), 'weeks' (38 weeks), 'month' (Interactive Calendar)
   const [viewMode, setViewMode] = useState<'list' | 'weeks' | 'month'>('list');
@@ -129,15 +131,15 @@ export default function AcademicCalendarPage() {
   // Delete Confirmation State
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     id: '',
     title: '',
     event_type: 'holiday',
-    start_date: new Date().toISOString().split('T')[0] || '',
+    start_date: currentDate,
     end_date: '',
     description: '',
     color: '#10b981',
-  });
+  }));
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -347,7 +349,7 @@ export default function AcademicCalendarPage() {
       id: '',
       title: '',
       event_type: 'holiday',
-      start_date: specificDate || new Date().toISOString().split('T')[0] || '',
+      start_date: specificDate || currentDate,
       end_date: '',
       description: '',
       color: '#10b981',
@@ -1153,7 +1155,7 @@ export default function AcademicCalendarPage() {
 
                         const dayOfWeek = (startingDayOfWeek - 1 + day - 1) % 7;
                         const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
-                        const isToday = new Date().toISOString().split('T')[0] === dateStr;
+                        const isToday = currentDate === dateStr;
                         const isSelected = selectedCalendarDate === dateStr;
                         const hasEvents = dayEvents.length > 0;
 

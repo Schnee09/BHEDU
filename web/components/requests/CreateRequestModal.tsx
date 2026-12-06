@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Send, Loader2, GraduationCap } from 'lucide-react';
 import { RequestType } from '@/lib/repositories/StudentRequestRepository';
 import { apiFetch } from '@/lib/api/client';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface CreateRequestModalProps {
   isOpen: boolean;
@@ -22,9 +23,7 @@ export function CreateRequestModal({
 }: CreateRequestModalProps) {
   const [requestType, setRequestType] = useState<RequestType>('leave_absence');
   const [classId, setClassId] = useState<string>('');
-  const [requestDate, setRequestDate] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0] || '';
-  });
+  const [requestDate, setRequestDate] = useState<string>(getCurrentDateOnly);
   const [endDate, setEndDate] = useState<string>('');
   const [reason, setReason] = useState<string>('');
   const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);

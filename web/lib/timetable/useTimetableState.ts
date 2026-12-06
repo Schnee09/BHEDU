@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks/useToast';
 import { getWeekDates } from './utils';
 import { TimetableSlot, ClassOption, TeacherOption } from './types';
+import { formatDateISO } from '@/lib/utils/date';
 
 export type PrimaryTab = 'personal' | 'room' | 'class' | 'teacher';
 export type DisplayLayout = 'timeline' | 'agenda' | 'grid';
@@ -154,7 +155,7 @@ export function useTimetableState() {
   };
 
   const weekDates = useMemo(() => getWeekDates(currentWeek), [currentWeek]);
-  const currentWeekStart = weekDates[0]?.toISOString().split('T')[0] || '';
+  const currentWeekStart = weekDates[0] ? formatDateISO(weekDates[0]) : '';
 
   const handleLayoutChange = (newLayout: DisplayLayout) => {
     setDisplayLayout(newLayout);
