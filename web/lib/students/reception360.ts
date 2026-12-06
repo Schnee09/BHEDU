@@ -1,3 +1,5 @@
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+
 export interface ReceptionInvoiceRow {
   total_amount: number | string | null;
   paid_amount: number | string | null;
@@ -24,7 +26,7 @@ export function normalizeReceptionSearch(value: string): string {
 
 export function summarizeStudentFinance(
   invoices: ReceptionInvoiceRow[],
-  today = new Date().toISOString().slice(0, 10)
+  today = getCurrentDateOnly()
 ): ReceptionFinanceSummary {
   return invoices.reduce<ReceptionFinanceSummary>(
     (summary, invoice) => {

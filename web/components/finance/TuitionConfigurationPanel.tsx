@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { BadgePercent, Save, Settings2, X } from 'lucide-react';
 import { useFetch } from '@/hooks/useFetch';
 import { useToast } from '@/hooks/useToast';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 interface StudentOption {
   id: string;
@@ -41,7 +42,7 @@ const inputClass =
 export default function TuitionConfigurationPanel(props: Props) {
   const { academicYearId, academicYearStart, classId, className, students, onClose } = props;
   const toast = useToast();
-  const effectiveDate = academicYearStart || new Date().toISOString().slice(0, 10);
+  const effectiveDate = academicYearStart || getCurrentDateOnly();
   const [amount, setAmount] = useState('');
   const [rateDate, setRateDate] = useState(effectiveDate);
   const [studentId, setStudentId] = useState('');

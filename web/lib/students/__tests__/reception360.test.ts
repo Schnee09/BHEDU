@@ -28,4 +28,22 @@ describe('Reception 360 helpers', () => {
       overdue_invoices: 1,
     });
   });
+
+  it('uses the center business date when determining overdue invoices', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-10-24T18:30:00Z'));
+    try {
+      expect(
+        summarizeStudentFinance([
+          {
+            total_amount: 1_000_000,
+            paid_amount: 0,
+            status: 'pending',
+            due_date: '2026-10-24',
+          },
+        ]).overdue_invoices
+      ).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
