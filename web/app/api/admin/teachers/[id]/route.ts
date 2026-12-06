@@ -1,7 +1,7 @@
 import { apiSuccess, createApiHandler, createGetHandler } from '@/lib/api';
 import { userService } from '@/lib/services/userService';
 import { updateProfileSchema } from '@/lib/schemas';
-import { NotFoundError } from '@/lib/api/errors';
+import { ConflictError, NotFoundError } from '@/lib/api/errors';
 import { createServiceClient } from '@/lib/supabase/server';
 import { TeacherRepository } from '@/lib/repositories/TeacherRepository';
 
@@ -56,24 +56,36 @@ export const DELETE = createApiHandler({ permission: 'users.delete' }, async ({ 
   const supabase = createServiceClient();
 
   // Check for active assignments before deactivating
-  const { count: activeClasses } = await supabase
+  const { count: activeClasses, error: classCheckError } = await supabase
     .from('classes')
     .select('id', { count: 'exact', head: true })
     .eq('teacher_id', id)
     .eq('status', 'active');
 
+  if (classCheckError) {
+    throw new Error(`Failed to check active teacher classes: ${classCheckError.message}`);
+  }
+
   if (activeClasses && activeClasses > 0) {
-    return apiSuccess(
-      {
-        success: false,
-        error: `Không thể vô hiệu hóa giáo viên đang có ${activeClasses} lớp học đang hoạt động.`,
-      },
-      { _status: 409 }
+    throw new ConflictError(
+      `Không thể vô hiệu hóa giáo viên đang có ${activeClasses} lớp học đang hoạt động.`
     );
   }
 
   // Standardized inactivation status
-  await supabase.from('profiles').update({ is_active: false, status: 'inactive' }).eq('id', id);
+  const { data: deactivated, error: updateError } = await supabase
+    .from('profiles')
+    .update({ is_active: false, status: 'inactive' })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (updateError) {
+    throw new Error(`Failed to deactivate teacher: ${updateError.message}`);
+  }
+  if (!deactivated) {
+    throw new NotFoundError('Teacher not found');
+  }
 
   return apiSuccess(null, {
     message: 'Giáo viên đã được vô hiệu hóa thành công.',
