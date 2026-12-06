@@ -111,22 +111,19 @@ export async function DELETE(
     const resolvedParams = await params;
     const { supabase } = await getDataClient(request);
 
-    // Check if year exists
-    const { data: existing } = await supabase
+    const { data: deleted, error } = await supabase
       .from('academic_years')
-      .select('id')
+      .delete()
       .eq('id', resolvedParams.id)
-      .single();
-
-    if (!existing) {
-      return NextResponse.json({ error: 'Academic year not found' }, { status: 404 });
-    }
-
-    const { error } = await supabase.from('academic_years').delete().eq('id', resolvedParams.id);
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       console.error('Error deleting academic year:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!deleted) {
+      return NextResponse.json({ error: 'Academic year not found' }, { status: 404 });
     }
 
     return NextResponse.json({ success: true, message: 'Academic year deleted' });

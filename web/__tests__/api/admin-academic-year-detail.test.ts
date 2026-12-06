@@ -118,4 +118,29 @@ describe('/api/admin/academic-years/[id] authorization', () => {
 
     expect(response.status).toBe(500);
   });
+
+  it.each([
+    ['deletes an existing academic year', { id: 'year-1' }, null, 200],
+    ['returns not found for a missing academic year', null, null, 404],
+    ['reports a database delete failure', null, { message: 'delete failed' }, 500],
+  ] as const)('%s', async (_name, deleted, error, expectedStatus) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    const maybeSingle = jest.fn().mockResolvedValue({ data: deleted, error });
+    const deleteYear = jest.fn(() => ({
+      eq: () => ({ select: () => ({ maybeSingle }) }),
+    }));
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: { from: jest.fn(() => ({ delete: deleteYear })) },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await DELETE(request('DELETE'), context);
+
+    expect(response.status).toBe(expectedStatus);
+    expect(deleteYear).toHaveBeenCalledTimes(1);
+  });
 });
