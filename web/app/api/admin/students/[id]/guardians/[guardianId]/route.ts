@@ -140,19 +140,32 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     }
 
     // Verify guardian exists and belongs to student
-    const { data: existingGuardian } = await supabase
+    const { data: existingGuardian, error: guardianError } = await supabase
       .from('guardians')
       .select('id, student_id, name')
       .eq('id', guardianId)
       .eq('student_id', id)
       .maybeSingle();
 
+    if (guardianError) {
+      logger.error('Failed to fetch guardian for deletion:', guardianError);
+      return NextResponse.json(
+        { error: guardianError.message || 'Failed to fetch guardian' },
+        { status: 500 }
+      );
+    }
     if (!existingGuardian) {
       return NextResponse.json({ error: 'Guardian not found' }, { status: 404 });
     }
 
     // Delete guardian
-    const { error: deleteError } = await supabase.from('guardians').delete().eq('id', guardianId);
+    const { data: deletedGuardian, error: deleteError } = await supabase
+      .from('guardians')
+      .delete()
+      .eq('id', guardianId)
+      .eq('student_id', id)
+      .select('id')
+      .maybeSingle();
 
     if (deleteError) {
       logger.error('Failed to delete guardian:', deleteError);
@@ -161,9 +174,12 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
         { status: 500 }
       );
     }
+    if (!deletedGuardian) {
+      return NextResponse.json({ error: 'Guardian not found' }, { status: 404 });
+    }
 
     // Log audit trail
-    await supabase.from('audit_logs').insert({
+    const { error: auditError } = await supabase.from('audit_logs').insert({
       actor_id: auth.profile.id,
       action: 'delete',
       resource_type: 'guardian',
@@ -173,6 +189,9 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
         guardian_name: existingGuardian.name,
       },
     });
+    if (auditError) {
+      logger.error('Guardian deleted but audit log creation failed:', auditError);
+    }
 
     logger.info('Guardian deleted successfully', {
       guardianId,

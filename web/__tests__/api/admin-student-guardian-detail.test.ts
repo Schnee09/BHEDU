@@ -6,6 +6,7 @@ import { DELETE, PUT } from '@/app/api/admin/students/[id]/guardians/[guardianId
 import { getAuthContext } from '@/lib/auth/guard';
 import { getDataClient } from '@/lib/auth/dataClient';
 import { canAccessStudent } from '@/lib/auth/classAccess';
+import { logger } from '@/lib/logger';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/auth/dataClient', () => ({ getDataClient: jest.fn() }));
@@ -118,5 +119,70 @@ describe('/api/admin/students/[id]/guardians/[guardianId]', () => {
 
     expect(response.status).toBe(403);
     expect(guardianQuery.select).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['deletes a guardian in the student scope', { id: 'guardian-1' }, null, 200],
+    ['returns not found when the guardian disappears', null, null, 404],
+    ['reports a guardian deletion failure', null, { message: 'delete failed' }, 500],
+  ] as const)('%s', async (_name, deletedGuardian, error, expectedStatus) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    guardianQuery
+      .maybeSingle!.mockResolvedValueOnce({
+        data: { id: 'guardian-1', student_id: 'student-1', name: 'Người giám hộ A' },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: deletedGuardian, error });
+
+    const response = await DELETE(request('DELETE'), context);
+
+    expect(response.status).toBe(expectedStatus);
+    expect(guardianQuery.delete).toHaveBeenCalledTimes(1);
+    expect(guardianQuery.eq).toHaveBeenCalledWith('student_id', 'student-1');
+    expect(auditInsert).toHaveBeenCalledTimes(expectedStatus === 200 ? 1 : 0);
+  });
+
+  it.each([
+    ['returns not found for a missing guardian', null, null, 404],
+    ['reports a guardian lookup failure', null, { message: 'query failed' }, 500],
+  ] as const)('%s', async (_name, guardian, error, expectedStatus) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    guardianQuery.maybeSingle!.mockResolvedValue({ data: guardian, error });
+
+    const response = await DELETE(request('DELETE'), context);
+
+    expect(response.status).toBe(expectedStatus);
+    expect(guardianQuery.delete).not.toHaveBeenCalled();
+  });
+
+  it('keeps a successful response and reports an audit failure', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    guardianQuery
+      .maybeSingle!.mockResolvedValueOnce({
+        data: { id: 'guardian-1', student_id: 'student-1', name: 'Người giám hộ A' },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: { id: 'guardian-1' }, error: null });
+    auditInsert.mockResolvedValueOnce({ error: { message: 'audit failed' } });
+
+    const response = await DELETE(request('DELETE'), context);
+
+    expect(response.status).toBe(200);
+    expect(logger.error).toHaveBeenCalledWith(
+      'Guardian deleted but audit log creation failed:',
+      expect.objectContaining({ message: 'audit failed' })
+    );
   });
 });
