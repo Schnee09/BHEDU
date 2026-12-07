@@ -62,4 +62,44 @@ describe('/api/admin/semesters authorization', () => {
       expect(getDataClient).not.toHaveBeenCalled();
     }
   );
+
+  it('creates a semester through the atomic RPC', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    const rpc = jest.fn().mockResolvedValue({ data: { id: 'semester-1' }, error: null });
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: { rpc },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+
+    const response = await POST(request('POST'));
+
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('create_semester_atomic', {
+      p_name: 'Học kỳ 1',
+      p_code: 'HK1',
+      p_start_date: '2026-08-01',
+      p_end_date: '2026-12-31',
+      p_is_active: false,
+    });
+  });
+
+  it('reports an atomic semester creation failure', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: {
+        rpc: jest.fn().mockResolvedValue({ data: null, error: { message: 'transaction failed' } }),
+      },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+
+    const response = await POST(request('POST'));
+
+    expect(response.status).toBe(500);
+  });
 });

@@ -25,31 +25,18 @@ async function handleUpdate(request: Request, { params }: { params: Promise<{ id
     const body = await request.json();
     const { name, code, start_date, end_date, is_active } = body;
 
-    const updateData: Record<string, unknown> = {
-      updated_at: new Date().toISOString(),
-    };
-
-    if (name !== undefined) updateData.name = name;
-    if (code !== undefined) updateData.code = code;
-    if (start_date !== undefined) updateData.start_date = start_date;
-    if (end_date !== undefined) updateData.end_date = end_date;
-    if (is_active !== undefined) updateData.is_active = Boolean(is_active);
-
-    if (Object.keys(updateData).length <= 1) {
+    if ([name, code, start_date, end_date, is_active].every((value) => value === undefined)) {
       return NextResponse.json({ error: 'No fields provided to update' }, { status: 400 });
     }
 
-    // If updating as active, deactivate others
-    if (updateData.is_active) {
-      await supabase.from('semesters').update({ is_active: false }).eq('is_active', true);
-    }
-
-    const { data: semester, error } = await supabase
-      .from('semesters')
-      .update(updateData)
-      .eq('id', id)
-      .select()
-      .single();
+    const { data: semester, error } = await supabase.rpc('update_semester_atomic', {
+      p_id: id,
+      p_name: name ?? null,
+      p_code: code ?? null,
+      p_start_date: start_date ?? null,
+      p_end_date: end_date ?? null,
+      p_is_active: is_active === undefined ? null : Boolean(is_active),
+    });
 
     if (error) {
       logger.error('Error updating semester:', error);
@@ -57,6 +44,9 @@ async function handleUpdate(request: Request, { params }: { params: Promise<{ id
         { error: 'Failed to update semester', details: error.message },
         { status: 500 }
       );
+    }
+    if (!semester) {
+      return NextResponse.json({ error: 'Semester not found' }, { status: 404 });
     }
 
     return NextResponse.json({

@@ -2570,6 +2570,28 @@ export type Database = {
           updated_at: string;
         };
       };
+      create_semester_atomic: {
+        Args: {
+          p_code: string;
+          p_end_date: string;
+          p_is_active?: boolean;
+          p_name: string;
+          p_start_date: string;
+        };
+        Returns: {
+          code: string;
+          created_at: string;
+          created_by: string;
+          deleted_at: string;
+          end_date: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          start_date: string;
+          updated_at: string;
+          updated_by: string;
+        };
+      };
       auth_profile_id: { Args: never; Returns: string };
       auth_role: { Args: never; Returns: string };
       batch_insert_enrollments: {
@@ -2699,6 +2721,29 @@ export type Database = {
           start_date: string;
           terms: Json;
           updated_at: string;
+        };
+      };
+      update_semester_atomic: {
+        Args: {
+          p_code?: string | null;
+          p_end_date?: string | null;
+          p_id: string;
+          p_is_active?: boolean | null;
+          p_name?: string | null;
+          p_start_date?: string | null;
+        };
+        Returns: {
+          code: string;
+          created_at: string;
+          created_by: string;
+          deleted_at: string;
+          end_date: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          start_date: string;
+          updated_at: string;
+          updated_by: string;
         };
       };
       get_user_statistics: { Args: never; Returns: Json };

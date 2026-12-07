@@ -72,22 +72,13 @@ export async function POST(request: Request) {
       );
     }
 
-    // If setting as active, deactivate others
-    if (is_active) {
-      await supabase.from('semesters').update({ is_active: false }).eq('is_active', true);
-    }
-
-    const { data: semester, error } = await supabase
-      .from('semesters')
-      .insert({
-        name,
-        code,
-        start_date,
-        end_date,
-        is_active: !!is_active,
-      })
-      .select()
-      .single();
+    const { data: semester, error } = await supabase.rpc('create_semester_atomic', {
+      p_name: name,
+      p_code: code,
+      p_start_date: start_date,
+      p_end_date: end_date,
+      p_is_active: !!is_active,
+    });
 
     if (error) {
       logger.error('Error creating semester:', error);

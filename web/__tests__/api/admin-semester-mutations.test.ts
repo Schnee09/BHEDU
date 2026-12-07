@@ -78,4 +78,32 @@ describe('admin semester mutation authorization', () => {
     expect(response.status).toBe(expectedStatus);
     expect(rpc).toHaveBeenCalledWith('activate_semester_atomic', { p_id: 'semester-1' });
   });
+
+  it.each([
+    ['updates the selected semester', { id: 'semester-1', name: 'Học kỳ 1' }, null, 200],
+    ['returns not found for a missing semester update', null, null, 404],
+    ['reports an atomic semester update failure', null, { message: 'transaction failed' }, 500],
+  ] as const)('%s', async (_name, semester, error, expectedStatus) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    const rpc = jest.fn().mockResolvedValue({ data: semester, error });
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: { rpc },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+
+    const response = await PATCH(request('PATCH'), context);
+
+    expect(response.status).toBe(expectedStatus);
+    expect(rpc).toHaveBeenCalledWith('update_semester_atomic', {
+      p_id: 'semester-1',
+      p_name: 'Học kỳ 1',
+      p_code: null,
+      p_start_date: null,
+      p_end_date: null,
+      p_is_active: null,
+    });
+  });
 });
