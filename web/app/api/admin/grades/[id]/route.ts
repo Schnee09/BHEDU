@@ -238,7 +238,14 @@ export const DELETE = createGetHandler(
       .is('deleted_at', null)
       .single();
 
-    if (fetchError || !grade) {
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        throw new NotFoundError('Grade not found');
+      }
+      logger.error('Error fetching grade for deletion:', fetchError);
+      throw new Error(`Failed to fetch grade: ${fetchError.message}`);
+    }
+    if (!grade) {
       throw new NotFoundError('Grade not found');
     }
 
@@ -247,18 +254,23 @@ export const DELETE = createGetHandler(
     }
 
     const deletedAt = new Date().toISOString();
-    const { error: deleteError } = await supabase
+    const { data: deletedGrade, error: deleteError } = await supabase
       .from('grades')
       .update({ deleted_at: deletedAt, updated_at: deletedAt })
       .eq('id', id)
-      .is('deleted_at', null);
+      .is('deleted_at', null)
+      .select('id')
+      .maybeSingle();
 
     if (deleteError) {
       logger.error('Error deleting grade:', deleteError);
       throw new Error(`Failed to delete grade: ${deleteError.message}`);
     }
+    if (!deletedGrade) {
+      throw new NotFoundError('Grade not found');
+    }
 
-    await supabase.from('audit_logs').insert({
+    const { error: auditError } = await supabase.from('audit_logs').insert({
       actor_id: user.id,
       action: 'grade_delete',
       resource_type: 'grade',
@@ -266,6 +278,9 @@ export const DELETE = createGetHandler(
       old_data: grade,
       new_data: { deleted_at: deletedAt },
     });
+    if (auditError) {
+      logger.error('Grade deleted but audit log creation failed:', auditError);
+    }
 
     return apiSuccess(null, { message: 'Grade deleted successfully' });
   }
