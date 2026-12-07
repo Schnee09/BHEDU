@@ -274,17 +274,28 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
       .eq('id', id)
       .single();
 
-    if (fetchError || !assignment) {
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
+      }
+      console.error('Error fetching assignment for deletion:', fetchError);
+      return NextResponse.json({ error: 'Failed to fetch assignment' }, { status: 500 });
+    }
+    if (!assignment) {
       return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
     }
 
     // Check if there are any grades
-    const { count: gradesCount } = await supabase
+    const { count: gradesCount, error: gradesError } = await supabase
       .from('grades')
       .select('id', { count: 'exact', head: true })
       .eq('assignment_id', id)
       .is('deleted_at', null);
 
+    if (gradesError) {
+      console.error('Error checking assignment grades:', gradesError);
+      return NextResponse.json({ error: 'Failed to verify assignment grades' }, { status: 500 });
+    }
     if (gradesCount && gradesCount > 0) {
       return NextResponse.json(
         {
@@ -295,11 +306,19 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     }
 
     // Delete the assignment
-    const { error: deleteError } = await supabase.from('assignments').delete().eq('id', id);
+    const { data: deletedAssignment, error: deleteError } = await supabase
+      .from('assignments')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
 
     if (deleteError) {
       console.error('Error deleting assignment:', deleteError);
       return NextResponse.json({ error: 'Failed to delete assignment' }, { status: 500 });
+    }
+    if (!deletedAssignment) {
+      return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
     }
 
     return NextResponse.json({

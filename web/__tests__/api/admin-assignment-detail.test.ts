@@ -8,6 +8,7 @@ const assignmentQuery = {
   select: jest.fn(),
   eq: jest.fn(),
   single: jest.fn(),
+  maybeSingle: jest.fn(),
   delete: jest.fn(),
   update: jest.fn(),
 };
@@ -45,6 +46,8 @@ jest.mock('@/lib/auth/dataClient', () => ({
 const context = { params: Promise.resolve({ id: 'assignment-1' }) };
 
 describe('/api/admin/assignments/[id] grade lifecycle', () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(getAuthContext).mockResolvedValue({
@@ -56,6 +59,10 @@ describe('/api/admin/assignments/[id] grade lifecycle', () => {
     assignmentQuery.eq.mockReturnValue(assignmentQuery);
     assignmentQuery.delete.mockReturnValue(assignmentQuery);
     assignmentQuery.update.mockReturnValue(assignmentQuery);
+    assignmentQuery.maybeSingle.mockResolvedValue({
+      data: { id: 'assignment-1' },
+      error: null,
+    });
     gradeQuery.select.mockReturnValue(gradeQuery);
     gradeQuery.eq.mockReturnValue(gradeQuery);
     gradeQuery.is.mockResolvedValue({ count: 0, error: null });
@@ -63,6 +70,8 @@ describe('/api/admin/assignments/[id] grade lifecycle', () => {
     classQuery.eq.mockReturnValue(classQuery);
     classQuery.single.mockResolvedValue({ data: { id: 'class-new' }, error: null });
   });
+
+  afterAll(() => consoleError.mockRestore());
 
   it('excludes soft-deleted grades from details and statistics', async () => {
     assignmentQuery.single.mockResolvedValue({
@@ -101,10 +110,6 @@ describe('/api/admin/assignments/[id] grade lifecycle', () => {
       data: { id: 'assignment-1', title: 'Bài kiểm tra' },
       error: null,
     });
-    assignmentQuery.eq
-      .mockReturnValueOnce(assignmentQuery)
-      .mockReturnValueOnce(Promise.resolve({ error: null }));
-
     const response = await DELETE(
       new Request('http://localhost/api/admin/assignments/assignment-1', { method: 'DELETE' }),
       context
@@ -113,6 +118,57 @@ describe('/api/admin/assignments/[id] grade lifecycle', () => {
     expect(response.status).toBe(200);
     expect(gradeQuery.is).toHaveBeenCalledWith('deleted_at', null);
     expect(assignmentQuery.delete).toHaveBeenCalled();
+    expect(assignmentQuery.maybeSingle).toHaveBeenCalled();
+  });
+
+  it('stops deletion when active grades cannot be verified', async () => {
+    assignmentQuery.single.mockResolvedValue({
+      data: { id: 'assignment-1', title: 'Bài kiểm tra' },
+      error: null,
+    });
+    gradeQuery.is.mockResolvedValue({ count: null, error: { message: 'query failed' } });
+
+    const response = await DELETE(
+      new Request('http://localhost/api/admin/assignments/assignment-1', { method: 'DELETE' }),
+      context
+    );
+
+    expect(response.status).toBe(500);
+    expect(assignmentQuery.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['returns not found when the assignment does not exist', { code: 'PGRST116' }, 404],
+    ['reports a failure when the assignment lookup fails', { code: 'PGRST500' }, 500],
+  ] as const)('%s', async (_name, error, expectedStatus) => {
+    assignmentQuery.single.mockResolvedValue({ data: null, error });
+
+    const response = await DELETE(
+      new Request('http://localhost/api/admin/assignments/assignment-1', { method: 'DELETE' }),
+      context
+    );
+
+    expect(response.status).toBe(expectedStatus);
+    expect(gradeQuery.select).not.toHaveBeenCalled();
+    expect(assignmentQuery.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['reports a deletion failure', null, { message: 'delete failed' }, 500],
+    ['returns not found when the assignment disappears before deletion', null, null, 404],
+  ] as const)('%s', async (_name, deletedAssignment, error, expectedStatus) => {
+    assignmentQuery.single.mockResolvedValue({
+      data: { id: 'assignment-1', title: 'Bài kiểm tra' },
+      error: null,
+    });
+    assignmentQuery.maybeSingle.mockResolvedValue({ data: deletedAssignment, error });
+
+    const response = await DELETE(
+      new Request('http://localhost/api/admin/assignments/assignment-1', { method: 'DELETE' }),
+      context
+    );
+
+    expect(response.status).toBe(expectedStatus);
   });
 
   it('rejects an invalid assignment point scale', async () => {
