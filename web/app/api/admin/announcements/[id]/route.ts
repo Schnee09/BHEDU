@@ -87,10 +87,18 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const { id } = await params;
     const supabase = createServiceClient();
 
-    const { error } = await supabase.from('announcements').delete().eq('id', id);
+    const { data: deletedAnnouncement, error } = await supabase
+      .from('announcements')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!deletedAnnouncement) {
+      return NextResponse.json({ error: 'Announcement not found' }, { status: 404 });
     }
 
     return NextResponse.json({ success: true });
