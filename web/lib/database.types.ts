@@ -2570,6 +2570,25 @@ export type Database = {
           updated_at: string;
         };
       };
+      create_grading_scale_atomic: {
+        Args: {
+          p_created_by?: string | null;
+          p_description: string | null;
+          p_is_default?: boolean;
+          p_name: string;
+          p_scale: Json;
+        };
+        Returns: {
+          created_at: string;
+          created_by: string;
+          description: string;
+          id: string;
+          is_default: boolean;
+          name: string;
+          scale: Json;
+          updated_at: string;
+        };
+      };
       create_semester_atomic: {
         Args: {
           p_code: string;
@@ -2720,6 +2739,25 @@ export type Database = {
           name: string;
           start_date: string;
           terms: Json;
+          updated_at: string;
+        };
+      };
+      update_grading_scale_atomic: {
+        Args: {
+          p_description?: string | null;
+          p_id: string;
+          p_is_default?: boolean | null;
+          p_name?: string | null;
+          p_scale?: Json | null;
+        };
+        Returns: {
+          created_at: string;
+          created_by: string;
+          description: string;
+          id: string;
+          is_default: boolean;
+          name: string;
+          scale: Json;
           updated_at: string;
         };
       };

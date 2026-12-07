@@ -84,34 +84,20 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const { supabase } = await getDataClient(request);
 
-    // If setting as default, unset any other default scale
-    if (is_default) {
-      await supabase
-        .from('grading_scales')
-        .update({ is_default: false })
-        .eq('is_default', true)
-        .neq('id', resolvedParams.id);
-    }
-
-    const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (name !== undefined) updates.name = name;
-    if (description !== undefined) updates.description = description;
-    if (scale !== undefined) updates.scale = scale;
-    if (is_default !== undefined) updates.is_default = is_default;
-
-    const { data, error } = await supabase
-      .from('grading_scales')
-      .update(updates)
-      .eq('id', resolvedParams.id)
-      .select()
-      .single();
+    const { data, error } = await supabase.rpc('update_grading_scale_atomic', {
+      p_id: resolvedParams.id,
+      p_name: name ?? null,
+      p_description: description ?? null,
+      p_scale: scale ?? null,
+      p_is_default: is_default === undefined ? null : Boolean(is_default),
+    });
 
     if (error) {
-      if (error.code === 'PGRST116') {
-        return NextResponse.json({ error: 'Grading scale not found' }, { status: 404 });
-      }
       console.error('Error updating grading scale:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!data) {
+      return NextResponse.json({ error: 'Grading scale not found' }, { status: 404 });
     }
 
     return NextResponse.json(data);

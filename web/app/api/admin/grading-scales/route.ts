@@ -69,24 +69,13 @@ export async function POST(request: Request) {
 
     const { supabase } = await getDataClient(request);
 
-    // If this is set as default, unset other defaults
-    if (is_default) {
-      await supabase.from('grading_scales').update({ is_default: false }).eq('is_default', true);
-    }
-
-    const insertData: Record<string, any> = {
-      name,
-      description,
-      scale,
-      is_default: is_default || false,
-      created_by: auth.profile.id,
-    };
-
-    const { data: gradingScale, error } = await supabase
-      .from('grading_scales')
-      .insert(insertData)
-      .select()
-      .single();
+    const { data: gradingScale, error } = await supabase.rpc('create_grading_scale_atomic', {
+      p_name: name,
+      p_description: description ?? null,
+      p_scale: scale,
+      p_is_default: Boolean(is_default),
+      p_created_by: auth.profile.id,
+    });
 
     if (error) {
       console.error('Error creating grading scale:', error);
