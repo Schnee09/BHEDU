@@ -145,7 +145,14 @@ export const DELETE = createGetHandler(
       .is('deleted_at', null)
       .single();
 
-    if (fetchError || !record) {
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        throw new NotFoundError('Attendance record not found');
+      }
+      logger.error('Error fetching attendance record for deletion:', fetchError);
+      throw new Error(`Failed to fetch attendance record: ${fetchError.message}`);
+    }
+    if (!record) {
       throw new NotFoundError('Attendance record not found');
     }
 
@@ -154,14 +161,20 @@ export const DELETE = createGetHandler(
     }
 
     // Preserve the audit trail and allow an intentional restore through the create/upsert flow.
-    const { error: deleteError } = await supabase
+    const { data: deletedRecord, error: deleteError } = await supabase
       .from('attendance')
       .update({ deleted_at: new Date().toISOString() })
-      .eq('id', id);
+      .eq('id', id)
+      .is('deleted_at', null)
+      .select('id')
+      .maybeSingle();
 
     if (deleteError) {
       logger.error('Error deleting attendance record:', deleteError);
       throw new Error(`Failed to delete attendance record: ${deleteError.message}`);
+    }
+    if (!deletedRecord) {
+      throw new NotFoundError('Attendance record not found');
     }
 
     return apiSuccess(null, {
