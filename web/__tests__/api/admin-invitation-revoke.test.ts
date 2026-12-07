@@ -34,9 +34,15 @@ function mockInvitation(role: string, usedAt: string | null = null) {
   const deleteQuery = {
     delete: jest.fn(),
     eq: jest.fn(),
+    is: jest.fn(),
+    select: jest.fn(),
+    maybeSingle: jest.fn(),
   };
   deleteQuery.delete.mockReturnValue(deleteQuery);
-  deleteQuery.eq.mockResolvedValue({ error: null });
+  deleteQuery.eq.mockReturnValue(deleteQuery);
+  deleteQuery.is.mockReturnValue(deleteQuery);
+  deleteQuery.select.mockReturnValue(deleteQuery);
+  deleteQuery.maybeSingle.mockResolvedValue({ data: { id: invitationId }, error: null });
 
   const from = jest.fn().mockReturnValueOnce(selectQuery).mockReturnValueOnce(deleteQuery);
   jest.mocked(createServiceClient).mockReturnValue({
@@ -46,6 +52,8 @@ function mockInvitation(role: string, usedAt: string | null = null) {
 }
 
 describe('DELETE /api/admin/invitations/[id]', () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(getAuthContext).mockResolvedValue({
@@ -55,6 +63,8 @@ describe('DELETE /api/admin/invitations/[id]', () => {
     } as Awaited<ReturnType<typeof getAuthContext>>);
   });
 
+  afterAll(() => consoleError.mockRestore());
+
   it('revokes an unused invitation within the administrator hierarchy', async () => {
     const { deleteQuery } = mockInvitation('teacher');
 
@@ -63,6 +73,8 @@ describe('DELETE /api/admin/invitations/[id]', () => {
     expect(response.status).toBe(200);
     expect(deleteQuery.delete).toHaveBeenCalled();
     expect(deleteQuery.eq).toHaveBeenCalledWith('id', invitationId);
+    expect(deleteQuery.is).toHaveBeenCalledWith('used_at', null);
+    expect(deleteQuery.select).toHaveBeenCalledWith('id');
   });
 
   it('prevents an administrator from revoking an owner invitation', async () => {
@@ -92,5 +104,17 @@ describe('DELETE /api/admin/invitations/[id]', () => {
 
     expect(response.status).toBe(400);
     expect(createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['rejects a concurrent invitation use', null, null, 409],
+    ['reports a deletion failure', null, { message: 'delete failed' }, 500],
+  ] as const)('%s', async (_name, revokedInvitation, error, expectedStatus) => {
+    const { deleteQuery } = mockInvitation('teacher');
+    deleteQuery.maybeSingle.mockResolvedValue({ data: revokedInvitation, error });
+
+    const response = await DELETE(request(), context);
+
+    expect(response.status).toBe(expectedStatus);
   });
 });

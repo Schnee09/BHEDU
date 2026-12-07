@@ -18,7 +18,7 @@ export const DELETE = createApiHandler<{ id: string }>(
   async ({ params, user }) => {
     const parsedId = uuidSchema.safeParse(params.id);
     if (!parsedId.success) {
-      throw new ValidationError('Mã lời mời không hợp lệ');
+      throw new ValidationError('Mã lời mời không hợp lệ.');
     }
 
     const supabase = createServiceClient();
@@ -29,9 +29,9 @@ export const DELETE = createApiHandler<{ id: string }>(
       .maybeSingle();
 
     if (invitationError) throw invitationError;
-    if (!invitation) throw new NotFoundError('Không tìm thấy lời mời');
+    if (!invitation) throw new NotFoundError('Không tìm thấy lời mời.');
     if (!canAssignUserRoleByHierarchy(user.role, invitation.role)) {
-      throw new AuthorizationError('Bạn không có quyền thu hồi lời mời này');
+      throw new AuthorizationError('Bạn không có quyền thu hồi lời mời này.');
     }
 
     await assertAssignableCustomRole({
@@ -42,15 +42,21 @@ export const DELETE = createApiHandler<{ id: string }>(
     });
 
     if (invitation.used_at) {
-      throw new ConflictError('Không thể thu hồi lời mời đã được sử dụng');
+      throw new ConflictError('Không thể thu hồi lời mời đã được sử dụng.');
     }
 
-    const { error: deleteError } = await supabase
+    const { data: revokedInvitation, error: deleteError } = await supabase
       .from('user_invitations')
       .delete()
-      .eq('id', parsedId.data);
+      .eq('id', parsedId.data)
+      .is('used_at', null)
+      .select('id')
+      .maybeSingle();
     if (deleteError) throw deleteError;
+    if (!revokedInvitation) {
+      throw new ConflictError('Lời mời đã được sử dụng hoặc thay đổi. Vui lòng tải lại dữ liệu.');
+    }
 
-    return apiSuccess(null, { message: 'Đã thu hồi lời mời' });
+    return apiSuccess(null, { message: 'Đã thu hồi lời mời.' });
   }
 );
