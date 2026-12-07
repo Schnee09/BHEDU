@@ -2589,6 +2589,10 @@ export type Database = {
           updated_at: string;
         };
       };
+      delete_grading_scale_atomic: {
+        Args: { p_id: string };
+        Returns: string;
+      };
       create_semester_atomic: {
         Args: {
           p_code: string;

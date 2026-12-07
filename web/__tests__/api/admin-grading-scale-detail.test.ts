@@ -16,7 +16,10 @@ const request = (method: 'GET' | 'PATCH' | 'DELETE') =>
   }) as NextRequest;
 
 describe('/api/admin/grading-scales/[id] authorization', () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
   beforeEach(() => jest.clearAllMocks());
+  afterAll(() => consoleError.mockRestore());
 
   it('requires an authenticated profile for detail reads', async () => {
     jest.mocked(getAuthContext).mockResolvedValue({
@@ -71,5 +74,30 @@ describe('/api/admin/grading-scales/[id] authorization', () => {
       p_scale: null,
       p_is_default: null,
     });
+  });
+
+  it.each([
+    ['deletes a non-default grading scale', 'deleted', null, 200],
+    ['returns not found for a missing grading scale deletion', 'not_found', null, 404],
+    ['protects the default grading scale', 'default_protected', null, 400],
+    ['rejects an unexpected deletion result', 'unexpected', null, 500],
+    ['reports an atomic grading scale deletion failure', null, { message: 'failed' }, 500],
+  ] as const)('%s', async (_name, deletionResult, error, expectedStatus) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    const rpc = jest.fn().mockResolvedValue({ data: deletionResult, error });
+    jest
+      .mocked(getDataClient)
+      .mockResolvedValue({ supabase: { rpc } } as unknown as Awaited<
+        ReturnType<typeof getDataClient>
+      >);
+
+    const response = await DELETE(request('DELETE'), context);
+
+    expect(response.status).toBe(expectedStatus);
+    expect(rpc).toHaveBeenCalledWith('delete_grading_scale_atomic', { p_id: 'scale-1' });
   });
 });

@@ -128,30 +128,26 @@ export async function DELETE(
     const resolvedParams = await params;
     const { supabase } = await getDataClient(request);
 
-    // Check if scale exists
-    const { data: existing } = await supabase
-      .from('grading_scales')
-      .select('id, is_default')
-      .eq('id', resolvedParams.id)
-      .single();
+    const { data: deletionResult, error } = await supabase.rpc('delete_grading_scale_atomic', {
+      p_id: resolvedParams.id,
+    });
 
-    if (!existing) {
+    if (error) {
+      console.error('Error deleting grading scale:', error);
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (deletionResult === 'not_found') {
       return NextResponse.json({ error: 'Grading scale not found' }, { status: 404 });
     }
-
-    // Prevent deleting the default scale
-    if (existing.is_default) {
+    if (deletionResult === 'default_protected') {
       return NextResponse.json(
         { error: 'Cannot delete the default grading scale. Set another scale as default first.' },
         { status: 400 }
       );
     }
-
-    const { error } = await supabase.from('grading_scales').delete().eq('id', resolvedParams.id);
-
-    if (error) {
-      console.error('Error deleting grading scale:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (deletionResult !== 'deleted') {
+      console.error('Unexpected grading scale deletion result:', deletionResult);
+      return NextResponse.json({ error: 'Failed to delete grading scale' }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, message: 'Grading scale deleted' });
