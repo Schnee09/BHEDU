@@ -80,7 +80,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
     const { supabase } = await getDataClient(request);
 
-    const { error } = await supabase.from('semesters').delete().eq('id', id);
+    const { data: deletedSemester, error } = await supabase
+      .from('semesters')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       logger.error('Error deleting semester:', error);
@@ -88,6 +93,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         { error: 'Failed to delete semester', details: error.message },
         { status: 500 }
       );
+    }
+    if (!deletedSemester) {
+      return NextResponse.json({ error: 'Semester not found' }, { status: 404 });
     }
 
     return NextResponse.json({
