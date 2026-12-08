@@ -34,13 +34,17 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     }
 
     // Verify student exists
-    const { data: student } = await supabase
+    const { data: student, error: studentError } = await supabase
       .from('profiles')
       .select('id')
       .eq('id', id)
       .eq('role', 'student')
       .maybeSingle();
 
+    if (studentError) {
+      logger.error('Failed to verify student before listing guardians:', studentError);
+      return NextResponse.json({ error: 'Failed to verify student' }, { status: 500 });
+    }
     if (!student) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
@@ -136,13 +140,17 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const body = await req.json();
 
     // Verify student exists
-    const { data: student } = await supabase
+    const { data: student, error: studentError } = await supabase
       .from('profiles')
       .select('id')
       .eq('id', id)
       .eq('role', 'student')
       .maybeSingle();
 
+    if (studentError) {
+      logger.error('Failed to verify student before creating guardian:', studentError);
+      return NextResponse.json({ error: 'Failed to verify student' }, { status: 500 });
+    }
     if (!student) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
@@ -180,6 +188,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         },
         { status: 500 }
       );
+    }
+    if (!newGuardian) {
+      logger.error('Guardian creation returned no record');
+      return NextResponse.json({ error: 'Failed to persist guardian' }, { status: 500 });
     }
 
     return NextResponse.json({

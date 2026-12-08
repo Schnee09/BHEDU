@@ -13,6 +13,8 @@ jest.mock('@/lib/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
 
+const studentLookup = jest.fn();
+
 function request(body: unknown) {
   return new Request('http://localhost/api/admin/students/student-1/guardians', {
     method: 'POST',
@@ -37,11 +39,12 @@ describe('guardian persistence', () => {
       select: jest.fn(() => ({
         eq: jest.fn(() => ({
           eq: jest.fn(() => ({
-            maybeSingle: jest.fn().mockResolvedValue({ data: { id: 'student-1' }, error: null }),
+            maybeSingle: studentLookup,
           })),
         })),
       })),
     };
+    studentLookup.mockResolvedValue({ data: { id: 'student-1' }, error: null });
     rpc.mockResolvedValue({
       data: null,
       error: { message: 'relation guardians does not exist' },
@@ -83,6 +86,30 @@ describe('guardian persistence', () => {
         p_is_primary_contact: true,
       })
     );
+  });
+
+  it.each([
+    ['returns not found when the student does not exist', null, null, 404],
+    ['reports a failure when student verification fails', null, { message: 'query failed' }, 500],
+  ] as const)('%s', async (_name, student, error, expectedStatus) => {
+    studentLookup.mockResolvedValue({ data: student, error });
+
+    const response = await POST(request({ name: 'Người giám hộ A' }), {
+      params: Promise.resolve({ id: 'student-1' }),
+    });
+
+    expect(response.status).toBe(expectedStatus);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects an empty RPC result instead of reporting a false success', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+
+    const response = await POST(request({ name: 'Người giám hộ A' }), {
+      params: Promise.resolve({ id: 'student-1' }),
+    });
+
+    expect(response.status).toBe(500);
   });
 
   it('requires students.view to read guardians', async () => {

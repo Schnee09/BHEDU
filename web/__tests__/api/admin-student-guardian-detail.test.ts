@@ -116,6 +116,69 @@ describe('/api/admin/students/[id]/guardians/[guardianId]', () => {
   });
 
   it.each([
+    ['returns not found when the guardian does not exist', null, null, 404],
+    ['reports a failure when the guardian lookup fails', null, { message: 'query failed' }, 500],
+  ] as const)('%s', async (_name, guardian, error, expectedStatus) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    guardianQuery.maybeSingle!.mockResolvedValue({ data: guardian, error });
+
+    const response = await PUT(request('PUT'), context);
+
+    expect(response.status).toBe(expectedStatus);
+    expect(guardianRpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects an update without supported fields', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    guardianQuery.maybeSingle!.mockResolvedValue({
+      data: { id: 'guardian-1', student_id: 'student-1' },
+      error: null,
+    });
+    const emptyRequest = new NextRequest(
+      'http://localhost/api/admin/students/student-1/guardians/guardian-1',
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unsupported: true }),
+      }
+    );
+
+    const response = await PUT(emptyRequest, context);
+
+    expect(response.status).toBe(400);
+    expect(guardianRpc).not.toHaveBeenCalled();
+  });
+
+  it('keeps a successful update response and reports an audit failure', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    guardianQuery.maybeSingle!.mockResolvedValue({
+      data: { id: 'guardian-1', student_id: 'student-1' },
+      error: null,
+    });
+    auditInsert.mockResolvedValueOnce({ error: { message: 'audit failed' } });
+
+    const response = await PUT(request('PUT'), context);
+
+    expect(response.status).toBe(200);
+    expect(logger.error).toHaveBeenCalledWith(
+      'Guardian updated but audit log creation failed:',
+      expect.objectContaining({ message: 'audit failed' })
+    );
+  });
+
+  it.each([
     ['PUT', PUT],
     ['DELETE', DELETE],
   ] as const)('rejects %s outside the student scope', async (method, handler) => {

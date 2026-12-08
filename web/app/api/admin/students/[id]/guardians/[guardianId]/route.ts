@@ -35,13 +35,20 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     const body = await req.json();
 
     // Verify guardian exists and belongs to student
-    const { data: existingGuardian } = await supabase
+    const { data: existingGuardian, error: guardianError } = await supabase
       .from('guardians')
       .select('id, student_id')
       .eq('id', guardianId)
       .eq('student_id', id)
       .maybeSingle();
 
+    if (guardianError) {
+      logger.error('Failed to fetch guardian for update:', guardianError);
+      return NextResponse.json(
+        { error: guardianError.message || 'Failed to fetch guardian' },
+        { status: 500 }
+      );
+    }
     if (!existingGuardian) {
       return NextResponse.json({ error: 'Guardian not found' }, { status: 404 });
     }
@@ -67,6 +74,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         updateData[field] = body[field];
       }
     });
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+    }
 
     // Update guardian
     const { data: updatedGuardian, error: updateError } = await supabase.rpc(
@@ -90,13 +100,16 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     // Log audit trail
-    await supabase.from('audit_logs').insert({
+    const { error: auditError } = await supabase.from('audit_logs').insert({
       actor_id: auth.profile.id,
       action: 'update',
       resource_type: 'guardian',
       resource_id: guardianId,
       details: { student_id: id, updated_fields: Object.keys(updateData) },
     });
+    if (auditError) {
+      logger.error('Guardian updated but audit log creation failed:', auditError);
+    }
 
     logger.info('Guardian updated successfully', {
       guardianId,
