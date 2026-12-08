@@ -1,3 +1,28 @@
+CREATE TABLE IF NOT EXISTS public.guardians (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  name VARCHAR NOT NULL,
+  relationship VARCHAR CHECK (
+    relationship IN ('father', 'mother', 'guardian', 'grandparent', 'sibling', 'other')
+  ),
+  phone VARCHAR,
+  email VARCHAR,
+  address TEXT,
+  is_primary_contact BOOLEAN DEFAULT FALSE,
+  is_emergency_contact BOOLEAN DEFAULT FALSE,
+  occupation VARCHAR,
+  workplace VARCHAR,
+  work_phone VARCHAR,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.guardians ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX IF NOT EXISTS guardians_student_id_idx
+  ON public.guardians (student_id);
+
 WITH ranked_primary_guardians AS (
   SELECT
     id,
