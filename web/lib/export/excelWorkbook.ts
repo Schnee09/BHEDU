@@ -1,6 +1,6 @@
 'use client';
 
-import ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs/dist/exceljs.min.js';
 
 export type ExcelCell = string | number | boolean | Date | null | undefined;
 

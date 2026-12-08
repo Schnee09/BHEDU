@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
 
   outputFileTracingRoot: __dirname,
 
+  // Keep the Node build of ExcelJS out of server bundles. Its optional S3 adapter
+  // references @aws-sdk/client-s3, which this project does not use.
+  serverExternalPackages: ['exceljs'],
+
   // Silence workspace root warning from multiple lockfiles in monorepo
   // See: https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory
   turbopack: {

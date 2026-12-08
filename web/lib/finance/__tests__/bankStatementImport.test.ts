@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import {
   createStatementFingerprint,
   parseBankStatement,
@@ -31,6 +32,30 @@ describe('bank statement import', () => {
       amount: 1200000,
       direction: 'credit',
       description: 'HP Nguyen Van A',
+    });
+  });
+
+  it('round-trips an XLSX statement through the patched archive reader', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Statement');
+    sheet.addRow(['Transaction Date', 'Credit Amount', 'Description', 'Reference Number']);
+    sheet.addRow(['24/10/2026 08:15', 1200000, 'HP Nguyen Van A', 'ABC 123']);
+    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+
+    const result = await parseBankStatement({
+      fileName: 'statement.xlsx',
+      buffer,
+      bankCode: 'VCB',
+      accountScope: '***1234',
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      amount: 1200000,
+      direction: 'credit',
+      description: 'HP Nguyen Van A',
+      referenceNumber: 'ABC 123',
     });
   });
 
