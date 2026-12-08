@@ -183,6 +183,57 @@ describe('admin role detail authorization', () => {
   });
 
   it.each([
+    ['deletes a custom role atomically', true, null, 200, 1],
+    ['returns not found when the role no longer exists', false, null, 404, 0],
+    ['reports an atomic role deletion failure', null, { message: 'transaction failed' }, 500, 0],
+  ] as const)('%s', async (_name, rpcData, rpcError, expectedStatus, expectedAuditCalls) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'super-1' },
+      role: 'super_admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const profilesQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+    };
+    profilesQuery.select.mockReturnValue(profilesQuery);
+    profilesQuery.eq.mockResolvedValue({ count: 0, error: null });
+
+    const invitationsQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      is: jest.fn(),
+      gt: jest.fn(),
+    };
+    invitationsQuery.select.mockReturnValue(invitationsQuery);
+    invitationsQuery.eq.mockReturnValue(invitationsQuery);
+    invitationsQuery.is.mockReturnValue(invitationsQuery);
+    invitationsQuery.gt.mockResolvedValue({ count: 0, error: null });
+
+    const auditInsert = jest.fn().mockResolvedValue({ error: null });
+    const from = jest.fn((table: string) => {
+      if (table === 'profiles') return profilesQuery;
+      if (table === 'user_invitations') return invitationsQuery;
+      if (table === 'permission_audit_logs') return { insert: auditInsert };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+    const rpc = jest.fn().mockResolvedValue({ data: rpcData, error: rpcError });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from,
+      rpc,
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    const response = await DELETE(request('DELETE'), context);
+
+    expect(response.status).toBe(expectedStatus);
+    expect(rpc).toHaveBeenCalledWith('delete_custom_role_atomic', {
+      p_role: 'office_staff',
+    });
+    expect(auditInsert).toHaveBeenCalledTimes(expectedAuditCalls);
+  });
+
+  it.each([
     [
       'role update',
       (req: NextRequest, invalidContext: typeof context) => PUT(req, invalidContext),

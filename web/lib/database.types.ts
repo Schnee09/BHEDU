@@ -2758,6 +2758,10 @@ export type Database = {
           source: string;
         }[];
       };
+      delete_custom_role_atomic: {
+        Args: { p_role: string };
+        Returns: boolean;
+      };
       sync_role_permissions_atomic: {
         Args: {
           p_granted_by: string;

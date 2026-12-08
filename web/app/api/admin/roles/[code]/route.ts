@@ -233,25 +233,19 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // 2. Delete from the canonical custom_roles table
-    const { error: deleteError } = await serviceClient
-      .from('custom_roles')
-      .delete()
-      .eq('code', code);
+    // 2. Delete the role and its permission overrides in one transaction
+    const { data: roleDeleted, error: deleteError } = await serviceClient.rpc(
+      'delete_custom_role_atomic',
+      { p_role: code }
+    );
     if (deleteError) {
       throw new Error(`Không thể xóa vai trò tùy chỉnh: ${deleteError.message}`);
     }
-
-    // 3. Clean up role_permission_overrides
-    const { error: cleanupError } = await serviceClient
-      .from('role_permission_overrides')
-      .delete()
-      .eq('role', code);
-    if (cleanupError) {
-      throw new Error(`Không thể dọn quyền của vai trò đã xóa: ${cleanupError.message}`);
+    if (!roleDeleted) {
+      return NextResponse.json({ error: 'Không tìm thấy vai trò tùy chỉnh' }, { status: 404 });
     }
 
-    // 4. Audit log
+    // 3. Audit log
     await serviceClient.from('permission_audit_logs').insert({
       action: 'revoke',
       user_id: admin.id,
