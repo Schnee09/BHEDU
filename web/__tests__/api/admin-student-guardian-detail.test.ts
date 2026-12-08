@@ -22,6 +22,7 @@ for (const method of ['select', 'eq', 'neq', 'update', 'delete']) {
 guardianQuery.maybeSingle = jest.fn();
 guardianQuery.single = jest.fn();
 const auditInsert = jest.fn().mockResolvedValue({ error: null });
+const guardianRpc = jest.fn();
 
 const context = {
   params: Promise.resolve({ id: 'student-1', guardianId: 'guardian-1' }),
@@ -47,8 +48,13 @@ describe('/api/admin/students/[id]/guardians/[guardianId]', () => {
         from: jest.fn((table: string) =>
           table === 'audit_logs' ? { insert: auditInsert } : guardianQuery
         ),
+        rpc: guardianRpc,
       },
     } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+    guardianRpc.mockResolvedValue({
+      data: { id: 'guardian-1', name: 'Người giám hộ A' },
+      error: null,
+    });
   });
 
   it('returns 401 when no authenticated profile is available', async () => {
@@ -102,6 +108,11 @@ describe('/api/admin/students/[id]/guardians/[guardianId]', () => {
         resource_id: 'guardian-1',
       })
     );
+    expect(guardianRpc).toHaveBeenCalledWith('update_guardian_atomic', {
+      p_id: 'guardian-1',
+      p_student_id: 'student-1',
+      p_updates: { name: expect.any(String) },
+    });
   });
 
   it.each([

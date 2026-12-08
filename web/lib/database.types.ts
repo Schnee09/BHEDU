@@ -2589,6 +2589,39 @@ export type Database = {
           updated_at: string;
         };
       };
+      create_guardian_atomic: {
+        Args: {
+          p_address?: string | null;
+          p_email?: string | null;
+          p_is_emergency_contact?: boolean;
+          p_is_primary_contact?: boolean;
+          p_name: string;
+          p_notes?: string | null;
+          p_occupation?: string | null;
+          p_phone?: string | null;
+          p_relationship?: string;
+          p_student_id: string;
+          p_work_phone?: string | null;
+          p_workplace?: string | null;
+        };
+        Returns: {
+          address: string | null;
+          created_at: string;
+          email: string | null;
+          id: string;
+          is_emergency_contact: boolean;
+          is_primary_contact: boolean;
+          name: string;
+          notes: string | null;
+          occupation: string | null;
+          phone: string | null;
+          relationship: string | null;
+          student_id: string;
+          updated_at: string;
+          work_phone: string | null;
+          workplace: string | null;
+        };
+      };
       delete_grading_scale_atomic: {
         Args: { p_id: string };
         Returns: string;
@@ -2763,6 +2796,30 @@ export type Database = {
           name: string;
           scale: Json;
           updated_at: string;
+        };
+      };
+      update_guardian_atomic: {
+        Args: {
+          p_id: string;
+          p_student_id: string;
+          p_updates: Json;
+        };
+        Returns: {
+          address: string | null;
+          created_at: string;
+          email: string | null;
+          id: string;
+          is_emergency_contact: boolean;
+          is_primary_contact: boolean;
+          name: string;
+          notes: string | null;
+          occupation: string | null;
+          phone: string | null;
+          relationship: string | null;
+          student_id: string;
+          updated_at: string;
+          work_phone: string | null;
+          workplace: string | null;
         };
       };
       update_semester_atomic: {

@@ -154,25 +154,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Try inserting into guardians table
-    const { data: newGuardian, error: insertError } = await supabase
-      .from('guardians')
-      .insert({
-        student_id: id,
-        name: body.name.trim(),
-        relationship: body.relationship || 'guardian',
-        phone: body.phone || null,
-        email: body.email || null,
-        address: body.address || null,
-        is_primary_contact: body.is_primary_contact || false,
-        is_emergency_contact: body.is_emergency_contact || false,
-        occupation: body.occupation || null,
-        workplace: body.workplace || null,
-        work_phone: body.work_phone || null,
-        notes: body.notes || null,
-      })
-      .select()
-      .maybeSingle();
+    const { data: newGuardian, error: insertError } = await supabase.rpc('create_guardian_atomic', {
+      p_student_id: id,
+      p_name: body.name.trim(),
+      p_relationship: body.relationship || 'guardian',
+      p_phone: body.phone || null,
+      p_email: body.email || null,
+      p_address: body.address || null,
+      p_is_primary_contact: Boolean(body.is_primary_contact),
+      p_is_emergency_contact: Boolean(body.is_emergency_contact),
+      p_occupation: body.occupation || null,
+      p_workplace: body.workplace || null,
+      p_work_phone: body.work_phone || null,
+      p_notes: body.notes || null,
+    });
 
     if (insertError) {
       logger.error('Failed to persist guardian:', {

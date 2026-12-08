@@ -22,6 +22,8 @@ function request(body: unknown) {
 }
 
 describe('guardian persistence', () => {
+  const rpc = jest.fn();
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(getAuthContext).mockResolvedValue({
@@ -40,20 +42,15 @@ describe('guardian persistence', () => {
         })),
       })),
     };
-    const guardians = {
-      insert: jest.fn(() => ({
-        select: jest.fn(() => ({
-          maybeSingle: jest.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'relation guardians does not exist' },
-          }),
-        })),
-      })),
-    };
+    rpc.mockResolvedValue({
+      data: null,
+      error: { message: 'relation guardians does not exist' },
+    });
 
     (getDataClient as jest.Mock).mockResolvedValue({
       supabase: {
-        from: jest.fn((table: string) => (table === 'profiles' ? profiles : guardians)),
+        from: jest.fn(() => profiles),
+        rpc,
       },
     });
   });
@@ -68,6 +65,24 @@ describe('guardian persistence', () => {
     expect(json.success).toBe(false);
     expect(json.data).toBeUndefined();
     expect(JSON.stringify(json)).not.toContain('temp-');
+  });
+
+  it('creates a primary guardian atomically', async () => {
+    rpc.mockResolvedValue({ data: { id: 'guardian-1' }, error: null });
+
+    const response = await POST(request({ name: 'Người giám hộ A', is_primary_contact: true }), {
+      params: Promise.resolve({ id: 'student-1' }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      'create_guardian_atomic',
+      expect.objectContaining({
+        p_student_id: 'student-1',
+        p_name: 'Người giám hộ A',
+        p_is_primary_contact: true,
+      })
+    );
   });
 
   it('requires students.view to read guardians', async () => {

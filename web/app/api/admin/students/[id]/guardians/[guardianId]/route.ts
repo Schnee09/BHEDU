@@ -46,16 +46,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Guardian not found' }, { status: 404 });
     }
 
-    // If setting as primary contact, unset existing primary
-    if (body.is_primary_contact) {
-      await supabase
-        .from('guardians')
-        .update({ is_primary_contact: false })
-        .eq('student_id', id)
-        .eq('is_primary_contact', true)
-        .neq('id', guardianId);
-    }
-
     // Build update object
     const updateData: Record<string, unknown> = {};
     const allowedFields = [
@@ -79,12 +69,14 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     });
 
     // Update guardian
-    const { data: updatedGuardian, error: updateError } = await supabase
-      .from('guardians')
-      .update(updateData)
-      .eq('id', guardianId)
-      .select()
-      .single();
+    const { data: updatedGuardian, error: updateError } = await supabase.rpc(
+      'update_guardian_atomic',
+      {
+        p_id: guardianId,
+        p_student_id: id,
+        p_updates: updateData,
+      }
+    );
 
     if (updateError) {
       logger.error('Failed to update guardian:', updateError);
@@ -92,6 +84,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         { error: updateError.message || 'Failed to update guardian' },
         { status: 500 }
       );
+    }
+    if (!updatedGuardian) {
+      return NextResponse.json({ error: 'Guardian not found' }, { status: 404 });
     }
 
     // Log audit trail
