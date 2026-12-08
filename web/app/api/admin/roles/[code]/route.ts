@@ -133,22 +133,14 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
     // 2. If permissions array is provided, sync role_permission_overrides
     if (Array.isArray(permissions)) {
-      // Clear existing overrides for this role
-      await serviceClient.from('role_permission_overrides').delete().eq('role', code);
-
-      if (permissions.length > 0) {
-        const overridesToInsert = permissions.map((pCode: string) => ({
-          role: code,
-          permission_code: pCode,
-          is_denied: false,
-          granted_by: admin.id,
-          notes: `Cập nhật quyền cho vai trò '${name || code}'`,
-          updated_at: new Date().toISOString(),
-        }));
-
-        await serviceClient
-          .from('role_permission_overrides')
-          .upsert(overridesToInsert, { onConflict: 'role,permission_code' });
+      const { error: permissionsError } = await serviceClient.rpc('sync_role_permissions_atomic', {
+        p_role: code,
+        p_permissions: permissions,
+        p_granted_by: admin.id,
+        p_notes: `Cập nhật quyền cho vai trò '${name || code}'`,
+      });
+      if (permissionsError) {
+        throw new Error(`Không thể cập nhật quyền cho vai trò: ${permissionsError.message}`);
       }
     }
 

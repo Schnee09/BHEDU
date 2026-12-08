@@ -2758,6 +2758,15 @@ export type Database = {
           source: string;
         }[];
       };
+      sync_role_permissions_atomic: {
+        Args: {
+          p_granted_by: string;
+          p_notes?: string | null;
+          p_permissions: string[];
+          p_role: string;
+        };
+        Returns: number;
+      };
       update_academic_year_atomic: {
         Args: {
           p_end_date?: string | null;
