@@ -108,20 +108,18 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     const serviceClient = createServiceClient();
 
     if (!isSystemRole) {
-      // 1. Update in custom_roles table
-      const updateData: Record<string, unknown> = {
-        updated_at: new Date().toISOString(),
-      };
-      if (name) updateData.name = name.trim();
-      if (description !== undefined) updateData.description = description.trim();
-      if (color) updateData.color = color.trim();
-
-      const { data: updatedRole, error: updateError } = await serviceClient
-        .from('custom_roles')
-        .update(updateData)
-        .eq('code', code)
-        .select('code')
-        .maybeSingle();
+      const { data: updatedRole, error: updateError } = await serviceClient.rpc(
+        'update_custom_role_atomic',
+        {
+          p_role: code,
+          p_granted_by: admin.id,
+          p_name: name?.trim() ?? null,
+          p_description: description?.trim() ?? null,
+          p_color: color?.trim() ?? null,
+          p_permissions: Array.isArray(permissions) ? permissions : null,
+          p_notes: `Cập nhật quyền cho vai trò '${name || code}'`,
+        }
+      );
 
       if (updateError) {
         throw new Error(`Không thể cập nhật vai trò tùy chỉnh: ${updateError.message}`);
@@ -129,10 +127,8 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       if (!updatedRole) {
         return NextResponse.json({ error: 'Không tìm thấy vai trò tùy chỉnh' }, { status: 404 });
       }
-    }
-
-    // 2. If permissions array is provided, sync role_permission_overrides
-    if (Array.isArray(permissions)) {
+    } else if (Array.isArray(permissions)) {
+      // System roles have no editable metadata, so only their permissions are synchronized.
       const { error: permissionsError } = await serviceClient.rpc('sync_role_permissions_atomic', {
         p_role: code,
         p_permissions: permissions,
@@ -144,7 +140,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       }
     }
 
-    // 3. Audit log
+    // Audit log
     await serviceClient.from('permission_audit_logs').insert({
       action: 'grant',
       user_id: admin.id,

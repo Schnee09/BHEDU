@@ -2783,6 +2783,18 @@ export type Database = {
         };
         Returns: number;
       };
+      update_custom_role_atomic: {
+        Args: {
+          p_color?: string | null;
+          p_description?: string | null;
+          p_granted_by: string;
+          p_name?: string | null;
+          p_notes?: string | null;
+          p_permissions?: string[] | null;
+          p_role: string;
+        };
+        Returns: boolean;
+      };
       update_academic_year_atomic: {
         Args: {
           p_end_date?: string | null;
