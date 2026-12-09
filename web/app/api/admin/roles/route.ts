@@ -322,8 +322,16 @@ export async function POST(request: NextRequest) {
       updated_at: new Date().toISOString(),
     };
 
-    // 1. Insert into the canonical custom_roles table
-    const { error: insertError } = await serviceClient.from('custom_roles').insert(newRoleData);
+    // Create the role and its initial permissions in one transaction
+    const { error: insertError } = await serviceClient.rpc('create_custom_role_atomic', {
+      p_code: normalizedCode,
+      p_name: newRoleData.name,
+      p_description: newRoleData.description,
+      p_color: newRoleData.color,
+      p_created_by: admin.id,
+      p_permissions: permissions,
+      p_notes: `Cấp quyền ban đầu khi tạo vai trò '${name}'`,
+    });
 
     if (insertError) {
       if (insertError.code === '23505') {
@@ -335,36 +343,7 @@ export async function POST(request: NextRequest) {
       throw new Error(`Không thể tạo vai trò tùy chỉnh: ${insertError.message}`);
     }
 
-    const { error: staleOverridesError } = await serviceClient
-      .from('role_permission_overrides')
-      .delete()
-      .eq('role', normalizedCode);
-    if (staleOverridesError) {
-      await serviceClient.from('custom_roles').delete().eq('code', normalizedCode);
-      throw new Error(`Không thể chuẩn bị quyền cho vai trò: ${staleOverridesError.message}`);
-    }
-
-    // 2. Grant initial permissions via role_permission_overrides
-    if (Array.isArray(permissions) && permissions.length > 0) {
-      const overridesToInsert = permissions.map((pCode: string) => ({
-        role: normalizedCode,
-        permission_code: pCode,
-        is_denied: false,
-        granted_by: admin.id,
-        notes: `Cấp quyền ban đầu khi tạo vai trò '${name}'`,
-        updated_at: new Date().toISOString(),
-      }));
-
-      const { error: permissionsError } = await serviceClient
-        .from('role_permission_overrides')
-        .upsert(overridesToInsert, { onConflict: 'role,permission_code' });
-      if (permissionsError) {
-        await serviceClient.from('custom_roles').delete().eq('code', normalizedCode);
-        throw new Error(`Không thể cấp quyền ban đầu cho vai trò: ${permissionsError.message}`);
-      }
-    }
-
-    // 3. Log audit event
+    // Log audit event
     await serviceClient.from('permission_audit_logs').insert({
       action: 'grant',
       user_id: admin.id,

@@ -2762,6 +2762,18 @@ export type Database = {
         Args: { p_role: string };
         Returns: boolean;
       };
+      create_custom_role_atomic: {
+        Args: {
+          p_code: string;
+          p_color: string;
+          p_created_by: string;
+          p_description: string;
+          p_name: string;
+          p_notes?: string | null;
+          p_permissions: string[];
+        };
+        Returns: boolean;
+      };
       sync_role_permissions_atomic: {
         Args: {
           p_granted_by: string;
