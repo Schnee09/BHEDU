@@ -35,17 +35,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .from('profiles')
       .select('id, full_name, role, email')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
 
     if (targetError) {
       console.error('[Permissions API] Target user fetch error:', targetError);
-      return NextResponse.json(
-        {
-          error: 'User fetch error',
-          details: targetError.message,
-        },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: 'Failed to fetch target user' }, { status: 500 });
     }
 
     if (!targetUser) {
@@ -66,51 +60,32 @@ export async function GET(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Get user's custom permissions - handle missing table gracefully
-    let customPerms: any[] = [];
-    try {
-      const { data, error } = await serviceClient
-        .from('user_permissions')
-        .select('*')
-        .eq('user_id', userId);
+    const { data: customPerms, error: customPermissionsError } = await serviceClient
+      .from('user_permissions')
+      .select('*')
+      .eq('user_id', userId);
 
-      if (error) {
-        console.warn('[Permissions API] user_permissions query error:', error.message, error.code);
-      } else {
-        customPerms = data || [];
-      }
-    } catch {
-      console.warn('[Permissions API] user_permissions not available');
+    if (customPermissionsError) {
+      console.error('[Permissions API] Custom permissions fetch error:', customPermissionsError);
+      return NextResponse.json({ error: 'Failed to fetch custom permissions' }, { status: 500 });
     }
 
-    // Get role default permissions - handle missing table gracefully
-    let rolePerms: string[] = [];
-    try {
-      const { data, error } = await serviceClient
-        .from('role_permissions')
-        .select('permission_code')
-        .eq('role', targetUser.role);
+    const { data: rolePermissionRows, error: rolePermissionsError } = await serviceClient
+      .from('role_permissions')
+      .select('permission_code')
+      .eq('role', targetUser.role);
 
-      if (error) {
-        console.warn('[Permissions API] role_permissions query error:', error.message, error.code);
-      } else {
-        rolePerms = data?.map((p) => p.permission_code) || [];
-      }
-    } catch {
-      console.warn('[Permissions API] role_permissions not available');
+    if (rolePermissionsError) {
+      console.error('[Permissions API] Role permissions fetch error:', rolePermissionsError);
+      return NextResponse.json({ error: 'Failed to fetch role permissions' }, { status: 500 });
     }
 
-    console.log(
-      '[Permissions API] Success - rolePerms:',
-      rolePerms.length,
-      'customPerms:',
-      customPerms.length
-    );
+    const rolePerms = rolePermissionRows?.map((permission) => permission.permission_code) || [];
 
     return NextResponse.json({
       user: targetUser,
       rolePermissions: rolePerms,
-      customPermissions: customPerms,
+      customPermissions: customPerms || [],
     });
   } catch (error) {
     console.error('[Permissions API] GET error:', error);
