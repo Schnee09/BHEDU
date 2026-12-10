@@ -168,11 +168,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
       typeof expires_at === 'string' ? new Date(expires_at).toISOString() : null;
 
     const serviceClient = createServiceClient();
-    const { data: targetUser } = await serviceClient
+    const { data: targetUser, error: targetError } = await serviceClient
       .from('profiles')
       .select('id, role')
       .eq('id', userId)
       .maybeSingle();
+
+    if (targetError) {
+      console.error('[Permissions API] Target user fetch error:', targetError);
+      return NextResponse.json({ error: 'Failed to fetch target user' }, { status: 500 });
+    }
 
     if (!targetUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -277,11 +282,16 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     }
 
     const serviceClient = createServiceClient();
-    const { data: targetUser } = await serviceClient
+    const { data: targetUser, error: targetError } = await serviceClient
       .from('profiles')
       .select('id, role')
       .eq('id', userId)
       .maybeSingle();
+
+    if (targetError) {
+      console.error('[Permissions API] Target user fetch error:', targetError);
+      return NextResponse.json({ error: 'Failed to fetch target user' }, { status: 500 });
+    }
 
     if (!targetUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -302,12 +312,32 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     }
 
     // Get old value for audit
-    const { data: oldPerm } = await serviceClient
+    const { data: oldPerm, error: oldPermError } = await serviceClient
       .from('user_permissions')
       .select('*')
       .eq('user_id', userId)
       .eq('permission_code', permission_code)
-      .single();
+      .maybeSingle();
+
+    if (oldPermError) {
+      console.error('[Permissions API] Existing permission fetch error:', oldPermError);
+      return NextResponse.json({ error: 'Failed to fetch existing permission' }, { status: 500 });
+    }
+
+    if (
+      oldPerm?.is_denied &&
+      auth.role !== 'super_admin' &&
+      !(await resolveServerPermission(
+        auth.profile.id,
+        auth.role,
+        permission_code as PermissionCode
+      ))
+    ) {
+      return NextResponse.json(
+        { error: 'Cannot restore a permission you do not have' },
+        { status: 403 }
+      );
+    }
 
     // Delete permission
     const { error } = await serviceClient

@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { NextRequest } from 'next/server';
-import { POST } from '@/app/api/admin/permissions/users/[userId]/route';
+import { DELETE, POST } from '@/app/api/admin/permissions/users/[userId]/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { resolveServerPermission } from '@/lib/auth/permissionResolver';
 import { createServiceClient } from '@/lib/supabase/server';
@@ -66,5 +66,50 @@ describe('user permission grant validation', () => {
 
     expect(response.status).toBe(403);
     expect(resolveServerPermission).toHaveBeenCalledWith('admin-1', 'admin', 'system.settings');
+  });
+
+  it('prevents an administrator from restoring a permission they do not have', async () => {
+    const profileQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn(),
+    };
+    profileQuery.select.mockReturnValue(profileQuery);
+    profileQuery.eq.mockReturnValue(profileQuery);
+    profileQuery.maybeSingle.mockResolvedValue({
+      data: { id: 'target-user', role: 'teacher' },
+      error: null,
+    });
+
+    const permissionQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn(),
+    };
+    permissionQuery.select.mockReturnValue(permissionQuery);
+    permissionQuery.eq.mockReturnValue(permissionQuery);
+    permissionQuery.maybeSingle.mockResolvedValue({
+      data: { is_denied: true },
+      error: null,
+    });
+
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn((table: string) => {
+        if (table === 'profiles') return profileQuery;
+        if (table === 'user_permissions') return permissionQuery;
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    } as unknown as ReturnType<typeof createServiceClient>);
+    jest.mocked(resolveServerPermission).mockResolvedValue(false);
+    const deleteRequest = new NextRequest(
+      'http://localhost/api/admin/permissions/users/target-user?permission_code=system.settings',
+      { method: 'DELETE' }
+    );
+
+    const response = await DELETE(deleteRequest, context);
+
+    expect(response.status).toBe(403);
+    expect(resolveServerPermission).toHaveBeenCalledWith('admin-1', 'admin', 'system.settings');
+    expect(permissionQuery.maybeSingle).toHaveBeenCalledTimes(1);
   });
 });
