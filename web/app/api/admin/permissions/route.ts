@@ -33,7 +33,14 @@ export const GET = createGetHandler({ permission: 'permissions.manage' }, async 
     }
 
     // Get role permissions
-    const { data: rolePerms } = await supabase.from('role_permissions').select('*');
+    const { data: rolePerms, error: rolePermissionsError } = await supabase
+      .from('role_permissions')
+      .select('*');
+
+    if (rolePermissionsError) {
+      console.error('Role permissions query error:', rolePermissionsError);
+      return NextResponse.json({ error: 'Failed to fetch role permissions' }, { status: 500 });
+    }
 
     return NextResponse.json({
       definitions,
