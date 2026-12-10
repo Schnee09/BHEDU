@@ -9,13 +9,19 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { UserRole, BASE_ROLE_PERMISSIONS, SYSTEM_PERMISSION_DEFINITIONS } from '@/lib/auth/core';
+import {
+  PermissionCode,
+  UserRole,
+  BASE_ROLE_PERMISSIONS,
+  SYSTEM_PERMISSION_DEFINITIONS,
+} from '@/lib/auth/core';
 import { getAuthContext } from '@/lib/auth/guard';
 import {
   canManageRolePermissions,
   isValidPermissionCode,
   isValidRoleCode,
 } from '@/lib/auth/permissionManagement';
+import { resolveServerPermission } from '@/lib/auth/permissionResolver';
 
 interface RouteContext {
   params: Promise<{ role: string }>;
@@ -121,6 +127,21 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid notes' }, { status: 400 });
     }
 
+    if (
+      !is_denied &&
+      auth.role !== 'super_admin' &&
+      !(await resolveServerPermission(
+        auth.profile.id,
+        auth.role,
+        permission_code as PermissionCode
+      ))
+    ) {
+      return NextResponse.json(
+        { error: 'Cannot grant a permission you do not have' },
+        { status: 403 }
+      );
+    }
+
     const normalizedNotes = notes?.trim() || null;
 
     const serviceClient = createServiceClient();
@@ -207,12 +228,32 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     const serviceClient = createServiceClient();
 
     // Get old value for audit
-    const { data: oldOverride } = await serviceClient
+    const { data: oldOverride, error: oldOverrideError } = await serviceClient
       .from('role_permission_overrides')
       .select('*')
       .eq('role', role)
       .eq('permission_code', permission_code)
       .maybeSingle();
+
+    if (oldOverrideError) {
+      console.error('[Role Perms API] Failed to fetch existing override:', oldOverrideError);
+      return NextResponse.json({ error: 'Failed to fetch existing override' }, { status: 500 });
+    }
+
+    if (
+      oldOverride?.is_denied &&
+      auth.role !== 'super_admin' &&
+      !(await resolveServerPermission(
+        auth.profile.id,
+        auth.role,
+        permission_code as PermissionCode
+      ))
+    ) {
+      return NextResponse.json(
+        { error: 'Cannot restore a permission you do not have' },
+        { status: 403 }
+      );
+    }
 
     const { error } = await serviceClient
       .from('role_permission_overrides')
