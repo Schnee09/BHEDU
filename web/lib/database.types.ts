@@ -2758,6 +2758,24 @@ export type Database = {
           source: string;
         }[];
       };
+      grant_user_permission_atomic: {
+        Args: {
+          p_expires_at?: string | null;
+          p_granted_by: string;
+          p_notes?: string | null;
+          p_permission_code: string;
+          p_user_id: string;
+        };
+        Returns: Json;
+      };
+      revoke_user_permission_atomic: {
+        Args: {
+          p_performed_by: string;
+          p_permission_code: string;
+          p_user_id: string;
+        };
+        Returns: boolean;
+      };
       delete_custom_role_atomic: {
         Args: { p_role: string };
         Returns: boolean;

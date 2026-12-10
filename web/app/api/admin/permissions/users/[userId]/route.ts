@@ -186,24 +186,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Grant permission
-    const { data, error } = await serviceClient
-      .from('user_permissions')
-      .upsert(
-        {
-          user_id: userId,
-          permission_code,
-          granted_by: auth.profile.id,
-          expires_at: normalizedExpiry,
-          is_denied: false,
-          notes: normalizedNotes,
-        },
-        {
-          onConflict: 'user_id,permission_code',
-        }
-      )
-      .select()
-      .single();
+    const { data, error } = await serviceClient.rpc('grant_user_permission_atomic', {
+      p_user_id: userId,
+      p_permission_code: permission_code,
+      p_granted_by: auth.profile.id,
+      p_expires_at: normalizedExpiry,
+      p_notes: normalizedNotes,
+    });
 
     if (error) {
       console.error('[Permissions API] Grant permission error:', error);
@@ -215,20 +204,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
         },
         { status: 500 }
       );
-    }
-
-    // Log to audit (don't fail if this errors)
-    try {
-      await serviceClient.from('permission_audit_logs').insert({
-        action: 'grant',
-        user_id: userId,
-        permission_code,
-        performed_by: auth.profile.id,
-        new_value: { expires_at: normalizedExpiry, notes: normalizedNotes },
-        reason: normalizedNotes,
-      });
-    } catch (auditError) {
-      console.warn('[Permissions API] Audit log error (non-fatal):', auditError);
     }
 
     return NextResponse.json({ success: true, permission: data });
@@ -314,12 +289,11 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Delete permission
-    const { error } = await serviceClient
-      .from('user_permissions')
-      .delete()
-      .eq('user_id', userId)
-      .eq('permission_code', permission_code);
+    const { error } = await serviceClient.rpc('revoke_user_permission_atomic', {
+      p_user_id: userId,
+      p_permission_code: permission_code,
+      p_performed_by: auth.profile.id,
+    });
 
     if (error) {
       console.error('Revoke permission error:', error);
@@ -330,19 +304,6 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
         },
         { status: 500 }
       );
-    }
-
-    // Log to audit
-    try {
-      await serviceClient.from('permission_audit_logs').insert({
-        action: 'revoke',
-        user_id: userId,
-        permission_code,
-        performed_by: auth.profile.id,
-        old_value: oldPerm,
-      });
-    } catch (auditError) {
-      console.warn('[Permissions API] Audit log error (non-fatal):', auditError);
     }
 
     return NextResponse.json({ success: true });
