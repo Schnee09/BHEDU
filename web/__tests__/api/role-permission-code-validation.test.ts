@@ -11,6 +11,12 @@ jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/auth/permissionResolver', () => ({ resolveServerPermission: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({ createServiceClient: jest.fn() }));
 
+const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+afterAll(() => {
+  consoleError.mockRestore();
+});
+
 const context = { params: Promise.resolve({ role: '_invalid role' }) };
 
 describe('role permission override code validation', () => {
@@ -122,5 +128,68 @@ describe('role permission override payload validation', () => {
     expect(response.status).toBe(403);
     expect(resolveServerPermission).toHaveBeenCalledWith('owner-1', 'owner', 'system.settings');
     expect(overrideQuery.maybeSingle).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops when the existing override cannot be read before an update', async () => {
+    jest.mocked(resolveServerPermission).mockResolvedValue(true);
+    const overrideQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn(),
+    };
+    overrideQuery.select.mockReturnValue(overrideQuery);
+    overrideQuery.eq.mockReturnValue(overrideQuery);
+    overrideQuery.maybeSingle.mockResolvedValue({
+      data: null,
+      error: { message: 'database unavailable' },
+    });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn().mockReturnValue(overrideQuery),
+    } as unknown as ReturnType<typeof createServiceClient>);
+    const request = new NextRequest('http://localhost/api/admin/permissions/roles/teacher', {
+      method: 'POST',
+      body: JSON.stringify({ permission_code: 'students.view' }),
+    });
+
+    const response = await POST(request, validContext);
+
+    expect(response.status).toBe(500);
+    expect(overrideQuery.maybeSingle).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fall back when base permissions cannot be read', async () => {
+    const overridesQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      order: jest.fn(),
+    };
+    overridesQuery.select.mockReturnValue(overridesQuery);
+    overridesQuery.eq.mockReturnValue(overridesQuery);
+    overridesQuery.order.mockResolvedValue({ data: [], error: null });
+    const basePermissionsQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+    };
+    basePermissionsQuery.select.mockReturnValue(basePermissionsQuery);
+    basePermissionsQuery.eq.mockResolvedValue({
+      data: null,
+      error: { message: 'database unavailable' },
+    });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn((table: string) => {
+        if (table === 'role_permission_overrides') return overridesQuery;
+        if (table === 'role_permissions') return basePermissionsQuery;
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/admin/permissions/roles/teacher'),
+      validContext
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBe('Failed to fetch base permissions');
   });
 });

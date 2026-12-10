@@ -63,10 +63,15 @@ export async function GET(request: NextRequest, context: RouteContext) {
     if (role === 'super_admin') {
       basePermissions = SYSTEM_PERMISSION_DEFINITIONS.map((p) => p.code);
     } else {
-      const { data: basePerms } = await serviceClient
+      const { data: basePerms, error: basePermissionsError } = await serviceClient
         .from('role_permissions')
         .select('permission_code')
         .eq('role', role);
+
+      if (basePermissionsError) {
+        console.error('[Role Perms API] Failed to fetch base permissions:', basePermissionsError);
+        return NextResponse.json({ error: 'Failed to fetch base permissions' }, { status: 500 });
+      }
 
       if (basePerms && basePerms.length > 0) {
         basePermissions = basePerms.map((p) => p.permission_code);
@@ -147,12 +152,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const serviceClient = createServiceClient();
 
     // Get old value for audit
-    const { data: oldOverride } = await serviceClient
+    const { data: oldOverride, error: oldOverrideError } = await serviceClient
       .from('role_permission_overrides')
       .select('*')
       .eq('role', role)
       .eq('permission_code', permission_code)
       .maybeSingle();
+
+    if (oldOverrideError) {
+      console.error('[Role Perms API] Failed to fetch existing override:', oldOverrideError);
+      return NextResponse.json({ error: 'Failed to fetch existing override' }, { status: 500 });
+    }
 
     // Upsert override
     const { data, error } = await serviceClient
