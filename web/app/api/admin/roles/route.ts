@@ -343,18 +343,6 @@ export async function POST(request: NextRequest) {
       throw new Error(`Không thể tạo vai trò tùy chỉnh: ${insertError.message}`);
     }
 
-    // Log audit event
-    await serviceClient.from('permission_audit_logs').insert({
-      action: 'grant',
-      user_id: admin.id,
-      permission_code: '*',
-      performed_by: admin.id,
-      old_value: null,
-      new_value: { role: normalizedCode, name, permissionsCount: permissions.length },
-      reason: `Tạo vai trò mới '${name}' (${normalizedCode})`,
-      scope: 'role',
-    });
-
     return NextResponse.json({
       success: true,
       message: `Đã tạo vai trò '${name}' thành công`,

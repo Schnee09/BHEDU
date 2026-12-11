@@ -129,28 +129,19 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       }
     } else if (Array.isArray(permissions)) {
       // System roles have no editable metadata, so only their permissions are synchronized.
-      const { error: permissionsError } = await serviceClient.rpc('sync_role_permissions_atomic', {
-        p_role: code,
-        p_permissions: permissions,
-        p_granted_by: admin.id,
-        p_notes: `Cập nhật quyền cho vai trò '${name || code}'`,
-      });
+      const { error: permissionsError } = await serviceClient.rpc(
+        'sync_system_role_permissions_atomic',
+        {
+          p_role: code,
+          p_permissions: permissions,
+          p_granted_by: admin.id,
+          p_notes: `Cập nhật quyền cho vai trò '${name || code}'`,
+        }
+      );
       if (permissionsError) {
         throw new Error(`Không thể cập nhật quyền cho vai trò: ${permissionsError.message}`);
       }
     }
-
-    // Audit log
-    await serviceClient.from('permission_audit_logs').insert({
-      action: 'grant',
-      user_id: admin.id,
-      permission_code: '*',
-      performed_by: admin.id,
-      old_value: null,
-      new_value: { role: code, name, description },
-      reason: `Cập nhật vai trò '${name || code}'`,
-      scope: 'role',
-    });
 
     return NextResponse.json({
       success: true,
@@ -232,7 +223,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     // 2. Delete the role and its permission overrides in one transaction
     const { data: roleDeleted, error: deleteError } = await serviceClient.rpc(
       'delete_custom_role_atomic',
-      { p_role: code }
+      { p_role: code, p_performed_by: admin.id }
     );
     if (deleteError) {
       throw new Error(`Không thể xóa vai trò tùy chỉnh: ${deleteError.message}`);
@@ -240,18 +231,6 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     if (!roleDeleted) {
       return NextResponse.json({ error: 'Không tìm thấy vai trò tùy chỉnh' }, { status: 404 });
     }
-
-    // 3. Audit log
-    await serviceClient.from('permission_audit_logs').insert({
-      action: 'revoke',
-      user_id: admin.id,
-      permission_code: '*',
-      performed_by: admin.id,
-      old_value: { role: code },
-      new_value: null,
-      reason: `Xóa vai trò tùy biến '${code}'`,
-      scope: 'role',
-    });
 
     return NextResponse.json({
       success: true,

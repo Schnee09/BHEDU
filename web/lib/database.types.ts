@@ -2795,7 +2795,7 @@ export type Database = {
         Returns: Json;
       };
       delete_custom_role_atomic: {
-        Args: { p_role: string };
+        Args: { p_performed_by: string; p_role: string };
         Returns: boolean;
       };
       create_custom_role_atomic: {
@@ -2811,6 +2811,15 @@ export type Database = {
         Returns: boolean;
       };
       sync_role_permissions_atomic: {
+        Args: {
+          p_granted_by: string;
+          p_notes?: string | null;
+          p_permissions: string[];
+          p_role: string;
+        };
+        Returns: number;
+      };
+      sync_system_role_permissions_atomic: {
         Args: {
           p_granted_by: string;
           p_notes?: string | null;

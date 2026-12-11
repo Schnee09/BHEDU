@@ -177,10 +177,10 @@ describe('admin role detail authorization', () => {
   });
 
   it.each([
-    ['deletes a custom role atomically', true, null, 200, 1],
-    ['returns not found when the role no longer exists', false, null, 404, 0],
-    ['reports an atomic role deletion failure', null, { message: 'transaction failed' }, 500, 0],
-  ] as const)('%s', async (_name, rpcData, rpcError, expectedStatus, expectedAuditCalls) => {
+    ['deletes a custom role atomically', true, null, 200],
+    ['returns not found when the role no longer exists', false, null, 404],
+    ['reports an atomic role deletion failure', null, { message: 'transaction failed' }, 500],
+  ] as const)('%s', async (_name, rpcData, rpcError, expectedStatus) => {
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: true,
       profile: { id: 'super-1' },
@@ -205,11 +205,9 @@ describe('admin role detail authorization', () => {
     invitationsQuery.is.mockReturnValue(invitationsQuery);
     invitationsQuery.gt.mockResolvedValue({ count: 0, error: null });
 
-    const auditInsert = jest.fn().mockResolvedValue({ error: null });
     const from = jest.fn((table: string) => {
       if (table === 'profiles') return profilesQuery;
       if (table === 'user_invitations') return invitationsQuery;
-      if (table === 'permission_audit_logs') return { insert: auditInsert };
       throw new Error(`Unexpected table: ${table}`);
     });
     const rpc = jest.fn().mockResolvedValue({ data: rpcData, error: rpcError });
@@ -223,8 +221,8 @@ describe('admin role detail authorization', () => {
     expect(response.status).toBe(expectedStatus);
     expect(rpc).toHaveBeenCalledWith('delete_custom_role_atomic', {
       p_role: 'office_staff',
+      p_performed_by: 'super-1',
     });
-    expect(auditInsert).toHaveBeenCalledTimes(expectedAuditCalls);
   });
 
   it.each([
@@ -272,16 +270,10 @@ describe('admin role detail authorization', () => {
   );
 
   it.each([
-    ['updates a custom role atomically', true, null, 200, 1],
-    ['returns not found when updating a missing custom role', false, null, 404, 0],
-    [
-      'reports an atomic custom role update failure',
-      null,
-      { message: 'transaction failed' },
-      500,
-      0,
-    ],
-  ] as const)('%s', async (_name, rpcData, rpcError, expectedStatus, expectedAuditCalls) => {
+    ['updates a custom role atomically', true, null, 200],
+    ['returns not found when updating a missing custom role', false, null, 404],
+    ['reports an atomic custom role update failure', null, { message: 'transaction failed' }, 500],
+  ] as const)('%s', async (_name, rpcData, rpcError, expectedStatus) => {
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: true,
       profile: { id: 'super-1' },
@@ -289,14 +281,8 @@ describe('admin role detail authorization', () => {
     } as Awaited<ReturnType<typeof getAuthContext>>);
 
     const rpc = jest.fn().mockResolvedValue({ data: rpcData, error: rpcError });
-    const auditInsert = jest.fn().mockResolvedValue({ error: null });
-    const from = jest.fn((table: string) => {
-      if (table === 'permission_audit_logs') return { insert: auditInsert };
-      throw new Error(`Unexpected table: ${table}`);
-    });
     jest.mocked(createServiceClient).mockReturnValue({
       rpc,
-      from,
     } as unknown as ReturnType<typeof createServiceClient>);
 
     const response = await PUT(
@@ -317,7 +303,6 @@ describe('admin role detail authorization', () => {
       p_permissions: ['students.view'],
       p_notes: expect.any(String),
     });
-    expect(auditInsert).toHaveBeenCalledTimes(expectedAuditCalls);
   });
 
   it.each([
@@ -331,27 +316,20 @@ describe('admin role detail authorization', () => {
     } as Awaited<ReturnType<typeof getAuthContext>>);
 
     const rpc = jest.fn().mockResolvedValue({ data: rpcError ? null : 1, error: rpcError });
-    const auditInsert = jest.fn().mockResolvedValue({ error: null });
-    const from = jest.fn((table: string) => {
-      if (table === 'permission_audit_logs') return { insert: auditInsert };
-      throw new Error(`Unexpected table: ${table}`);
-    });
     jest.mocked(createServiceClient).mockReturnValue({
       rpc,
-      from,
     } as unknown as ReturnType<typeof createServiceClient>);
 
     const teacherContext = { params: Promise.resolve({ code: 'teacher' }) };
     const response = await PUT(request('PUT', { permissions: ['students.view'] }), teacherContext);
 
     expect(response.status).toBe(expectedStatus);
-    expect(rpc).toHaveBeenCalledWith('sync_role_permissions_atomic', {
+    expect(rpc).toHaveBeenCalledWith('sync_system_role_permissions_atomic', {
       p_role: 'teacher',
       p_permissions: ['students.view'],
       p_granted_by: 'super-1',
       p_notes: expect.any(String),
     });
-    expect(auditInsert).toHaveBeenCalledTimes(rpcError ? 0 : 1);
   });
 });
 
@@ -444,9 +422,9 @@ describe('admin role collection authorization', () => {
   });
 
   it.each([
-    ['creates a custom role atomically', null, 200, 1],
-    ['reports an atomic role creation failure', { message: 'transaction failed' }, 500, 0],
-  ] as const)('%s', async (_name, rpcError, expectedStatus, expectedAuditCalls) => {
+    ['creates a custom role atomically', null, 200],
+    ['reports an atomic role creation failure', { message: 'transaction failed' }, 500],
+  ] as const)('%s', async (_name, rpcError, expectedStatus) => {
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: true,
       profile: { id: 'super-1' },
@@ -454,14 +432,8 @@ describe('admin role collection authorization', () => {
     } as Awaited<ReturnType<typeof getAuthContext>>);
 
     const rpc = jest.fn().mockResolvedValue({ data: rpcError ? null : true, error: rpcError });
-    const auditInsert = jest.fn().mockResolvedValue({ error: null });
-    const from = jest.fn((table: string) => {
-      if (table === 'permission_audit_logs') return { insert: auditInsert };
-      throw new Error(`Unexpected table: ${table}`);
-    });
     jest.mocked(createServiceClient).mockReturnValue({
       rpc,
-      from,
     } as unknown as ReturnType<typeof createServiceClient>);
 
     const response = await POST_ROLE(
@@ -482,6 +454,5 @@ describe('admin role collection authorization', () => {
       p_permissions: ['students.view'],
       p_notes: expect.any(String),
     });
-    expect(auditInsert).toHaveBeenCalledTimes(expectedAuditCalls);
   });
 });
