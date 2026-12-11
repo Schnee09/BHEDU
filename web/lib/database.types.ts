@@ -2776,6 +2776,24 @@ export type Database = {
         };
         Returns: boolean;
       };
+      remove_role_permission_override_atomic: {
+        Args: {
+          p_performed_by: string;
+          p_permission_code: string;
+          p_role: string;
+        };
+        Returns: boolean;
+      };
+      set_role_permission_override_atomic: {
+        Args: {
+          p_granted_by: string;
+          p_is_denied: boolean;
+          p_notes?: string | null;
+          p_permission_code: string;
+          p_role: string;
+        };
+        Returns: Json;
+      };
       delete_custom_role_atomic: {
         Args: { p_role: string };
         Returns: boolean;

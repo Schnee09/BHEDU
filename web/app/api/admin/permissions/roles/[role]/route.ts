@@ -151,35 +151,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     const serviceClient = createServiceClient();
 
-    // Get old value for audit
-    const { data: oldOverride, error: oldOverrideError } = await serviceClient
-      .from('role_permission_overrides')
-      .select('*')
-      .eq('role', role)
-      .eq('permission_code', permission_code)
-      .maybeSingle();
-
-    if (oldOverrideError) {
-      console.error('[Role Perms API] Failed to fetch existing override:', oldOverrideError);
-      return NextResponse.json({ error: 'Failed to fetch existing override' }, { status: 500 });
-    }
-
-    // Upsert override
-    const { data, error } = await serviceClient
-      .from('role_permission_overrides')
-      .upsert(
-        {
-          role,
-          permission_code,
-          is_denied,
-          granted_by: auth.profile.id,
-          notes: normalizedNotes,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'role,permission_code' }
-      )
-      .select()
-      .single();
+    const { data, error } = await serviceClient.rpc('set_role_permission_override_atomic', {
+      p_role: role,
+      p_permission_code: permission_code,
+      p_is_denied: is_denied,
+      p_granted_by: auth.profile.id,
+      p_notes: normalizedNotes,
+    });
 
     if (error) {
       console.error('[Role Perms API] Upsert error:', error);
@@ -188,18 +166,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
         { status: 500 }
       );
     }
-
-    // Audit log
-    await serviceClient.from('permission_audit_logs').insert({
-      action: is_denied ? 'deny' : 'grant',
-      user_id: auth.profile.id, // role change: user_id = performer for role-level entries
-      permission_code,
-      performed_by: auth.profile.id,
-      old_value: oldOverride || null,
-      new_value: { role, is_denied, notes: normalizedNotes },
-      reason: normalizedNotes,
-      scope: 'role',
-    });
 
     return NextResponse.json({ success: true, override: data });
   } catch (err) {
@@ -265,28 +231,16 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       );
     }
 
-    const { error } = await serviceClient
-      .from('role_permission_overrides')
-      .delete()
-      .eq('role', role)
-      .eq('permission_code', permission_code);
+    const { error } = await serviceClient.rpc('remove_role_permission_override_atomic', {
+      p_role: role,
+      p_permission_code: permission_code,
+      p_performed_by: auth.profile.id,
+    });
 
     if (error) {
       console.error('[Role Perms API] Delete error:', error);
       return NextResponse.json({ error: 'Failed to remove override' }, { status: 500 });
     }
-
-    // Audit log
-    await serviceClient.from('permission_audit_logs').insert({
-      action: 'revoke',
-      user_id: auth.profile.id,
-      permission_code,
-      performed_by: auth.profile.id,
-      old_value: oldOverride || null,
-      new_value: null,
-      reason: 'Override removed — reverted to code default',
-      scope: 'role',
-    });
 
     return NextResponse.json({ success: true });
   } catch (err) {

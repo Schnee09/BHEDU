@@ -130,21 +130,14 @@ describe('role permission override payload validation', () => {
     expect(overrideQuery.maybeSingle).toHaveBeenCalledTimes(1);
   });
 
-  it('stops when the existing override cannot be read before an update', async () => {
+  it('reports an atomic override update failure', async () => {
     jest.mocked(resolveServerPermission).mockResolvedValue(true);
-    const overrideQuery = {
-      select: jest.fn(),
-      eq: jest.fn(),
-      maybeSingle: jest.fn(),
-    };
-    overrideQuery.select.mockReturnValue(overrideQuery);
-    overrideQuery.eq.mockReturnValue(overrideQuery);
-    overrideQuery.maybeSingle.mockResolvedValue({
+    const rpc = jest.fn().mockResolvedValue({
       data: null,
       error: { message: 'database unavailable' },
     });
     jest.mocked(createServiceClient).mockReturnValue({
-      from: jest.fn().mockReturnValue(overrideQuery),
+      rpc,
     } as unknown as ReturnType<typeof createServiceClient>);
     const request = new NextRequest('http://localhost/api/admin/permissions/roles/teacher', {
       method: 'POST',
@@ -154,7 +147,71 @@ describe('role permission override payload validation', () => {
     const response = await POST(request, validContext);
 
     expect(response.status).toBe(500);
-    expect(overrideQuery.maybeSingle).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('set_role_permission_override_atomic', {
+      p_role: 'teacher',
+      p_permission_code: 'students.view',
+      p_is_denied: false,
+      p_granted_by: 'owner-1',
+      p_notes: null,
+    });
+  });
+
+  it('updates a role override and writes its audit atomically', async () => {
+    jest.mocked(resolveServerPermission).mockResolvedValue(true);
+    const rpc = jest.fn().mockResolvedValue({
+      data: { role: 'teacher', permission_code: 'students.view' },
+      error: null,
+    });
+    jest.mocked(createServiceClient).mockReturnValue({
+      rpc,
+    } as unknown as ReturnType<typeof createServiceClient>);
+    const request = new NextRequest('http://localhost/api/admin/permissions/roles/teacher', {
+      method: 'POST',
+      body: JSON.stringify({ permission_code: 'students.view', notes: 'Cần cho công việc' }),
+    });
+
+    const response = await POST(request, validContext);
+
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('set_role_permission_override_atomic', {
+      p_role: 'teacher',
+      p_permission_code: 'students.view',
+      p_is_denied: false,
+      p_granted_by: 'owner-1',
+      p_notes: 'Cần cho công việc',
+    });
+  });
+
+  it('removes a role override and writes its audit atomically', async () => {
+    const overrideQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn(),
+    };
+    overrideQuery.select.mockReturnValue(overrideQuery);
+    overrideQuery.eq.mockReturnValue(overrideQuery);
+    overrideQuery.maybeSingle.mockResolvedValue({
+      data: { is_denied: false },
+      error: null,
+    });
+    const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn().mockReturnValue(overrideQuery),
+      rpc,
+    } as unknown as ReturnType<typeof createServiceClient>);
+    const request = new NextRequest(
+      'http://localhost/api/admin/permissions/roles/teacher?permission_code=students.view',
+      { method: 'DELETE' }
+    );
+
+    const response = await DELETE(request, validContext);
+
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('remove_role_permission_override_atomic', {
+      p_role: 'teacher',
+      p_permission_code: 'students.view',
+      p_performed_by: 'owner-1',
+    });
   });
 
   it('does not fall back when base permissions cannot be read', async () => {
