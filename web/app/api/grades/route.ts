@@ -22,6 +22,7 @@ export const GET = createGetHandler({ permission: 'grades.view' }, async ({ requ
   const { page, limit } = queryParams;
   const rangeStart = (page - 1) * limit;
   const rangeEnd = rangeStart + limit - 1;
+  let parentStudentIds: string[] | null = null;
 
   // FORCE STUDENT SCOPING
   if (user.role === 'student') {
@@ -31,11 +32,16 @@ export const GET = createGetHandler({ permission: 'grades.view' }, async ({ requ
   // ========== PARENT SCOPE FILTER ==========
   if (user.role === 'parent') {
     // Get all linked students for this parent
-    const { data: links } = await supabase
+    const { data: links, error: linksError } = await supabase
       .from('parent_student_links')
       .select('student_id')
       .eq('parent_id', user.id)
       .eq('status', 'approved');
+
+    if (linksError) {
+      logger.error('Failed to verify students linked to parent:', linksError);
+      throw new Error('Failed to verify linked students');
+    }
 
     const linkedStudentIds = (links || []).map((l) => l.student_id);
 
@@ -49,13 +55,8 @@ export const GET = createGetHandler({ permission: 'grades.view' }, async ({ requ
         return apiPaginated([], { page, pageSize: limit, total: 0 });
       }
     } else {
-      // If no student specified, filter by all linked students
-      queryParams.student_id = linkedStudentIds as any; // Supabase filter handles array? No, eq doesn't.
-      // Wait, let's fix the query builder below to handle this.
+      parentStudentIds = linkedStudentIds;
     }
-
-    // Set a flag for the query builder
-    (queryParams as any)._linkedStudentIds = linkedStudentIds;
   }
 
   // ========== ASSIGNED CLASS SCOPE FILTER ==========
@@ -127,11 +128,9 @@ export const GET = createGetHandler({ permission: 'grades.view' }, async ({ requ
   }
 
   if (queryParams.student_id) {
-    if (Array.isArray(queryParams.student_id)) {
-      query = query.in('student_id', queryParams.student_id);
-    } else {
-      query = query.eq('student_id', queryParams.student_id);
-    }
+    query = query.eq('student_id', queryParams.student_id);
+  } else if (parentStudentIds) {
+    query = query.in('student_id', parentStudentIds);
   }
 
   // Operational and custom roles can only view grades from their assigned classes.
