@@ -7,6 +7,27 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { AuthorizationError } from '@/lib/api/errors';
 import { normalizeGradeSemester } from '@/lib/grades/semester';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+import { z } from 'zod';
+
+const gradeValueSchema = z.number().min(0).max(10).nullable().optional();
+const vietnameseGradeEntrySchema = z.object({
+  class_id: z.string().min(1),
+  subject_code: z.string().trim().min(1).max(50),
+  semester: z.string().min(1),
+  students: z
+    .array(
+      z.object({
+        student_id: z.string().min(1),
+        grades: z.object({
+          [EvaluationType.MIDTERM]: gradeValueSchema,
+          [EvaluationType.FINAL]: gradeValueSchema,
+        }),
+      })
+    )
+    .min(1)
+    .max(1000),
+});
 
 // GET: Fetch students with their grades for a specific class, subject, and semester
 export const GET = createGetHandler(
@@ -57,18 +78,13 @@ export const GET = createGetHandler(
 export const POST = createApiHandler(
   {
     permission: 'grades.entry',
+    bodySchema: vietnameseGradeEntrySchema,
   },
-  async ({ request, user }) => {
-    const body = await request.json();
-    const { class_id, subject_code, semester, students } = body as any;
+  async ({ body, user }) => {
+    const { class_id, subject_code, semester, students } = body;
     const normalizedSemester = normalizeGradeSemester(semester);
 
-    if (
-      !class_id ||
-      !normalizedSemester ||
-      normalizedSemester === 'final' ||
-      !Array.isArray(students)
-    ) {
+    if (!normalizedSemester || normalizedSemester === 'final') {
       throw new ValidationError('Invalid request data');
     }
 
@@ -82,11 +98,35 @@ export const POST = createApiHandler(
       throw new AuthorizationError('Bạn không có quyền nhập điểm cho lớp này');
     }
 
+    const studentIds = [...new Set(students.map((student) => student.student_id))];
+    const today = getCurrentDateOnly();
+    const { data: enrollments, error: enrollmentError } = await supabase
+      .from('enrollments')
+      .select('student_id')
+      .eq('class_id', class_id)
+      .in('student_id', studentIds)
+      .lte('enrollment_date', today)
+      .or(`end_date.is.null,end_date.gte.${today}`)
+      .is('deleted_at', null);
+
+    if (enrollmentError) {
+      logger.error('Failed to verify class enrollments before saving Vietnamese grades', {
+        enrollmentError,
+        classId: class_id,
+      });
+      throw new Error('Failed to verify class enrollments');
+    }
+
+    const enrolledStudentIds = new Set((enrollments || []).map((row) => row.student_id));
+    if (studentIds.some((studentId) => !enrolledStudentIds.has(studentId))) {
+      throw new ValidationError('Có học sinh không thuộc lớp hoặc đã kết thúc ghi danh');
+    }
+
     const result = await gradeService.saveGrades({
       class_id,
       subject_code: targetSubjectCode,
       semester: normalizedSemester,
-      students: students.map((s: any) => ({
+      students: students.map((s) => ({
         student_id: s.student_id,
         grades: {
           [EvaluationType.MIDTERM]: s.grades?.[EvaluationType.MIDTERM],

@@ -5,6 +5,7 @@ import { POST } from '@/app/api/grades/vietnamese-entry/route';
 import { gradeService } from '@/lib/services/gradeService';
 import { EvaluationType } from '@/lib/grades/types';
 import { canAccessClass } from '@/lib/auth/classAccess';
+import { createServiceClient } from '@/lib/supabase/server';
 
 jest.mock('@/lib/services/gradeService', () => ({
   gradeService: {
@@ -12,7 +13,7 @@ jest.mock('@/lib/services/gradeService', () => ({
   },
 }));
 jest.mock('@/lib/auth/classAccess', () => ({ canAccessClass: jest.fn() }));
-jest.mock('@/lib/supabase/server', () => ({ createServiceClient: jest.fn(() => ({})) }));
+jest.mock('@/lib/supabase/server', () => ({ createServiceClient: jest.fn() }));
 
 // Mock auth guard to bypass 401
 jest.mock('@/lib/auth/guard', () => ({
@@ -36,6 +37,17 @@ describe('POST /api/grades/vietnamese-entry', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (canAccessClass as jest.Mock).mockResolvedValue(true);
+    const enrollmentQuery: Record<string, jest.Mock> = {};
+    for (const method of ['select', 'eq', 'in', 'lte', 'or']) {
+      enrollmentQuery[method] = jest.fn(() => enrollmentQuery);
+    }
+    enrollmentQuery.is = jest.fn().mockResolvedValue({
+      data: [{ student_id: 'student-123' }],
+      error: null,
+    });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn(() => enrollmentQuery),
+    } as never);
   });
 
   const createMockRequest = (body: any) => {
@@ -116,6 +128,34 @@ describe('POST /api/grades/vietnamese-entry', () => {
     const res: any = await POST(req, { params: Promise.resolve({}) } as any);
 
     expect(res.status).toBe(403);
+    expect(gradeService.saveGrades).not.toHaveBeenCalled();
+  });
+
+  it('rejects grade entry for a student who is not enrolled in the class', async () => {
+    const enrollmentQuery: Record<string, jest.Mock> = {};
+    for (const method of ['select', 'eq', 'in', 'lte', 'or']) {
+      enrollmentQuery[method] = jest.fn(() => enrollmentQuery);
+    }
+    enrollmentQuery.is = jest.fn().mockResolvedValue({ data: [], error: null });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn(() => enrollmentQuery),
+    } as never);
+
+    const req = createMockRequest({
+      class_id: 'class-123',
+      subject_code: 'MAT101',
+      semester: 'HK1',
+      students: [
+        {
+          student_id: 'student-123',
+          grades: { [EvaluationType.MIDTERM]: 8.5 },
+        },
+      ],
+    });
+
+    const response: any = await POST(req, { params: Promise.resolve({}) } as any);
+
+    expect(response.status).toBe(400);
     expect(gradeService.saveGrades).not.toHaveBeenCalled();
   });
 });
