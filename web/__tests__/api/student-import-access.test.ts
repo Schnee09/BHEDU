@@ -122,6 +122,8 @@ describe('POST /api/admin/students/import access control', () => {
     expect(body.results).toMatchObject({
       detailLogFailureCount: 0,
       errorDetailsComplete: true,
+      importLogFinalized: true,
+      auditLogged: true,
     });
     expect(insertImportError).toHaveBeenCalledWith(
       expect.not.objectContaining({ row_data: expect.anything() })
@@ -140,14 +142,16 @@ describe('POST /api/admin/students/import access control', () => {
     );
   });
 
-  it('reports when an import issue cannot be saved', async () => {
+  it('reports incomplete issue tracking and post-processing failures', async () => {
     (getAuthContext as jest.Mock).mockResolvedValue({
       authorized: true,
       profile: { id: 'admin-1', email: 'admin@example.com' },
       role: 'admin',
     });
 
-    const updateLog = jest.fn(() => ({ eq: jest.fn().mockResolvedValue({ error: null }) }));
+    const updateLog = jest.fn(() => ({
+      eq: jest.fn().mockResolvedValue({ error: { message: 'finalization unavailable' } }),
+    }));
     const insertImportError = jest.fn().mockResolvedValue({
       error: { message: 'import error storage unavailable' },
     });
@@ -165,7 +169,9 @@ describe('POST /api/admin/students/import access control', () => {
       if (table === 'import_logs') return { update: updateLog };
       if (table === 'import_errors') return { insert: insertImportError };
       if (table === 'audit_logs') {
-        return { insert: jest.fn().mockResolvedValue({ error: null }) };
+        return {
+          insert: jest.fn().mockResolvedValue({ error: { message: 'audit unavailable' } }),
+        };
       }
       throw new Error(`Unexpected table: ${table}`);
     });
@@ -184,10 +190,20 @@ describe('POST /api/admin/students/import access control', () => {
       errorCount: 1,
       detailLogFailureCount: 1,
       errorDetailsComplete: false,
+      importLogFinalized: false,
+      auditLogged: false,
     });
     expect(logger.error).toHaveBeenCalledWith(
       'Failed to record student import issue',
       expect.objectContaining({ importLogId: 'log-1', rowNumber: 2 })
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to finalize student import log',
+      expect.objectContaining({ importLogId: 'log-1' })
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to audit student import',
+      expect.objectContaining({ importLogId: 'log-1' })
     );
   });
 

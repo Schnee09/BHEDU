@@ -325,6 +325,8 @@ export async function POST(req: NextRequest) {
         warningCount: results.warningCount,
         detailLogFailureCount: results.detailLogFailureCount,
         errorDetailsComplete: results.detailLogFailureCount === 0,
+        importLogFinalized: !completionError,
+        auditLogged: !auditError,
         errors: results.errors,
       },
     });
