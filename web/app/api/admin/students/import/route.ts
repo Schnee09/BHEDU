@@ -13,6 +13,41 @@ import { UserService } from '@/lib/services/userService';
 import { formatVietnameseName } from '@/lib/utils/names';
 import { studentImportRequestSchema } from '@/lib/schemas/requests/studentImport';
 
+interface ImportIssue {
+  import_log_id: string;
+  row_number: number;
+  field_name: string;
+  error_type: string;
+  error_message: string;
+  severity: 'error' | 'warning';
+}
+
+async function recordImportIssue(
+  supabase: ReturnType<typeof createServiceClient>,
+  issue: ImportIssue
+): Promise<boolean> {
+  try {
+    const { error } = await supabase.from('import_errors').insert(issue);
+    if (!error) return true;
+
+    logger.error('Failed to record student import issue', {
+      error: error.message,
+      importLogId: issue.import_log_id,
+      rowNumber: issue.row_number,
+      fieldName: issue.field_name,
+    });
+  } catch (error) {
+    logger.error('Failed to record student import issue', {
+      error,
+      importLogId: issue.import_log_id,
+      rowNumber: issue.row_number,
+      fieldName: issue.field_name,
+    });
+  }
+
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const auth = await getAuthContext(req, 'students.import');
@@ -79,6 +114,7 @@ export async function POST(req: NextRequest) {
       successCount: 0,
       errorCount: 0,
       warningCount: 0,
+      detailLogFailureCount: 0,
     };
 
     // Process students in batches
@@ -106,7 +142,7 @@ export async function POST(req: NextRequest) {
               });
               results.errorCount++;
 
-              await supabase.from('import_errors').insert({
+              const recorded = await recordImportIssue(supabase, {
                 import_log_id: importLog.id,
                 row_number: rowNumber,
                 field_name: 'email',
@@ -114,6 +150,7 @@ export async function POST(req: NextRequest) {
                 error_message: 'Email đã được sử dụng bởi một hồ sơ khác',
                 severity: 'error',
               });
+              if (!recorded) results.detailLogFailureCount++;
               continue;
             }
           }
@@ -160,7 +197,7 @@ export async function POST(req: NextRequest) {
                 error: guardianError.message,
                 code: guardianError.code,
               });
-              await supabase.from('import_errors').insert({
+              const recorded = await recordImportIssue(supabase, {
                 import_log_id: importLog.id,
                 row_number: rowNumber,
                 field_name: 'guardian',
@@ -168,6 +205,7 @@ export async function POST(req: NextRequest) {
                 error_message: 'Không thể lưu thông tin phụ huynh',
                 severity: 'warning',
               });
+              if (!recorded) results.detailLogFailureCount++;
               results.warningCount++;
             }
           }
@@ -185,7 +223,7 @@ export async function POST(req: NextRequest) {
           });
           results.errorCount++;
 
-          await supabase.from('import_errors').insert({
+          const recorded = await recordImportIssue(supabase, {
             import_log_id: importLog.id,
             row_number: rowNumber,
             field_name: 'user_creation',
@@ -193,6 +231,7 @@ export async function POST(req: NextRequest) {
             error_message: 'Không thể tạo hồ sơ học sinh',
             severity: 'error',
           });
+          if (!recorded) results.detailLogFailureCount++;
         }
       }
     }
@@ -242,6 +281,7 @@ export async function POST(req: NextRequest) {
         success: results.successCount,
         errors: results.errorCount,
         warnings: results.warningCount,
+        detail_log_failures: results.detailLogFailureCount,
       },
     });
 
@@ -260,6 +300,8 @@ export async function POST(req: NextRequest) {
         successCount: results.successCount,
         errorCount: results.errorCount,
         warningCount: results.warningCount,
+        detailLogFailureCount: results.detailLogFailureCount,
+        errorDetailsComplete: results.detailLogFailureCount === 0,
         errors: results.errors,
       },
     });

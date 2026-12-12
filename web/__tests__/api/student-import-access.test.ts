@@ -5,10 +5,14 @@ import { POST } from '@/app/api/admin/students/import/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { createServiceClient } from '@/lib/supabase/server';
 import { UserService } from '@/lib/services/userService';
+import { logger } from '@/lib/logger';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({ createServiceClient: jest.fn() }));
 jest.mock('@/lib/services/userService', () => ({ UserService: jest.fn() }));
+jest.mock('@/lib/logger', () => ({
+  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
+}));
 
 function request(students: unknown[]) {
   return new Request('http://localhost/api/admin/students/import', {
@@ -115,6 +119,10 @@ describe('POST /api/admin/students/import access control', () => {
 
     expect(response.status).toBe(200);
     expect(body.results.errors[0].error).toBe('Không thể tạo hồ sơ học sinh');
+    expect(body.results).toMatchObject({
+      detailLogFailureCount: 0,
+      errorDetailsComplete: true,
+    });
     expect(insertImportError).toHaveBeenCalledWith(
       expect.not.objectContaining({ row_data: expect.anything() })
     );
@@ -129,6 +137,57 @@ describe('POST /api/admin/students/import access control', () => {
         completed_at: expect.any(String),
         duration_seconds: expect.any(Number),
       })
+    );
+  });
+
+  it('reports when an import issue cannot be saved', async () => {
+    (getAuthContext as jest.Mock).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1', email: 'admin@example.com' },
+      role: 'admin',
+    });
+
+    const updateLog = jest.fn(() => ({ eq: jest.fn().mockResolvedValue({ error: null }) }));
+    const insertImportError = jest.fn().mockResolvedValue({
+      error: { message: 'import error storage unavailable' },
+    });
+    let importLogCalls = 0;
+    const from = jest.fn((table: string) => {
+      if (table === 'import_logs' && importLogCalls++ === 0) {
+        return {
+          insert: jest.fn(() => ({
+            select: jest.fn(() => ({
+              single: jest.fn().mockResolvedValue({ data: { id: 'log-1' }, error: null }),
+            })),
+          })),
+        };
+      }
+      if (table === 'import_logs') return { update: updateLog };
+      if (table === 'import_errors') return { insert: insertImportError };
+      if (table === 'audit_logs') {
+        return { insert: jest.fn().mockResolvedValue({ error: null }) };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+    (createServiceClient as jest.Mock).mockReturnValue({ from });
+    (UserService as unknown as jest.Mock).mockImplementation(() => ({
+      createUser: jest.fn().mockRejectedValue(new Error('creation failed')),
+    }));
+
+    const response = await POST(
+      request([{ firstName: 'An', lastName: 'Nguyễn Văn', studentId: 'HS001' }])
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.results).toMatchObject({
+      errorCount: 1,
+      detailLogFailureCount: 1,
+      errorDetailsComplete: false,
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to record student import issue',
+      expect.objectContaining({ importLogId: 'log-1', rowNumber: 2 })
     );
   });
 });
