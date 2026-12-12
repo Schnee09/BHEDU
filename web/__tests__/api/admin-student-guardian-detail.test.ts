@@ -28,11 +28,11 @@ const context = {
   params: Promise.resolve({ id: 'student-1', guardianId: 'guardian-1' }),
 };
 
-function request(method: 'PUT' | 'DELETE') {
+function request(method: 'PUT' | 'DELETE', body: unknown = { name: 'Người giám hộ A' }) {
   return new NextRequest('http://localhost/api/admin/students/student-1/guardians/guardian-1', {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: method === 'PUT' ? JSON.stringify({ name: 'Người giám hộ A' }) : undefined,
+    body: method === 'PUT' ? JSON.stringify(body) : undefined,
   });
 }
 
@@ -154,6 +154,25 @@ describe('/api/admin/students/[id]/guardians/[guardianId]', () => {
     const response = await PUT(emptyRequest, context);
 
     expect(response.status).toBe(400);
+    expect(guardianRpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an empty name', { name: '   ' }],
+    ['a non-string phone', { phone: 123 }],
+    ['an invalid relationship', { relationship: 'friend' }],
+    ['a non-boolean primary flag', { is_primary_contact: 'yes' }],
+  ])('rejects %s before looking up the guardian', async (_label, body) => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const response = await PUT(request('PUT', body), context);
+
+    expect(response.status).toBe(400);
+    expect(guardianQuery.maybeSingle).not.toHaveBeenCalled();
     expect(guardianRpc).not.toHaveBeenCalled();
   });
 

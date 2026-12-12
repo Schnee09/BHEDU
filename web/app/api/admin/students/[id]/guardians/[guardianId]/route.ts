@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getDataClient } from '@/lib/auth/dataClient';
 import { getAuthContext } from '@/lib/auth/guard';
 import { logger } from '@/lib/logger';
@@ -13,6 +14,27 @@ import { canAccessStudent } from '@/lib/auth/classAccess';
 interface RouteParams {
   params: Promise<{ id: string; guardianId: string }>;
 }
+
+const optionalText = (max: number) => z.string().trim().max(max).nullable();
+const guardianUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  relationship: z
+    .enum(['father', 'mother', 'guardian', 'grandparent', 'sibling', 'other'])
+    .nullable()
+    .optional(),
+  phone: optionalText(30).optional(),
+  email: z
+    .union([z.literal(''), z.email()])
+    .nullable()
+    .optional(),
+  address: optionalText(500).optional(),
+  is_primary_contact: z.boolean().optional(),
+  is_emergency_contact: z.boolean().optional(),
+  occupation: optionalText(200).optional(),
+  workplace: optionalText(200).optional(),
+  work_phone: optionalText(30).optional(),
+  notes: optionalText(1000).optional(),
+});
 
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
@@ -34,6 +56,19 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
     const body = await req.json();
 
+    const parsedBody = guardianUpdateSchema.safeParse(body);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        { error: 'Dữ liệu cập nhật người giám hộ không hợp lệ' },
+        { status: 400 }
+      );
+    }
+
+    const updateData = parsedBody.data;
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: 'Không có thông tin hợp lệ để cập nhật' }, { status: 400 });
+    }
+
     // Verify guardian exists and belongs to student
     const { data: existingGuardian, error: guardianError } = await supabase
       .from('guardians')
@@ -51,31 +86,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
     if (!existingGuardian) {
       return NextResponse.json({ error: 'Guardian not found' }, { status: 404 });
-    }
-
-    // Build update object
-    const updateData: Record<string, unknown> = {};
-    const allowedFields = [
-      'name',
-      'relationship',
-      'phone',
-      'email',
-      'address',
-      'is_primary_contact',
-      'is_emergency_contact',
-      'occupation',
-      'workplace',
-      'work_phone',
-      'notes',
-    ];
-
-    allowedFields.forEach((field) => {
-      if (body[field] !== undefined) {
-        updateData[field] = body[field];
-      }
-    });
-    if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
     }
 
     // Update guardian
@@ -120,7 +130,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({
       success: true,
       data: updatedGuardian,
-      message: 'Guardian updated successfully',
+      message: 'Đã cập nhật người giám hộ thành công',
     });
   } catch (error) {
     logger.error('Failed to update guardian:', error);
@@ -209,7 +219,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({
       success: true,
-      message: 'Guardian deleted successfully',
+      message: 'Đã xóa người giám hộ thành công',
     });
   } catch (error) {
     logger.error('Failed to delete guardian:', error);
