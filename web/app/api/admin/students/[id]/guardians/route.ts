@@ -9,6 +9,7 @@ import { getDataClient } from '@/lib/auth/dataClient';
 import { getAuthContext } from '@/lib/auth/guard';
 import { logger } from '@/lib/logger';
 import { canAccessStudent } from '@/lib/auth/classAccess';
+import { createGuardianPayloadSchema } from '@/lib/schemas/guardianPayload';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -142,24 +143,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const body = await req.json();
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    const parsedBody = createGuardianPayloadSchema.safeParse(body);
+    if (!parsedBody.success) {
       return NextResponse.json({ error: 'Dữ liệu người giám hộ không hợp lệ' }, { status: 400 });
     }
-
-    if (typeof body.name !== 'string' || !body.name.trim()) {
-      return NextResponse.json(
-        { error: 'Tên người giám hộ hoặc phụ huynh là bắt buộc' },
-        { status: 400 }
-      );
-    }
-
-    const guardianName = body.name.trim();
-    if (guardianName.length > 200) {
-      return NextResponse.json(
-        { error: 'Tên người giám hộ không được vượt quá 200 ký tự' },
-        { status: 400 }
-      );
-    }
+    const guardian = parsedBody.data;
 
     const { data: student, error: studentError } = await supabase
       .from('profiles')
@@ -178,17 +166,17 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const { data: newGuardian, error: insertError } = await supabase.rpc('create_guardian_atomic', {
       p_student_id: id,
-      p_name: guardianName,
-      p_relationship: body.relationship || 'guardian',
-      p_phone: body.phone || null,
-      p_email: body.email || null,
-      p_address: body.address || null,
-      p_is_primary_contact: Boolean(body.is_primary_contact),
-      p_is_emergency_contact: Boolean(body.is_emergency_contact),
-      p_occupation: body.occupation || null,
-      p_workplace: body.workplace || null,
-      p_work_phone: body.work_phone || null,
-      p_notes: body.notes || null,
+      p_name: guardian.name,
+      p_relationship: guardian.relationship || 'guardian',
+      p_phone: guardian.phone || null,
+      p_email: guardian.email || null,
+      p_address: guardian.address || null,
+      p_is_primary_contact: guardian.is_primary_contact ?? false,
+      p_is_emergency_contact: guardian.is_emergency_contact ?? false,
+      p_occupation: guardian.occupation || null,
+      p_workplace: guardian.workplace || null,
+      p_work_phone: guardian.work_phone || null,
+      p_notes: guardian.notes || null,
     });
 
     if (insertError) {

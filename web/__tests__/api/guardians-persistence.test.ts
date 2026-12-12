@@ -117,6 +117,10 @@ describe('guardian persistence', () => {
     ['a non-string name', { name: 123 }],
     ['an empty name', { name: '   ' }],
     ['an overly long name', { name: 'a'.repeat(201) }],
+    ['an invalid relationship', { name: 'Phụ huynh A', relationship: 'friend' }],
+    ['an invalid email', { name: 'Phụ huynh A', email: 'not-an-email' }],
+    ['a non-string phone', { name: 'Phụ huynh A', phone: 123 }],
+    ['a non-boolean primary flag', { name: 'Phụ huynh A', is_primary_contact: 'yes' }],
   ])('rejects %s before writing to storage', async (_label, body) => {
     const response = await POST(request(body), {
       params: Promise.resolve({ id: 'student-1' }),

@@ -5,36 +5,15 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { getDataClient } from '@/lib/auth/dataClient';
 import { getAuthContext } from '@/lib/auth/guard';
 import { logger } from '@/lib/logger';
 import { canAccessStudent } from '@/lib/auth/classAccess';
+import { updateGuardianPayloadSchema } from '@/lib/schemas/guardianPayload';
 
 interface RouteParams {
   params: Promise<{ id: string; guardianId: string }>;
 }
-
-const optionalText = (max: number) => z.string().trim().max(max).nullable();
-const guardianUpdateSchema = z.object({
-  name: z.string().trim().min(1).max(200).optional(),
-  relationship: z
-    .enum(['father', 'mother', 'guardian', 'grandparent', 'sibling', 'other'])
-    .nullable()
-    .optional(),
-  phone: optionalText(30).optional(),
-  email: z
-    .union([z.literal(''), z.email()])
-    .nullable()
-    .optional(),
-  address: optionalText(500).optional(),
-  is_primary_contact: z.boolean().optional(),
-  is_emergency_contact: z.boolean().optional(),
-  occupation: optionalText(200).optional(),
-  workplace: optionalText(200).optional(),
-  work_phone: optionalText(30).optional(),
-  notes: optionalText(1000).optional(),
-});
 
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
@@ -56,7 +35,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
     const body = await req.json();
 
-    const parsedBody = guardianUpdateSchema.safeParse(body);
+    const parsedBody = updateGuardianPayloadSchema.safeParse(body);
     if (!parsedBody.success) {
       return NextResponse.json(
         { error: 'Dữ liệu cập nhật người giám hộ không hợp lệ' },
