@@ -83,15 +83,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'Failed to reset password' }, { status: 500 });
     }
 
-    // Log activity
-    await supabase.from('user_activity_logs').insert({
+    const { error: activityLogError } = await supabase.from('user_activity_logs').insert({
       user_id: id,
       action: 'password_reset',
       description: `Password reset by admin: ${auth.profile.email}`,
       metadata: { reset_by: auth.profile.id },
     });
+    if (activityLogError) {
+      logger.error('Password reset succeeded but activity logging failed', {
+        error: activityLogError,
+        profileId: id,
+        resetBy: auth.profile.id,
+      });
+    }
 
-    // Send email notification to user if requested and valid email exists
+    let emailSent = false;
+    let emailFailureReason: string | null = null;
+    const emailEligible = Boolean(send_email && userProfile.email && !userProfile.is_managed);
+
     if (send_email && userProfile?.email && !userProfile.is_managed) {
       const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/login`;
       const emailContent = generatePasswordResetEmail({
@@ -100,18 +109,36 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         loginUrl,
       });
 
-      await sendEmail({
-        to: userProfile.email,
-        subject: 'Your Password Has Been Reset - BH-EDU',
-        ...emailContent,
-      });
+      try {
+        const emailResult = await sendEmail({
+          to: userProfile.email,
+          subject: 'Your Password Has Been Reset - BH-EDU',
+          ...emailContent,
+        });
+        emailSent = emailResult.success;
+        emailFailureReason = emailResult.success ? null : emailResult.reason;
+      } catch (emailError) {
+        emailFailureReason =
+          emailError instanceof Error ? emailError.message : 'Unknown email delivery error';
+      }
+
+      if (!emailSent) {
+        logger.warn('Password reset succeeded but notification email failed', {
+          profileId: id,
+          reason: emailFailureReason,
+        });
+      }
     }
 
     return NextResponse.json({
       success: true,
-      message: send_email
-        ? 'Password reset successfully. Notification email sent.'
+      message: emailEligible
+        ? emailSent
+          ? 'Password reset successfully. Notification email sent.'
+          : 'Password reset successfully, but the notification email could not be sent.'
         : 'Password reset successfully.',
+      email_requested: send_email,
+      email_sent: emailSent,
       new_password: new_password, // Return to admin for on-screen display
     });
   } catch (error) {

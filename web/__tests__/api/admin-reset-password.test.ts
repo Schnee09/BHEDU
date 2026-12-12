@@ -4,6 +4,8 @@
 import { POST } from '@/app/api/admin/users/[id]/reset-password/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { getDataClient } from '@/lib/auth/dataClient';
+import { sendEmail } from '@/lib/email/emailService';
+import { logger } from '@/lib/logger';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/auth/dataClient', () => ({ getDataClient: jest.fn() }));
@@ -38,6 +40,7 @@ describe('POST /api/admin/users/[id]/reset-password', () => {
     profileQuery.select.mockReturnValue(profileQuery);
     profileQuery.eq.mockReturnValue(profileQuery);
     updateUserById.mockResolvedValue({ error: null });
+    jest.mocked(sendEmail).mockResolvedValue({ success: true, id: 'email-1' });
     jest.mocked(getDataClient).mockResolvedValue({
       supabase: {
         auth: { admin: { updateUserById } },
@@ -192,5 +195,74 @@ describe('POST /api/admin/users/[id]/reset-password', () => {
 
     expect(response.status).toBe(400);
     expect(getDataClient).not.toHaveBeenCalled();
+  });
+
+  it('reports email delivery failure without reporting the password reset as failed', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1', email: 'admin@bhedu.vn' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    profileQuery.maybeSingle.mockResolvedValue({
+      data: {
+        id: 'profile-1',
+        user_id: 'auth-user-1',
+        role: 'teacher',
+        full_name: 'Giáo viên A',
+        email: 'teacher@bhedu.vn',
+        is_managed: false,
+      },
+      error: null,
+    });
+    jest.mocked(sendEmail).mockResolvedValue({
+      success: false,
+      reason: 'Email service unavailable',
+    });
+
+    const response = await POST(
+      request({ new_password: 'SecurePass123!', send_email: true }),
+      context
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.email_requested).toBe(true);
+    expect(json.email_sent).toBe(false);
+    expect(json.message).toContain('could not be sent');
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Password reset succeeded but notification email failed',
+      expect.objectContaining({ profileId: 'profile-1' })
+    );
+  });
+
+  it('reports activity log failure without reporting the password reset as failed', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1', email: 'admin@bhedu.vn' },
+      role: 'admin',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    profileQuery.maybeSingle.mockResolvedValue({
+      data: {
+        id: 'profile-1',
+        user_id: 'auth-user-1',
+        role: 'teacher',
+        full_name: 'Giáo viên A',
+        email: 'teacher@bhedu.vn',
+        is_managed: true,
+      },
+      error: null,
+    });
+    activityInsert.mockResolvedValueOnce({ error: { message: 'database unavailable' } });
+
+    const response = await POST(request(), context);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(logger.error).toHaveBeenCalledWith(
+      'Password reset succeeded but activity logging failed',
+      expect.objectContaining({ profileId: 'profile-1' })
+    );
   });
 });
