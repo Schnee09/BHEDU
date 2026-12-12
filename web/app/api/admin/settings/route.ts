@@ -1,6 +1,7 @@
 import { apiSuccess, createApiHandler, createGetHandler } from '@/lib/api';
 import { createServiceClient } from '@/lib/supabase/server';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export const GET = createGetHandler({ permission: 'system.settings' }, async () 
   const { data: settings, error } = await supabase.from('settings').select('*').order('key');
 
   if (error) {
-    console.error('Error fetching settings:', error);
+    logger.error('Error fetching settings:', error);
     throw new Error(`Failed to fetch settings: ${error.message}`);
   }
 
@@ -66,7 +67,7 @@ export const PUT = createApiHandler(
       );
 
       if (error) {
-        console.error(`Error updating setting ${key}:`, error);
+        logger.error(`Error updating setting ${key}:`, error);
         results.push({ key, success: false, error: error.message });
       } else {
         results.push({ key, success: true });
@@ -74,8 +75,9 @@ export const PUT = createApiHandler(
     }
 
     // Log activity (optional, non-fatal)
+    let auditLogged = false;
     try {
-      await supabase.from('audit_logs').insert({
+      const { error: auditError } = await supabase.from('audit_logs').insert({
         user_id: user.id,
         user_email: user.email,
         user_role: user.role,
@@ -83,8 +85,13 @@ export const PUT = createApiHandler(
         resource_type: 'SCHOOL_SETTINGS',
         metadata: { updated_settings: settings.map((s) => s.key) },
       });
+      if (auditError) {
+        logger.error('Settings updated but audit log creation failed:', auditError);
+      } else {
+        auditLogged = true;
+      }
     } catch (auditError) {
-      console.warn('Audit log error (non-fatal):', auditError);
+      logger.error('Settings updated but audit log creation failed:', auditError);
     }
 
     const successCount = results.filter((r) => r.success).length;
@@ -92,6 +99,7 @@ export const PUT = createApiHandler(
 
     return apiSuccess(results, {
       message: `Updated ${successCount} settings${failedCount > 0 ? `, ${failedCount} failed` : ''}`,
+      audit_logged: auditLogged,
     });
   }
 );

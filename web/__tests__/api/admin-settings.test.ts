@@ -3,8 +3,14 @@
  */
 import { GET, PUT } from '@/app/api/admin/settings/route';
 import { createServiceClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/logger';
 
 jest.mock('@/lib/supabase/server');
+jest.mock('@/lib/logger', () => ({
+  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
+  logRequest: jest.fn(),
+  logResponse: jest.fn(),
+}));
 
 // Mock auth guard to authorize super_admin
 jest.mock('@/lib/auth/guard', () => ({
@@ -93,6 +99,31 @@ describe('Admin Settings API (/api/admin/settings)', () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.success).toBe(true);
+    expect(json.audit_logged).toBe(true);
     expect(mockUpsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports an audit failure without misreporting completed setting updates', async () => {
+    const mockUpsert = jest.fn().mockResolvedValue({ error: null });
+    const mockInsert = jest.fn().mockResolvedValue({ error: { message: 'audit unavailable' } });
+
+    (createServiceClient as jest.Mock).mockReturnValue({
+      from: jest.fn((table: string) =>
+        table === 'audit_logs' ? { insert: mockInsert } : { upsert: mockUpsert }
+      ),
+    });
+
+    const response: any = await PUT(
+      createMockRequest('PUT', { settings: [{ key: 'school_name', value: 'BH Edu' }] }),
+      { params: Promise.resolve({}) } as any
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ success: true, audit_logged: false });
+    expect(logger.error).toHaveBeenCalledWith(
+      'Settings updated but audit log creation failed:',
+      expect.objectContaining({ message: 'audit unavailable' })
+    );
   });
 });
