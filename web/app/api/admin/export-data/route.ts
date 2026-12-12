@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth/guard';
 import { createServiceClient } from '@/lib/supabase/server';
 import type { PermissionCode } from '@/lib/auth/core';
+import { logger } from '@/lib/logger';
 
 const EXPORTABLE_TABLES = new Set([
   'profiles',
@@ -73,18 +74,27 @@ export async function GET(request: Request) {
           { status: 500 }
         );
       }
-      await supabase.from('audit_logs').insert({
+      const { error: auditError } = await supabase.from('audit_logs').insert({
         user_id: userId,
         user_email: userEmail,
         action: 'export',
         resource_type: 'backup',
         new_data: { scope: `table:${tableParam}`, count: data?.length || 0 },
       });
+      if (auditError) {
+        logger.error('Failed to audit table export', {
+          error: auditError.message,
+          table: tableParam,
+          userId,
+        });
+        return NextResponse.json({ error: 'Không thể ghi nhật ký xuất dữ liệu' }, { status: 500 });
+      }
       return NextResponse.json({
         table: tableParam,
         exportedAt: new Date().toISOString(),
         exportedBy: userEmail,
         count: data?.length || 0,
+        auditLogged: true,
         data: data || [],
       });
     }
@@ -148,7 +158,7 @@ export async function GET(request: Request) {
     };
 
     // Log audit entry
-    await supabase.from('audit_logs').insert({
+    const { error: auditError } = await supabase.from('audit_logs').insert({
       user_id: userId,
       user_email: userEmail,
       action: 'export',
@@ -156,9 +166,18 @@ export async function GET(request: Request) {
       new_data: { scope: moduleParam || 'full_database', counts },
     });
 
-    return NextResponse.json(exportData);
-  } catch (error: any) {
-    console.error('Export data error:', error);
+    if (auditError) {
+      logger.error('Failed to audit data export', {
+        error: auditError.message,
+        scope: moduleParam || 'full_database',
+        userId,
+      });
+      return NextResponse.json({ error: 'Không thể ghi nhật ký xuất dữ liệu' }, { status: 500 });
+    }
+
+    return NextResponse.json({ ...exportData, auditLogged: true });
+  } catch (error: unknown) {
+    logger.error('Export data error:', error);
     return NextResponse.json({ error: 'Failed to export data' }, { status: 500 });
   }
 }

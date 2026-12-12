@@ -4,8 +4,12 @@
 import { GET } from '@/app/api/admin/export-data/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { createServiceClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/logger';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
+jest.mock('@/lib/logger', () => ({
+  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
+}));
 
 const tableQuery = { select: jest.fn(), limit: jest.fn(), insert: jest.fn() };
 jest.mock('@/lib/supabase/server', () => ({
@@ -68,6 +72,7 @@ describe('GET /api/admin/export-data', () => {
     const response = await GET(request('?table=profiles'));
 
     expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ auditLogged: true });
     expect(getAuthContext).toHaveBeenCalledWith(expect.anything(), 'reports.export');
     expect(tableQuery.insert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -90,5 +95,24 @@ describe('GET /api/admin/export-data', () => {
     expect(response.status).toBe(500);
     expect(body.error).toBe('Không thể xuất dữ liệu bảng profiles');
     expect(JSON.stringify(body)).not.toContain('internal_secret');
+  });
+
+  it.each([
+    ['a table export', '?table=profiles'],
+    ['a module export', '?module=attendance'],
+  ])('does not release %s when audit logging fails', async (_label, search) => {
+    authorize();
+    tableQuery.insert.mockResolvedValue({ error: { message: 'audit unavailable' } });
+
+    const response = await GET(request(search));
+    const body = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(body).toEqual({ error: 'Không thể ghi nhật ký xuất dữ liệu' });
+    expect(body.data).toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('audit'),
+      expect.objectContaining({ userId: 'admin-1' })
+    );
   });
 });
