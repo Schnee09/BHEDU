@@ -2,7 +2,7 @@ import { apiSuccess, createApiHandler } from '@/lib/api';
 import { createServiceClient } from '@/lib/supabase/server';
 import { TimetableRepository } from '@/lib/repositories/TimetableRepository';
 import { updateTimetableSlotSchema } from '@/lib/schemas';
-import { ConflictError } from '@/lib/api/errors';
+import { ConflictError, NotFoundError } from '@/lib/api/errors';
 import { AuthorizationError } from '@/lib/api/errors';
 import { canAccessTimetableSlot, canAccessTimetableTarget } from '@/lib/auth/classAccess';
 
@@ -41,7 +41,24 @@ export const PUT = createApiHandler(
       body.room !== undefined ||
       body.teacher_id !== undefined;
     if (hasSchedulingFields) {
-      const conflictError = await repository.checkConflicts(body as any, id);
+      const existingSlot = await repository.findById(id);
+      if (!existingSlot) {
+        throw new NotFoundError('Không tìm thấy lịch học');
+      }
+
+      const conflictError = await repository.checkConflicts(
+        {
+          class_id: body.class_id !== undefined ? body.class_id : existingSlot.class_id,
+          student_id: body.student_id !== undefined ? body.student_id : existingSlot.student_id,
+          teacher_id: body.teacher_id !== undefined ? body.teacher_id : existingSlot.teacher_id,
+          subject_id: body.subject_id !== undefined ? body.subject_id : existingSlot.subject_id,
+          day_of_week: body.day_of_week !== undefined ? body.day_of_week : existingSlot.day_of_week,
+          start_time: body.start_time !== undefined ? body.start_time : existingSlot.start_time,
+          end_time: body.end_time !== undefined ? body.end_time : existingSlot.end_time,
+          room: body.room !== undefined ? body.room : existingSlot.room,
+        },
+        id
+      );
       if (conflictError) {
         throw new ConflictError(conflictError);
       }

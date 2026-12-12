@@ -12,6 +12,8 @@ export interface TimetableSlot {
   id: string;
   class_id?: string;
   student_id?: string;
+  teacher_id?: string;
+  subject_id?: string;
   day_of_week: number;
   start_time: string;
   end_time: string;

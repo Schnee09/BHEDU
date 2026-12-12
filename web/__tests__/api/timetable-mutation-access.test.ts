@@ -93,4 +93,44 @@ describe('timetable mutation authorization', () => {
     expect(response.status).toBe(403);
     expect(TimetableRepository).toHaveBeenCalled();
   });
+
+  it('merges the existing schedule before checking a partial update for conflicts', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'teacher-1', email: 'teacher@example.com' },
+      role: 'teacher',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(canAccessTimetableSlot).mockResolvedValue(true);
+
+    const existingSlot = {
+      id: SLOT_ID,
+      teacher_id: slotPayload.teacher_id,
+      day_of_week: slotPayload.day_of_week,
+      start_time: slotPayload.start_time,
+      end_time: slotPayload.end_time,
+      room: 'Phòng 1',
+    };
+    const findById = jest.fn().mockResolvedValue(existingSlot);
+    const checkConflicts = jest.fn().mockResolvedValue(null);
+    const update = jest.fn().mockResolvedValue({ ...existingSlot, room: 'Phòng 2' });
+    jest
+      .mocked(TimetableRepository)
+      .mockImplementation(() => ({ findById, checkConflicts, update }) as never);
+
+    const response = await PUT(
+      request(`/api/timetable/${SLOT_ID}`, 'PUT', { room: 'Phòng 2' }),
+      context
+    );
+
+    expect(response.status).toBe(200);
+    expect(checkConflicts).toHaveBeenCalledWith(
+      expect.objectContaining({
+        day_of_week: 1,
+        start_time: '18:00',
+        end_time: '19:30',
+        room: 'Phòng 2',
+      }),
+      SLOT_ID
+    );
+  });
 });
