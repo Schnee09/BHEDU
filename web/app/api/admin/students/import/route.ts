@@ -128,11 +128,34 @@ export async function POST(req: NextRequest) {
         try {
           // 1. Check if student already exists by email if provided
           if (student.email) {
-            const { data: existingUser } = await supabase
+            const { data: existingUser, error: emailLookupError } = await supabase
               .from('profiles')
               .select('id')
               .eq('email', student.email.toLowerCase())
               .maybeSingle();
+
+            if (emailLookupError) {
+              logger.error(`Failed to verify email for row ${rowNumber}`, {
+                error: emailLookupError.message,
+              });
+              results.errors.push({
+                row: rowNumber,
+                email: student.email,
+                error: 'Không thể kiểm tra email học sinh',
+              });
+              results.errorCount++;
+
+              const recorded = await recordImportIssue(supabase, {
+                import_log_id: importLog.id,
+                row_number: rowNumber,
+                field_name: 'email',
+                error_type: 'database_error',
+                error_message: 'Không thể kiểm tra email học sinh',
+                severity: 'error',
+              });
+              if (!recorded) results.detailLogFailureCount++;
+              continue;
+            }
 
             if (existingUser) {
               results.errors.push({

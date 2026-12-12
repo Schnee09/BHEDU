@@ -190,4 +190,71 @@ describe('POST /api/admin/students/import access control', () => {
       expect.objectContaining({ importLogId: 'log-1', rowNumber: 2 })
     );
   });
+
+  it('does not create a student when duplicate-email verification fails', async () => {
+    (getAuthContext as jest.Mock).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'admin-1', email: 'admin@example.com' },
+      role: 'admin',
+    });
+
+    const createUser = jest.fn();
+    const updateLog = jest.fn(() => ({ eq: jest.fn().mockResolvedValue({ error: null }) }));
+    const insertImportError = jest.fn().mockResolvedValue({ error: null });
+    let importLogCalls = 0;
+    const from = jest.fn((table: string) => {
+      if (table === 'import_logs' && importLogCalls++ === 0) {
+        return {
+          insert: jest.fn(() => ({
+            select: jest.fn(() => ({
+              single: jest.fn().mockResolvedValue({ data: { id: 'log-1' }, error: null }),
+            })),
+          })),
+        };
+      }
+      if (table === 'profiles') {
+        return {
+          select: jest.fn(() => ({
+            eq: jest.fn(() => ({
+              maybeSingle: jest.fn().mockResolvedValue({
+                data: null,
+                error: { message: 'profile lookup unavailable' },
+              }),
+            })),
+          })),
+        };
+      }
+      if (table === 'import_logs') return { update: updateLog };
+      if (table === 'import_errors') return { insert: insertImportError };
+      if (table === 'audit_logs') {
+        return { insert: jest.fn().mockResolvedValue({ error: null }) };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+    (createServiceClient as jest.Mock).mockReturnValue({ from });
+    (UserService as unknown as jest.Mock).mockImplementation(() => ({ createUser }));
+
+    const response = await POST(
+      request([
+        {
+          firstName: 'An',
+          lastName: 'Nguyễn Văn',
+          studentId: 'HS001',
+          email: 'an@example.com',
+        },
+      ])
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.results).toMatchObject({ errorCount: 1, successCount: 0 });
+    expect(body.results.errors[0]).toMatchObject({
+      email: 'an@example.com',
+      error: 'Không thể kiểm tra email học sinh',
+    });
+    expect(insertImportError).toHaveBeenCalledWith(
+      expect.objectContaining({ field_name: 'email', error_type: 'database_error' })
+    );
+    expect(createUser).not.toHaveBeenCalled();
+  });
 });
