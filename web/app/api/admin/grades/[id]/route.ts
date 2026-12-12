@@ -197,7 +197,7 @@ export const PATCH = createApiHandler(
     }
 
     // Audit log
-    await supabase.from('audit_logs').insert({
+    const { error: auditError } = await supabase.from('audit_logs').insert({
       actor_id: user.id, // Fixed: should be user.id matching audit_logs schema or common practice
       action: 'grade_override',
       resource_type: 'grade',
@@ -219,7 +219,14 @@ export const PATCH = createApiHandler(
       },
     });
 
-    return apiSuccess(updatedGrade, { message: 'Grade updated successfully' });
+    if (auditError) {
+      logger.error('Grade updated but audit log creation failed:', auditError);
+    }
+
+    return apiSuccess(updatedGrade, {
+      message: 'Grade updated successfully',
+      audit_logged: !auditError,
+    });
   }
 );
 

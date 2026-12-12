@@ -4,9 +4,15 @@
 import { PATCH } from '@/app/api/admin/grades/[id]/route';
 import { getDataClient } from '@/lib/auth/dataClient';
 import { getAuthContext } from '@/lib/auth/guard';
+import { logger } from '@/lib/logger';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/auth/dataClient', () => ({ getDataClient: jest.fn() }));
+jest.mock('@/lib/logger', () => ({
+  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
+  logRequest: jest.fn(),
+  logResponse: jest.fn(),
+}));
 
 const mockQuery: any = {};
 for (const method of ['select', 'eq', 'is', 'update']) {
@@ -135,6 +141,22 @@ describe('PATCH /api/admin/grades/[id]', () => {
     expect(response.status).toBe(200);
     expect(mockQuery.update).toHaveBeenCalledWith(
       expect.objectContaining({ points_earned: 8, score: 8 })
+    );
+  });
+
+  it('reports an audit failure without misreporting the completed grade update', async () => {
+    mockQuery.insert.mockResolvedValueOnce({ error: { message: 'audit unavailable' } });
+
+    const response = await PATCH(request({ points_earned: 40 }), {
+      params: Promise.resolve({ id: 'grade-1' }),
+    } as any);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ success: true, audit_logged: false });
+    expect(logger.error).toHaveBeenCalledWith(
+      'Grade updated but audit log creation failed:',
+      expect.objectContaining({ message: 'audit unavailable' })
     );
   });
 });
