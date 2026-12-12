@@ -112,6 +112,20 @@ describe('guardian persistence', () => {
     expect(response.status).toBe(500);
   });
 
+  it.each([
+    ['a non-object body', null],
+    ['a non-string name', { name: 123 }],
+    ['an empty name', { name: '   ' }],
+    ['an overly long name', { name: 'a'.repeat(201) }],
+  ])('rejects %s before writing to storage', async (_label, body) => {
+    const response = await POST(request(body), {
+      params: Promise.resolve({ id: 'student-1' }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('requires students.view to read guardians', async () => {
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: false,

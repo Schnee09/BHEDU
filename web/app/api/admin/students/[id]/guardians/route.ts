@@ -1,7 +1,7 @@
 /**
  * Guardians Management API
- * GET /api/admin/students/[id]/guardians - List all guardians / parent links for a student
- * POST /api/admin/students/[id]/guardians - Add a new guardian
+ * GET /api/admin/students/[id]/guardians - List guardians for a student
+ * POST /api/admin/students/[id]/guardians - Add a guardian
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -33,7 +33,6 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    // Verify student exists
     const { data: student, error: studentError } = await supabase
       .from('profiles')
       .select('id')
@@ -49,8 +48,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
 
-    // 1. First try parent_student_links (the official active schema table)
-    const { data: links, error: linkErr } = await supabase
+    const { data: links, error: linkError } = await supabase
       .from('parent_student_links')
       .select(
         `
@@ -72,48 +70,54 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       )
       .eq('student_id', id);
 
-    if (!linkErr && links && links.length > 0) {
-      const mapped = links.map((l: any) => ({
-        id: l.id,
+    if (!linkError && links && links.length > 0) {
+      const mapped = links.map((link: any) => ({
+        id: link.id,
         student_id: id,
-        name: l.parent?.full_name || 'Phụ huynh',
-        relationship: l.relationship || 'guardian',
-        phone: l.parent?.phone || null,
-        email: l.parent?.email || null,
-        address: l.parent?.address || null,
+        name: link.parent?.full_name || 'Phụ huynh',
+        relationship: link.relationship || 'guardian',
+        phone: link.parent?.phone || null,
+        email: link.parent?.email || null,
+        address: link.parent?.address || null,
         is_primary_contact: true,
         is_emergency_contact: true,
-        occupation: l.parent?.occupation || null,
+        occupation: link.parent?.occupation || null,
         workplace: null,
         work_phone: null,
-        notes: l.notes || null,
-        created_at: l.created_at,
-        updated_at: l.created_at,
+        notes: link.notes || null,
+        created_at: link.created_at,
+        updated_at: link.created_at,
       }));
       return NextResponse.json({ success: true, data: mapped });
     }
 
-    // 2. Fallback to guardians table if parent_student_links had no records
-    const { data: guardians, error: guardErr } = await supabase
+    if (linkError) {
+      logger.warn('Failed to fetch parent links; using guardian records as fallback', {
+        error: linkError.message,
+        studentId: id,
+      });
+    }
+
+    const { data: guardians, error: guardianError } = await supabase
       .from('guardians')
       .select('*')
       .eq('student_id', id)
       .order('is_primary_contact', { ascending: false })
       .order('created_at', { ascending: false });
 
-    if (!guardErr && guardians) {
+    if (!guardianError && guardians) {
       return NextResponse.json({ success: true, data: guardians });
     }
 
-    logger.error('Failed to fetch guardians table:', { error: guardErr?.message });
+    logger.error('Failed to fetch guardians table:', { error: guardianError?.message });
     return NextResponse.json(
-      { success: false, error: 'Không thể tải thông tin người giám hộ.' },
+      { success: false, error: 'Không thể tải thông tin người giám hộ' },
       { status: 500 }
     );
   } catch (error) {
     logger.error('Failed to fetch guardians:', error);
     return NextResponse.json(
-      { success: false, error: 'Không thể tải thông tin người giám hộ.' },
+      { success: false, error: 'Không thể tải thông tin người giám hộ' },
       { status: 500 }
     );
   }
@@ -138,8 +142,25 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const body = await req.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Dữ liệu người giám hộ không hợp lệ' }, { status: 400 });
+    }
 
-    // Verify student exists
+    if (typeof body.name !== 'string' || !body.name.trim()) {
+      return NextResponse.json(
+        { error: 'Tên người giám hộ hoặc phụ huynh là bắt buộc' },
+        { status: 400 }
+      );
+    }
+
+    const guardianName = body.name.trim();
+    if (guardianName.length > 200) {
+      return NextResponse.json(
+        { error: 'Tên người giám hộ không được vượt quá 200 ký tự' },
+        { status: 400 }
+      );
+    }
+
     const { data: student, error: studentError } = await supabase
       .from('profiles')
       .select('id')
@@ -155,16 +176,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
 
-    if (!body.name || !body.name.trim()) {
-      return NextResponse.json(
-        { error: 'Tên người giám hộ / phụ huynh là bắt buộc' },
-        { status: 400 }
-      );
-    }
-
     const { data: newGuardian, error: insertError } = await supabase.rpc('create_guardian_atomic', {
       p_student_id: id,
-      p_name: body.name.trim(),
+      p_name: guardianName,
       p_relationship: body.relationship || 'guardian',
       p_phone: body.phone || null,
       p_email: body.email || null,
@@ -178,9 +192,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     });
 
     if (insertError) {
-      logger.error('Failed to persist guardian:', {
-        error: insertError.message,
-      });
+      logger.error('Failed to persist guardian:', { error: insertError.message });
       return NextResponse.json(
         {
           success: false,
@@ -197,7 +209,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({
       success: true,
       data: newGuardian,
-      message: 'Người giám hộ đã được thêm thành công',
+      message: 'Đã thêm người giám hộ thành công',
     });
   } catch (error) {
     logger.error('Failed to create guardian:', error);
