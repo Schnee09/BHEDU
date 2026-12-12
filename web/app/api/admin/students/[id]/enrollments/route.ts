@@ -37,12 +37,20 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const repository = new EnrollmentRepository(supabase);
 
     // Verify student exists
-    const { data: student } = await supabase
+    const { data: student, error: studentError } = await supabase
       .from('profiles')
       .select('id')
       .eq('id', id)
       .eq('role', 'student')
       .maybeSingle();
+
+    if (studentError) {
+      logger.error('Failed to verify student before fetching enrollments', {
+        error: studentError.message,
+        studentId: id,
+      });
+      return NextResponse.json({ error: 'Failed to verify student' }, { status: 500 });
+    }
 
     if (!student) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
