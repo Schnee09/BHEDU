@@ -45,7 +45,7 @@ export const DELETE = createApiHandler(
       throw new AuthorizationError('Bạn không thể khóa tài khoản đang sử dụng');
     }
     const { repository } = await getTeacher(id);
-    await repository.update(id, { is_active: false } as any);
+    await repository.update(id, { is_active: false });
     return apiSuccess(null, { message: 'Giáo viên đã được xóa' });
   }
 );

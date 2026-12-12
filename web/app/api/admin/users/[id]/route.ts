@@ -126,9 +126,7 @@ export const DELETE = createApiHandler<{ id: string }>(
     } else {
       // Soft delete
       // We use base update for simple status change
-      await repository.update(id, { is_active: false } as any);
-      // Cast as any because UpdateUserInput might not strictly match just {is_active} if strict?
-      // Actually UpdateUserInput has is_active: boolean optional. So it should match.
+      await repository.update(id, { is_active: false });
 
       return apiSuccess(null, { message: 'Người dùng đã bị tạm khóa' });
     }
