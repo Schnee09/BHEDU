@@ -78,13 +78,14 @@ describe('profile update fields', () => {
     };
     const auditError = { message: 'audit unavailable' };
     const maybeSingle = jest.fn().mockResolvedValue({ data: updated, error: null });
+    const eq = jest.fn(() => ({ select: () => ({ maybeSingle }) }));
     const insertAudit = jest.fn().mockResolvedValue({ error: auditError });
     jest.mocked(createServiceClient).mockReturnValue({
       from: jest.fn((table: string) => {
         if (table === 'audit_logs') return { insert: insertAudit };
         return {
           update: () => ({
-            eq: () => ({ select: () => ({ maybeSingle }) }),
+            eq,
           }),
         };
       }),
@@ -99,8 +100,25 @@ describe('profile update fields', () => {
     );
 
     expect(response.status).toBe(200);
+    expect(eq).toHaveBeenCalledWith('id', 'profile-1');
     expect(logger.warn).toHaveBeenCalledWith('Failed to record profile update audit log', {
       auditErr: auditError,
     });
+  });
+
+  it('reads the profile resolved by the authentication context', async () => {
+    const profile = { id: 'profile-1', role: 'student', full_name: 'Nguyen Van A' };
+    const maybeSingle = jest.fn().mockResolvedValue({ data: profile, error: null });
+    const eq = jest.fn(() => ({ maybeSingle }));
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn(() => ({ select: jest.fn(() => ({ eq })) })),
+    } as never);
+
+    const response = await GET(new Request('http://localhost/api/profile'));
+
+    expect(response.status).toBe(200);
+    expect(eq).toHaveBeenCalledWith('id', 'profile-1');
+    expect(eq).not.toHaveBeenCalledWith('id', 'auth-1');
+    expect(eq).not.toHaveBeenCalledWith('user_id', 'auth-1');
   });
 });

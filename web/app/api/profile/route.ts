@@ -53,7 +53,7 @@ export async function GET(request: Request) {
 
     const serviceSupabase = createServiceClient();
 
-    let { data: profile, error } = await serviceSupabase
+    const { data: profile, error } = await serviceSupabase
       .from('profiles')
       .select(
         `id, user_id, full_name, first_name, last_name, role, email, phone, address,
@@ -62,26 +62,8 @@ export async function GET(request: Request) {
          teacher_code, department,
          teacher_profiles(teacher_type, department, specialization)`
       )
-      .eq('user_id', user.id)
+      .eq('id', auth.profile.id)
       .maybeSingle();
-
-    if (!profile && !error) {
-      // TODO: Remove legacy ID fallback once migration is fully verified
-      logger.info('Profile not found by user_id, trying id fallback', { userId: user.id });
-      const result = await serviceSupabase
-        .from('profiles')
-        .select(
-          `id, user_id, full_name, first_name, last_name, role, email, phone, address,
-         date_of_birth, personal_email, photo_url, created_at,
-         student_code, student_id, grade_level,
-         teacher_code, department,
-         teacher_profiles(teacher_type, department, specialization)`
-        )
-        .eq('id', user.id)
-        .maybeSingle();
-      profile = result.data;
-      error = result.error;
-    }
 
     if (error) {
       logger.error('Database error fetching profile:', error, { userId: user.id });
@@ -161,29 +143,14 @@ export async function PATCH(request: Request) {
     // 4. Use service client to bypass RLS for the write
     const serviceSupabase = createServiceClient();
 
-    // Try matching by user_id first (preferred), fallback to id (legacy accounts)
-    let { data: updated, error } = await serviceSupabase
+    const { data: updated, error } = await serviceSupabase
       .from('profiles')
       .update(updatePayload)
-      .eq('user_id', user.id)
+      .eq('id', auth.profile.id)
       .select(
         'id, full_name, first_name, last_name, phone, address, date_of_birth, personal_email, photo_url'
       )
       .maybeSingle();
-
-    if (!updated && !error) {
-      // Legacy: profile.id === auth.uid
-      const result = await serviceSupabase
-        .from('profiles')
-        .update(updatePayload)
-        .eq('id', user.id)
-        .select(
-          'id, full_name, first_name, last_name, phone, address, date_of_birth, personal_email, photo_url'
-        )
-        .maybeSingle();
-      updated = result.data;
-      error = result.error;
-    }
 
     if (error) {
       logger.error('Profile update failed:', error);
