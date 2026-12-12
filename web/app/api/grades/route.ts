@@ -13,6 +13,7 @@ import { bulkGradeEntrySchema, createGradeSchema, gradeQuerySchema } from '@/lib
 import { validateQuery } from '@/lib/api/validation';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { getGradeSemesterAliases, normalizeGradeSemester } from '@/lib/grades/semester';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 // GET /api/grades
 export const GET = createGetHandler({ permission: 'grades.view' }, async ({ request, user }) => {
@@ -269,6 +270,34 @@ export const POST = createApiHandler({ permission: 'grades.entry' }, async ({ re
   }
 
   const submittedRows = 'grades' in validatedData ? validatedData.grades : [validatedData];
+  const submittedStudentIds = [...new Set(submittedRows.map((row) => row.student_id))];
+  const today = getCurrentDateOnly();
+  const { data: enrollments, error: enrollmentError } = await supabase
+    .from('enrollments')
+    .select('student_id')
+    .eq('class_id', targetClassId)
+    .in('student_id', submittedStudentIds)
+    .lte('enrollment_date', today)
+    .or(`end_date.is.null,end_date.gte.${today}`)
+    .is('deleted_at', null);
+
+  if (enrollmentError) {
+    logger.error('Failed to verify class enrollments before saving grades', enrollmentError);
+    return NextResponse.json(
+      { success: false, error: 'Không thể kiểm tra danh sách học sinh của lớp' },
+      { status: 500 }
+    );
+  }
+
+  const enrolledStudentIds = new Set((enrollments || []).map((row) => row.student_id));
+  const studentsOutsideClass = submittedStudentIds.filter((id) => !enrolledStudentIds.has(id));
+  if (studentsOutsideClass.length > 0) {
+    return NextResponse.json(
+      { success: false, error: 'Có học sinh không thuộc lớp hoặc đã kết thúc ghi danh' },
+      { status: 400 }
+    );
+  }
+
   if (
     assignmentMaxPoints !== null &&
     submittedRows.some((row) => (row.points_earned ?? row.score ?? 0) > assignmentMaxPoints)

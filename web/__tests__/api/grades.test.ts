@@ -15,6 +15,14 @@ const ASSIGNMENT_ID = '523e4567-e89b-12d3-a456-426614174000';
 
 const classQuery = { select: jest.fn(), eq: jest.fn(), maybeSingle: jest.fn() };
 const assignmentQuery = { select: jest.fn(), eq: jest.fn(), maybeSingle: jest.fn() };
+const enrollmentQuery = {
+  select: jest.fn(),
+  eq: jest.fn(),
+  in: jest.fn(),
+  lte: jest.fn(),
+  or: jest.fn(),
+  is: jest.fn(),
+};
 const gradeQuery = {
   select: jest.fn(),
   is: jest.fn(),
@@ -34,6 +42,7 @@ jest.mock('@/lib/supabase/server', () => ({
     from: jest.fn((table: string) => {
       if (table === 'classes') return classQuery;
       if (table === 'assignments') return assignmentQuery;
+      if (table === 'enrollments') return enrollmentQuery;
       return gradeQuery;
     }),
   })),
@@ -74,6 +83,15 @@ describe('/api/grades authorization', () => {
     assignmentQuery.eq.mockReturnValue(assignmentQuery);
     assignmentQuery.maybeSingle.mockResolvedValue({
       data: { class_id: ASSIGNED_CLASS_ID, max_points: 20 },
+      error: null,
+    });
+    enrollmentQuery.select.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.eq.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.in.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.lte.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.or.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.is.mockResolvedValue({
+      data: [{ student_id: '223e4567-e89b-12d3-a456-426614174000' }],
       error: null,
     });
     gradeQuery.select.mockReturnValue(gradeQuery);
@@ -281,6 +299,25 @@ describe('/api/grades authorization', () => {
         student_id: '223e4567-e89b-12d3-a456-426614174000',
         assignment_id: ASSIGNMENT_ID,
         points_earned: 21,
+      }),
+      { params: Promise.resolve({}) } as any
+    );
+
+    expect(response.status).toBe(400);
+    expect(gradeQuery.upsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a grade for a student who is not enrolled in the class', async () => {
+    enrollmentQuery.is.mockResolvedValueOnce({ data: [], error: null });
+
+    const response = await POST(
+      createRequest('POST', '', {
+        student_id: '223e4567-e89b-12d3-a456-426614174000',
+        class_id: ASSIGNED_CLASS_ID,
+        subject_id: SUBJECT_ID,
+        score: 8,
+        component_type: 'midterm',
+        semester: '1',
       }),
       { params: Promise.resolve({}) } as any
     );
