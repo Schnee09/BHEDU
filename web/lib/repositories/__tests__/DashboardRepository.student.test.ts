@@ -132,6 +132,8 @@ describe('DashboardRepository.getBasicStats', () => {
     await expect(repository.getBasicStats('admin', 'admin-1')).rejects.toThrow(
       'Failed to fetch dashboard student count: profiles unavailable'
     );
+    expect(profilesQuery.is).toHaveBeenCalledWith('deleted_at', null);
+    expect(successfulCountQuery.is).toHaveBeenCalledWith('deleted_at', null);
   });
 
   it('does not turn a failed student enrollment lookup into an empty dashboard', async () => {

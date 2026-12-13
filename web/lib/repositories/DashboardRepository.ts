@@ -74,20 +74,25 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
       this.supabase
         .from('profiles')
         .select('id', { count: 'exact', head: true })
-        .eq('role', 'student'),
+        .eq('role', 'student')
+        .is('deleted_at', null),
 
       // 2. Total Teachers
       this.supabase
         .from('profiles')
         .select('id', { count: 'exact', head: true })
-        .eq('role', 'teacher'),
+        .eq('role', 'teacher')
+        .is('deleted_at', null),
 
       // 3. Classes (role-based)
       isStaff
-        ? this.supabase.from('classes').select('id', {
-            count: 'exact',
-            head: true,
-          })
+        ? this.supabase
+            .from('classes')
+            .select('id', {
+              count: 'exact',
+              head: true,
+            })
+            .is('deleted_at', null)
         : isStudent
           ? studentClassIds.length > 0
             ? this.supabase
@@ -97,6 +102,7 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
                   head: true,
                 })
                 .in('id', studentClassIds)
+                .is('deleted_at', null)
             : Promise.resolve({ count: 0 })
           : this.supabase
               .from('classes')
@@ -104,7 +110,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
                 count: 'exact',
                 head: true,
               })
-              .eq('teacher_id', profileId),
+              .eq('teacher_id', profileId)
+              .is('deleted_at', null),
 
       // 4. Assignments (role-based)
       this.getAssignmentCount(isStaff, isStudent, profileId, studentClassIds),
@@ -230,7 +237,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     if (isStaff) {
       const { count, error } = await this.supabase
         .from('assignments')
-        .select('id', { count: 'exact', head: true });
+        .select('id', { count: 'exact', head: true })
+        .is('deleted_at', null);
       if (error) throw new Error(`Failed to count assignments: ${error.message}`);
       return { count: count || 0 };
     }
@@ -240,7 +248,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
       const { count, error } = await this.supabase
         .from('assignments')
         .select('id', { count: 'exact', head: true })
-        .in('class_id', studentClassIds);
+        .in('class_id', studentClassIds)
+        .is('deleted_at', null);
       if (error) throw new Error(`Failed to count assignments: ${error.message}`);
       return { count: count || 0 };
     }
@@ -249,7 +258,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     const { data: teacherClasses, error: classError } = await this.supabase
       .from('classes')
       .select('id')
-      .eq('teacher_id', profileId);
+      .eq('teacher_id', profileId)
+      .is('deleted_at', null);
     if (classError) {
       throw new Error(`Failed to resolve teacher dashboard classes: ${classError.message}`);
     }
@@ -260,7 +270,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     const { count, error } = await this.supabase
       .from('assignments')
       .select('id', { count: 'exact', head: true })
-      .in('class_id', classIds);
+      .in('class_id', classIds)
+      .is('deleted_at', null);
     if (error) throw new Error(`Failed to count assignments: ${error.message}`);
 
     return { count: count || 0 };
