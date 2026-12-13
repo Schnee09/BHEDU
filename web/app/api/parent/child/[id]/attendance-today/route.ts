@@ -2,6 +2,7 @@ import { apiSuccess, createGetHandler, ValidationError } from '@/lib/api';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { createServiceClient } from '@/lib/supabase/server';
 import { uuidSchema } from '@/lib/schemas';
+import { logger } from '@/lib/logger';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,16 @@ export const GET = createGetHandler(
       .eq('status', 'approved')
       .maybeSingle();
 
-    if (linkError || !link) {
+    if (linkError) {
+      logger.error('Failed to verify parent link for daily attendance', {
+        error: linkError,
+        parentId: user.id,
+        studentId: childId,
+      });
+      return NextResponse.json({ error: 'Failed to verify student access' }, { status: 500 });
+    }
+
+    if (!link) {
       return NextResponse.json({ error: 'Access denied' }, { status: 403 });
     }
 

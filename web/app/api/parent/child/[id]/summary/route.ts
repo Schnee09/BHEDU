@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { DashboardService } from '@/lib/services/DashboardService';
 import { NextResponse } from 'next/server';
 import { uuidSchema } from '@/lib/schemas';
+import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,16 @@ export const GET = createGetHandler(
       .eq('status', 'approved')
       .maybeSingle();
 
-    if (linkError || !link) {
+    if (linkError) {
+      logger.error('Failed to verify parent link for student summary', {
+        error: linkError,
+        parentId: user.id,
+        studentId: childId,
+      });
+      return NextResponse.json({ error: 'Failed to verify student access' }, { status: 500 });
+    }
+
+    if (!link) {
       return NextResponse.json({ error: 'Access denied' }, { status: 403 });
     }
 

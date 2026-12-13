@@ -8,6 +8,13 @@ import { createServiceClient } from '@/lib/supabase/server';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({ createServiceClient: jest.fn() }));
+jest.mock('@/lib/logger', () => {
+  const actual = jest.requireActual('@/lib/logger');
+  return {
+    ...actual,
+    logger: { ...actual.logger, error: jest.fn() },
+  };
+});
 
 const linkQuery = {
   select: jest.fn(),
@@ -97,5 +104,32 @@ describe('GET /api/parent/child/[id]/attendance-today', () => {
 
     expect(response.status).toBe(400);
     expect(createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('reports a link lookup failure as a server error', async () => {
+    linkQuery.maybeSingle.mockResolvedValue({
+      data: null,
+      error: { message: 'database unavailable' },
+    });
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/parent/child/student/attendance-today'),
+      context
+    );
+
+    expect(response.status).toBe(500);
+    expect(attendanceQuery.select).not.toHaveBeenCalled();
+  });
+
+  it('returns forbidden when the parent link does not exist', async () => {
+    linkQuery.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/parent/child/student/attendance-today'),
+      context
+    );
+
+    expect(response.status).toBe(403);
+    expect(attendanceQuery.select).not.toHaveBeenCalled();
   });
 });
