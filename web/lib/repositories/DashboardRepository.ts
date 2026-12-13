@@ -382,7 +382,11 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     let upcomingAssignmentsCount = 0;
     let upcomingAssignmentsList: any[] = [];
     if (classIds.length > 0) {
-      const { data: assignments, error: assignmentsError } = await this.supabase
+      const {
+        data: assignments,
+        error: assignmentsError,
+        count: assignmentsCount,
+      } = await this.supabase
         .from('assignments')
         .select(
           `
@@ -395,7 +399,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
               subject:subjects(name, code)
             )
           )
-        `
+        `,
+          { count: 'exact' }
         )
         .in('class_id', classIds)
         .gte('due_date', todayStr)
@@ -414,7 +419,7 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         subjectName: a.class?.course?.subject?.name || '',
         subjectCode: a.class?.course?.subject?.code || '',
       }));
-      upcomingAssignmentsCount = upcomingAssignmentsList.length;
+      upcomingAssignmentsCount = assignmentsCount || 0;
     }
 
     // 5. Trend

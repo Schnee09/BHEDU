@@ -1,6 +1,6 @@
 import { DashboardRepository } from '../DashboardRepository';
 
-function createQuery(result: { data: unknown; error: unknown }) {
+function createQuery(result: { data: unknown; error: unknown; count?: number | null }) {
   const query: Record<string, jest.Mock | ((resolve: (value: unknown) => unknown) => unknown)> = {};
   for (const method of ['select', 'eq', 'in', 'is', 'gte', 'lte', 'order', 'limit']) {
     query[method] = jest.fn(() => query);
@@ -69,5 +69,35 @@ describe('DashboardRepository.getStudentStats', () => {
 
     expect(result.totalClasses).toBe(2);
     expect(assignmentsQuery.in).toHaveBeenCalledWith('class_id', ['class-1', 'class-2']);
+  });
+
+  it('reports the full upcoming assignment count while limiting the preview list', async () => {
+    const enrollmentQuery = createQuery({ data: [{ class_id: 'class-1' }], error: null });
+    const attendanceQuery = createQuery({ data: [], error: null });
+    const assignments = Array.from({ length: 5 }, (_, index) => ({
+      id: `assignment-${index + 1}`,
+      title: `Bài tập ${index + 1}`,
+      due_date: `2026-12-${14 + index}`,
+      class: { name: 'Toán 9', course: { subject: { name: 'Toán', code: 'MATH' } } },
+    }));
+    const assignmentsQuery = createQuery({ data: assignments, error: null, count: 8 });
+    const gradesQuery = createQuery({ data: [], error: null });
+    const queries: Record<string, ReturnType<typeof createQuery>> = {
+      enrollments: enrollmentQuery,
+      attendance: attendanceQuery,
+      assignments: assignmentsQuery,
+      grades: gradesQuery,
+    };
+    const supabase = {
+      rpc: jest.fn().mockResolvedValue({ data: [], error: null }),
+      from: jest.fn((table: string) => queries[table]),
+    };
+    const repository = new DashboardRepository(supabase as never);
+
+    const result = await repository.getStudentStats('student-1');
+
+    expect(result.upcomingAssignments).toBe(8);
+    expect(result.upcomingAssignmentsList).toHaveLength(5);
+    expect(assignmentsQuery.select).toHaveBeenCalledWith(expect.any(String), { count: 'exact' });
   });
 });
