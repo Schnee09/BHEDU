@@ -128,4 +128,50 @@ describe('LinkService.requestLink', () => {
       status: 'pending',
     });
   });
+
+  it('clears previous review metadata when reopening a rejected request', async () => {
+    const existingQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: 'link-1', status: 'rejected' },
+        error: null,
+      }),
+    };
+    existingQuery.select.mockReturnValue(existingQuery);
+    existingQuery.eq.mockReturnValue(existingQuery);
+    const update = jest.fn();
+    const updateQuery = {
+      eq: jest.fn(),
+      select: jest.fn(),
+      single: jest.fn().mockResolvedValue({
+        data: { id: 'link-1', status: 'pending' },
+        error: null,
+      }),
+    };
+    update.mockReturnValue(updateQuery);
+    updateQuery.eq.mockReturnValue(updateQuery);
+    updateQuery.select.mockReturnValue(updateQuery);
+    const supabase = {
+      from: jest.fn().mockReturnValueOnce(existingQuery).mockReturnValueOnce({ update }),
+    } as any;
+
+    const result = await new LinkService(supabase).requestLink({
+      parent_id: '11111111-1111-4111-8111-111111111111',
+      student_id: '22222222-2222-4222-8222-222222222222',
+      relationship: 'guardian',
+      status: 'pending',
+    });
+
+    expect(result).toEqual({ id: 'link-1', status: 'pending' });
+    expect(update).toHaveBeenCalledWith({
+      status: 'pending',
+      relationship: 'guardian',
+      created_at: expect.any(String),
+      reviewed_at: null,
+      reviewed_by: null,
+      notes: null,
+      rejection_reason: null,
+    });
+  });
 });

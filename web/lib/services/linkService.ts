@@ -128,6 +128,10 @@ export class LinkService {
           status: 'pending',
           relationship: input.relationship,
           created_at: new Date().toISOString(), // Reset request time
+          reviewed_at: null,
+          reviewed_by: null,
+          notes: null,
+          rejection_reason: null,
         })
         .eq('id', existing.id)
         .select()
