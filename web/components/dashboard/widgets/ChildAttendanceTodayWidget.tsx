@@ -10,8 +10,55 @@ interface ChildAttendanceTodayWidgetProps {
   childId: string;
 }
 
-const ChildAttendanceTodayWidget = memo(function ChildAttendanceTodayWidget({ childId }: ChildAttendanceTodayWidgetProps) {
-  const { data, loading } = useFetch<any>(
+type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
+
+interface AttendanceRecord {
+  id: string;
+  classId: string;
+  className: string;
+  status: AttendanceStatus;
+}
+
+interface AttendanceTodayData {
+  marked: boolean;
+  status: AttendanceStatus | 'multiple' | 'unknown';
+  records: AttendanceRecord[];
+}
+
+const statusDisplay: Record<
+  AttendanceStatus,
+  { label: string; icon: typeof CheckCircle2; className: string; iconClassName: string }
+> = {
+  present: {
+    label: 'Có mặt',
+    icon: CheckCircle2,
+    className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
+    iconClassName: 'text-emerald-500',
+  },
+  absent: {
+    label: 'Vắng',
+    icon: XCircle,
+    className: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
+    iconClassName: 'text-rose-500',
+  },
+  late: {
+    label: 'Đi muộn',
+    icon: AlertCircle,
+    className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
+    iconClassName: 'text-amber-500',
+  },
+  excused: {
+    label: 'Có phép',
+    icon: AlertCircle,
+    className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300',
+    iconClassName: 'text-blue-500',
+  },
+};
+
+const ChildAttendanceTodayWidget = memo(function ChildAttendanceTodayWidget({
+  childId,
+}: ChildAttendanceTodayWidgetProps) {
+  const { data, loading } = useFetch<AttendanceTodayData>(
     childId ? `/api/parent/child/${childId}/attendance-today` : null
   );
 
@@ -24,40 +71,38 @@ const ChildAttendanceTodayWidget = memo(function ChildAttendanceTodayWidget({ ch
       );
     }
 
-    const status = data?.status;
-
-    if (data?.marked && status === 'present') {
+    if (data?.records?.length) {
       return (
-        <div className="flex flex-col items-center justify-center p-6 text-center space-y-3">
-          <div className="p-3 bg-emerald-500/10 rounded-2xl shadow-emerald-glow">
-            <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-          </div>
-          <div>
-            <h4 className="font-serif font-black text-emerald-600 dark:text-emerald-400 text-lg uppercase tracking-tight">
-              Có mặt hôm nay
-            </h4>
-            <p className="text-xs text-stone-400 dark:text-stone-500 font-bold uppercase tracking-widest mt-1">
-              Đã điểm danh vào lớp
-            </p>
-          </div>
-        </div>
-      );
-    }
-
-    if (data?.marked && status === 'absent') {
-      return (
-        <div className="flex flex-col items-center justify-center p-6 text-center space-y-3">
-          <div className="p-3 bg-rose-500/10 rounded-2xl shadow-red-glow">
-            <XCircle className="w-8 h-8 text-rose-500" />
-          </div>
-          <div>
-            <h4 className="font-serif font-black text-rose-600 dark:text-rose-400 text-lg uppercase tracking-tight">
-              Vắng mặt hôm nay
-            </h4>
-            <p className="text-xs text-stone-400 dark:text-stone-500 font-bold uppercase tracking-widest mt-1">
-              Ghi nhận vắng học
-            </p>
-          </div>
+        <div className="w-full space-y-2 p-4" role="list" aria-label="Điểm danh theo lớp hôm nay">
+          {data.records.map((record) => {
+            const display = statusDisplay[record.status] || statusDisplay.excused;
+            const StatusIcon = display.icon;
+            return (
+              <div
+                key={record.id}
+                role="listitem"
+                className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-white/5"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <StatusIcon
+                    className={cn('h-5 w-5 shrink-0', display.iconClassName)}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-sm font-semibold text-stone-800 dark:text-stone-100">
+                    {record.className}
+                  </span>
+                </div>
+                <span
+                  className={cn(
+                    'shrink-0 rounded-full px-2.5 py-1 text-xs font-bold',
+                    display.className
+                  )}
+                >
+                  {display.label}
+                </span>
+              </div>
+            );
+          })}
         </div>
       );
     }

@@ -28,26 +28,30 @@ export const GET = createGetHandler(
     const today = getCurrentDateOnly();
     const { data: attendance, error: attError } = await supabase
       .from('attendance')
-      .select('status')
+      .select('id, class_id, status, class:classes(id, name)')
       .eq('student_id', childId)
       .eq('date', today)
-      .is('deleted_at', null)
-      .maybeSingle();
+      .is('deleted_at', null);
 
     if (attError) {
       return NextResponse.json({ error: 'Failed to retrieve attendance' }, { status: 500 });
     }
 
-    if (attendance) {
-      return apiSuccess({
-        marked: true,
-        status: attendance.status,
-      });
-    }
+    const records = (attendance || []).map((record) => {
+      const classInfo = Array.isArray(record.class) ? record.class[0] : record.class;
+      return {
+        id: record.id,
+        classId: record.class_id,
+        className: classInfo?.name || 'Lớp học',
+        status: record.status,
+      };
+    });
 
     return apiSuccess({
-      marked: false,
-      status: 'unknown',
+      marked: records.length > 0,
+      status:
+        records.length === 1 ? records[0]?.status : records.length > 1 ? 'multiple' : 'unknown',
+      records,
     });
   }
 );
