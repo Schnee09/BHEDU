@@ -1,7 +1,7 @@
 import { apiSuccess, createGetHandler } from '@/lib/api/apiHandler';
 import { AttendanceRepository } from '@/lib/repositories/AttendanceRepository';
 import { createServiceClient } from '@/lib/supabase/server';
-import { canAccessClass } from '@/lib/auth/classAccess';
+import { canAccessClass, canAccessStudent } from '@/lib/auth/classAccess';
 import { AuthorizationError, ValidationError } from '@/lib/api/errors';
 
 /**
@@ -27,8 +27,23 @@ export const GET = createGetHandler(
       filters.student_id = user.id;
     }
 
+    if (user.role === 'parent') {
+      if (!filters.student_id) {
+        throw new ValidationError('studentId is required for parent attendance reports');
+      }
+
+      const allowed = await canAccessStudent(
+        supabase,
+        { id: user.id, role: user.role },
+        filters.student_id
+      );
+      if (!allowed) {
+        throw new AuthorizationError('You are not linked to this student');
+      }
+    }
+
     const isManagement = ['admin', 'owner', 'super_admin'].includes(user.role);
-    if (!isManagement && user.role !== 'student') {
+    if (!isManagement && !['student', 'parent'].includes(user.role)) {
       if (!filters.class_id) {
         throw new ValidationError('classId is required for class-scoped attendance reports');
       }
