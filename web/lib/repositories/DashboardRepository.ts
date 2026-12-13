@@ -1,7 +1,11 @@
 import { BaseRepository } from './base';
 import { calculateAttendanceRate } from '@/lib/attendance/rate';
 import { UserRole } from '@/lib/auth/core';
-import { addDaysToDateOnly, getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+import {
+  addDaysToDateOnly,
+  getCurrentDateOnly,
+  isEnrollmentEffectiveOn,
+} from '@/lib/enrollments/effectiveDates';
 import { SupabaseClient } from '@supabase/supabase-js';
 
 export interface DashboardStats {
@@ -529,38 +533,63 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
       draft: number;
     };
   }> {
+    const today = getCurrentDateOnly();
+
     // 1. Get Student Profiles count and creation date
-    const { data: studentsData } = await this.supabase
+    const { data: studentsData, error: studentsError } = await this.supabase
       .from('profiles')
       .select('created_at, is_active')
-      .eq('role', 'student');
+      .eq('role', 'student')
+      .is('deleted_at', null);
+    if (studentsError) {
+      throw new Error(`Failed to fetch owner student metrics: ${studentsError.message}`);
+    }
 
     // 2. Get classes list with capacity and enrolled count
-    const { data: classesData } = await this.supabase.from('classes').select(`
+    const { data: classesData, error: classesError } = await this.supabase
+      .from('classes')
+      .select(
+        `
         id,
         name,
         max_capacity,
         teacher:profiles!classes_teacher_id_fkey(full_name),
         course:courses(name),
-        enrollments(id, status)
-      `);
+        enrollments(id, student_id, status, enrollment_date, end_date, deleted_at)
+      `
+      )
+      .is('deleted_at', null);
+    if (classesError) {
+      throw new Error(`Failed to fetch owner class metrics: ${classesError.message}`);
+    }
 
     // 3. Get announcements
-    const { data: announcementsData } = await this.supabase
+    const { data: announcementsData, error: announcementsError } = await this.supabase
       .from('announcements')
       .select('is_published');
+    if (announcementsError) {
+      throw new Error(`Failed to fetch owner announcement metrics: ${announcementsError.message}`);
+    }
 
     // 4. Get exact count of teachers
-    const { count: teachersCount } = await this.supabase
+    const { count: teachersCount, error: teachersError } = await this.supabase
       .from('profiles')
       .select('*', { count: 'exact', head: true })
-      .eq('role', 'teacher');
+      .eq('role', 'teacher')
+      .is('deleted_at', null);
+    if (teachersError) {
+      throw new Error(`Failed to fetch owner teacher metrics: ${teachersError.message}`);
+    }
 
     // 5. Get exact count of tutors
-    const { count: tutorsCount } = await this.supabase
+    const { count: tutorsCount, error: tutorsError } = await this.supabase
       .from('profiles')
       .select('*', { count: 'exact', head: true })
-      .eq('role', 'tutor');
+      .eq('role', 'tutor')
+      .is('deleted_at', null);
+    if (tutorsError) {
+      throw new Error(`Failed to fetch owner tutor metrics: ${tutorsError.message}`);
+    }
 
     // STUDENT GROWTH TREND
     const months = [];
@@ -607,8 +636,15 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     // CLASS UTILIZATION
     const classUtilization = (classesData || []).map((cls: any) => {
       const activeEnrollments =
-        cls.enrollments?.filter((e: any) => e.status === 'enrolled' || e.status === 'active') || [];
-      const studentCount = activeEnrollments.length;
+        cls.enrollments?.filter(
+          (enrollment: any) =>
+            !enrollment.deleted_at &&
+            ['enrolled', 'active'].includes(enrollment.status) &&
+            isEnrollmentEffectiveOn(enrollment, today)
+        ) || [];
+      const studentCount = new Set(
+        activeEnrollments.map((enrollment: any) => enrollment.student_id)
+      ).size;
       const maxCapacity = cls.max_capacity || 12;
       const utilizationRate =
         maxCapacity > 0 ? parseFloat(((studentCount / maxCapacity) * 100).toFixed(1)) : 0;

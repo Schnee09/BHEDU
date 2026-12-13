@@ -209,3 +209,85 @@ describe('DashboardRepository.getTeacherStats', () => {
     );
   });
 });
+
+describe('DashboardRepository.getOwnerStats', () => {
+  it('counts unique effective enrollments for class utilization', async () => {
+    const profilesQuery = createQuery({
+      data: [{ created_at: '2026-01-10', is_active: true }],
+      error: null,
+      count: 4,
+    });
+    const classesQuery = createQuery({
+      data: [
+        {
+          id: 'class-1',
+          name: 'Toán 9',
+          max_capacity: 10,
+          teacher: { full_name: 'Giáo viên A' },
+          course: { name: 'Toán' },
+          enrollments: [
+            {
+              id: 'enrollment-1',
+              student_id: 'student-1',
+              status: 'enrolled',
+              enrollment_date: '2020-01-01',
+              end_date: null,
+              deleted_at: null,
+            },
+            {
+              id: 'enrollment-2',
+              student_id: 'student-1',
+              status: 'active',
+              enrollment_date: '2020-01-01',
+              end_date: null,
+              deleted_at: null,
+            },
+            {
+              id: 'enrollment-3',
+              student_id: 'student-2',
+              status: 'enrolled',
+              enrollment_date: '2020-01-01',
+              end_date: '2020-12-31',
+              deleted_at: null,
+            },
+          ],
+        },
+      ],
+      error: null,
+    });
+    const announcementsQuery = createQuery({
+      data: [{ is_published: true }, { is_published: false }],
+      error: null,
+    });
+    const queries: Record<string, ReturnType<typeof createQuery>> = {
+      profiles: profilesQuery,
+      classes: classesQuery,
+      announcements: announcementsQuery,
+    };
+    const supabase = { from: jest.fn((table: string) => queries[table]) };
+    const repository = new DashboardRepository(supabase as never);
+
+    const result = await repository.getOwnerStats();
+
+    expect(result.classUtilization[0]).toMatchObject({
+      studentCount: 1,
+      maxCapacity: 10,
+      utilizationRate: 10,
+    });
+    expect(classesQuery.is).toHaveBeenCalledWith('deleted_at', null);
+    expect(profilesQuery.is).toHaveBeenCalledWith('deleted_at', null);
+  });
+
+  it('does not turn a failed owner query into empty metrics', async () => {
+    const profilesQuery = createQuery({
+      data: null,
+      error: { message: 'profiles unavailable' },
+    });
+    const supabase = { from: jest.fn(() => profilesQuery) };
+    const repository = new DashboardRepository(supabase as never);
+
+    await expect(repository.getOwnerStats()).rejects.toThrow(
+      'Failed to fetch owner student metrics: profiles unavailable'
+    );
+  });
+});
