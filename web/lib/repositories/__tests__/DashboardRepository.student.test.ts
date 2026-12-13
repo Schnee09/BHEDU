@@ -150,6 +150,13 @@ describe('DashboardRepository.getBasicStats', () => {
     await expect(repository.getBasicStats('student', 'student-1')).rejects.toThrow(
       'Failed to resolve student dashboard classes: enrollments unavailable'
     );
+    expect(enrollmentQuery.lte).toHaveBeenCalledWith(
+      'enrollment_date',
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+    );
+    expect(enrollmentQuery.or).toHaveBeenCalledWith(
+      expect.stringMatching(/^end_date\.is\.null,end_date\.gte\.\d{4}-\d{2}-\d{2}$/)
+    );
   });
 });
 

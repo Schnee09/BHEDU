@@ -55,11 +55,13 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         .select('class_id')
         .eq('student_id', profileId)
         .in('status', ['enrolled'])
+        .lte('enrollment_date', today)
+        .or(`end_date.is.null,end_date.gte.${today}`)
         .is('deleted_at', null);
       if (error) {
         throw new Error(`Failed to resolve student dashboard classes: ${error.message}`);
       }
-      studentClassIds = data?.map((e: any) => e.class_id) || [];
+      studentClassIds = [...new Set((data || []).map((e: any) => e.class_id as string))];
     }
 
     const [
