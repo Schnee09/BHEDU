@@ -334,6 +334,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     upcomingAssignmentsList: any[];
     trend: 'up' | 'down' | 'stable';
   }> {
+    const todayStr = getCurrentDateOnly();
+
     // 1. Get GPA and Rank from rankings
     const { data: rankings, error: rankingsError } = await this.supabase.rpc(
       'get_student_rankings',
@@ -354,6 +356,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
       .select('class_id')
       .eq('student_id', studentId)
       .in('status', ['enrolled'])
+      .lte('enrollment_date', todayStr)
+      .or(`end_date.is.null,end_date.gte.${todayStr}`)
       .is('deleted_at', null);
     if (enrollmentsError) {
       throw new Error(`Failed to fetch student enrollments: ${enrollmentsError.message}`);
@@ -376,7 +380,6 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     );
 
     // 4. Upcoming assignments due in 7 days
-    const todayStr = getCurrentDateOnly();
     const sevenDaysLaterStr = addDaysToDateOnly(todayStr, 7);
 
     let upcomingAssignmentsCount = 0;

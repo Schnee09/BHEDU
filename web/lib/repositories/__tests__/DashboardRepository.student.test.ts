@@ -2,7 +2,7 @@ import { DashboardRepository } from '../DashboardRepository';
 
 function createQuery(result: { data: unknown; error: unknown; count?: number | null }) {
   const query: Record<string, jest.Mock | ((resolve: (value: unknown) => unknown) => unknown)> = {};
-  for (const method of ['select', 'eq', 'in', 'is', 'gte', 'lte', 'order', 'limit']) {
+  for (const method of ['select', 'eq', 'in', 'is', 'gte', 'lte', 'or', 'order', 'limit']) {
     query[method] = jest.fn(() => query);
   }
   query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
@@ -69,6 +69,13 @@ describe('DashboardRepository.getStudentStats', () => {
 
     expect(result.totalClasses).toBe(2);
     expect(assignmentsQuery.in).toHaveBeenCalledWith('class_id', ['class-1', 'class-2']);
+    expect(enrollmentQuery.lte).toHaveBeenCalledWith(
+      'enrollment_date',
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+    );
+    expect(enrollmentQuery.or).toHaveBeenCalledWith(
+      expect.stringMatching(/^end_date\.is\.null,end_date\.gte\.\d{4}-\d{2}-\d{2}$/)
+    );
   });
 
   it('reports the full upcoming assignment count while limiting the preview list', async () => {
