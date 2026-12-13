@@ -25,7 +25,8 @@ const attendanceQuery = {
 attendanceQuery.select.mockReturnValue(attendanceQuery);
 attendanceQuery.eq.mockReturnValue(attendanceQuery);
 
-const context = { params: Promise.resolve({ id: 'student-1' }) };
+const STUDENT_ID = '223e4567-e89b-42d3-a456-426614174000';
+const context = { params: Promise.resolve({ id: STUDENT_ID }) };
 
 describe('GET /api/parent/child/[id]/attendance-today', () => {
   beforeEach(() => {
@@ -86,5 +87,15 @@ describe('GET /api/parent/child/[id]/attendance-today', () => {
 
     expect(response.status).toBe(200);
     expect(body.data).toEqual({ marked: false, status: 'unknown', records: [] });
+  });
+
+  it('rejects an invalid student ID before creating a service-role client', async () => {
+    const response = await GET(
+      new NextRequest('http://localhost/api/parent/child/not-a-uuid/attendance-today'),
+      { params: Promise.resolve({ id: 'not-a-uuid' }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(createServiceClient).not.toHaveBeenCalled();
   });
 });

@@ -1,17 +1,17 @@
-import { apiSuccess, createGetHandler } from '@/lib/api';
+import { apiSuccess, createGetHandler, ValidationError } from '@/lib/api';
 import { createServiceClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
+import { uuidSchema } from '@/lib/schemas';
 
 export const dynamic = 'force-dynamic';
-
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
 
 export const GET = createGetHandler(
   { allowedRoles: ['parent'], permission: 'grades.view' },
   async ({ params, user }) => {
     const { id: childId } = params as { id: string };
+    if (!uuidSchema.safeParse(childId).success) {
+      throw new ValidationError('Mã học sinh không hợp lệ');
+    }
     const supabase = createServiceClient();
 
     // 1. Verify parent-student relationship is approved

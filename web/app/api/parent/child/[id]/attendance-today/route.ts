@@ -1,6 +1,7 @@
-import { apiSuccess, createGetHandler } from '@/lib/api';
+import { apiSuccess, createGetHandler, ValidationError } from '@/lib/api';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { createServiceClient } from '@/lib/supabase/server';
+import { uuidSchema } from '@/lib/schemas';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -9,6 +10,9 @@ export const GET = createGetHandler(
   { allowedRoles: ['parent'], permission: 'attendance.view' },
   async ({ params, user }) => {
     const { id: childId } = params as { id: string };
+    if (!uuidSchema.safeParse(childId).success) {
+      throw new ValidationError('Mã học sinh không hợp lệ');
+    }
     const supabase = createServiceClient();
 
     // 1. Verify parent-student relationship is approved
