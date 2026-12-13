@@ -64,3 +64,68 @@ describe('LinkService.updateLinkStatus', () => {
     expect(updateQuery.eq).toHaveBeenNthCalledWith(2, 'status', 'pending');
   });
 });
+
+describe('LinkService.requestLink', () => {
+  it('stops when the existing-link lookup fails', async () => {
+    const query = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: null,
+        error: { message: 'database unavailable' },
+      }),
+    };
+    query.select.mockReturnValue(query);
+    query.eq.mockReturnValue(query);
+    const supabase = { from: jest.fn().mockReturnValue(query) } as any;
+
+    await expect(
+      new LinkService(supabase).requestLink({
+        parent_id: '11111111-1111-4111-8111-111111111111',
+        student_id: '22222222-2222-4222-8222-222222222222',
+        relationship: 'mother',
+        status: 'pending',
+      })
+    ).rejects.toThrow('Failed to verify existing parent-student link: database unavailable');
+
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a pending request when no link exists', async () => {
+    const existingQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    existingQuery.select.mockReturnValue(existingQuery);
+    existingQuery.eq.mockReturnValue(existingQuery);
+    const insert = jest.fn();
+    const insertQuery = {
+      select: jest.fn(),
+      single: jest.fn().mockResolvedValue({
+        data: { id: 'link-1', status: 'pending' },
+        error: null,
+      }),
+    };
+    insert.mockReturnValue(insertQuery);
+    insertQuery.select.mockReturnValue(insertQuery);
+    const supabase = {
+      from: jest.fn().mockReturnValueOnce(existingQuery).mockReturnValueOnce({ insert }),
+    } as any;
+
+    const result = await new LinkService(supabase).requestLink({
+      parent_id: '11111111-1111-4111-8111-111111111111',
+      student_id: '22222222-2222-4222-8222-222222222222',
+      relationship: 'mother',
+      status: 'pending',
+    });
+
+    expect(result).toEqual({ id: 'link-1', status: 'pending' });
+    expect(insert).toHaveBeenCalledWith({
+      parent_id: '11111111-1111-4111-8111-111111111111',
+      student_id: '22222222-2222-4222-8222-222222222222',
+      relationship: 'mother',
+      status: 'pending',
+    });
+  });
+});

@@ -103,12 +103,16 @@ export class LinkService {
    */
   async requestLink(input: ParentStudentLinkInput) {
     // Check if link already exists
-    const { data: existing } = await this.supabase
+    const { data: existing, error: existingError } = await this.supabase
       .from('parent_student_links')
       .select('id, status')
       .eq('parent_id', input.parent_id)
       .eq('student_id', input.student_id)
-      .single();
+      .maybeSingle();
+
+    if (existingError) {
+      throw new Error(`Failed to verify existing parent-student link: ${existingError.message}`);
+    }
 
     if (existing) {
       if (existing.status === 'pending') {
