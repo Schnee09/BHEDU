@@ -1,6 +1,7 @@
-import { apiSuccess, createGetHandler } from '@/lib/api';
+import { apiSuccess, createGetHandler, ValidationError } from '@/lib/api';
 import { AttendanceRepository } from '@/lib/repositories/AttendanceRepository';
 import { createServiceClient } from '@/lib/supabase/server';
+import { attendanceQuerySchema } from '@/lib/schemas';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,13 +14,21 @@ export const dynamic = 'force-dynamic';
 export const GET = createGetHandler(
   { allowedRoles: ['student'], permission: 'attendance.view' },
   async ({ user, searchParams }) => {
+    const parsedQuery = attendanceQuerySchema.safeParse({
+      startDate: searchParams.get('startDate') || undefined,
+      endDate: searchParams.get('endDate') || undefined,
+    });
+    if (!parsedQuery.success) {
+      throw new ValidationError(parsedQuery.error.issues[0]?.message || 'Khoảng ngày không hợp lệ');
+    }
+    const query = parsedQuery.data;
     const supabase = createServiceClient();
     const repository = new AttendanceRepository(supabase);
 
     const filters = {
       student_id: user.id,
-      from_date: searchParams.get('startDate') || undefined,
-      to_date: searchParams.get('endDate') || undefined,
+      from_date: query.from_date,
+      to_date: query.to_date,
     };
 
     const attendanceRecords = await repository.findAll(filters);
