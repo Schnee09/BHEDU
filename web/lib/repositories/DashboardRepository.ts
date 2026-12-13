@@ -277,10 +277,13 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
 
     // 1. Get class list
-    const { data: classesData } = await this.supabase
+    const { data: classesData, error: classesError } = await this.supabase
       .from('classes')
       .select('id')
       .eq('teacher_id', teacherId);
+    if (classesError) {
+      throw new Error(`Failed to fetch teacher classes: ${classesError.message}`);
+    }
 
     const classIds = classesData?.map((c: any) => c.id) || [];
     const myClassCount = classIds.length;
@@ -288,21 +291,32 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     // 2. Student count (unique students enrolled in these classes)
     let myStudentCount = 0;
     if (myClassCount > 0) {
-      const { data: enrollmentsData } = await this.supabase
+      const { data: enrollmentsData, error: enrollmentsError } = await this.supabase
         .from('enrollments')
         .select('student_id')
         .in('class_id', classIds)
         .in('status', ['enrolled'])
+        .lte('enrollment_date', today)
+        .or(`end_date.is.null,end_date.gte.${today}`)
         .is('deleted_at', null);
+      if (enrollmentsError) {
+        throw new Error(`Failed to fetch teacher students: ${enrollmentsError.message}`);
+      }
       const studentIds = enrollmentsData?.map((e: any) => e.student_id) || [];
       myStudentCount = new Set(studentIds).size;
     }
 
     // 3. Average GPA
     let myClassesAvgGPA = 0;
-    const { data: classAverages } = await this.supabase.rpc('get_class_averages', {
-      p_teacher_id: teacherId,
-    });
+    const { data: classAverages, error: classAveragesError } = await this.supabase.rpc(
+      'get_class_averages',
+      {
+        p_teacher_id: teacherId,
+      }
+    );
+    if (classAveragesError) {
+      throw new Error(`Failed to fetch teacher grade averages: ${classAveragesError.message}`);
+    }
     if (classAverages && classAverages.length > 0) {
       const sum = classAverages.reduce(
         (acc: number, item: any) => acc + (parseFloat(item.average_gpa) || 0),
@@ -314,22 +328,28 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     // 4. Attendance Today marked
     let todayAttendanceMarked = false;
     if (myClassCount > 0) {
-      const { count } = await this.supabase
+      const { count, error: attendanceError } = await this.supabase
         .from('attendance')
         .select('id', { count: 'exact', head: true })
         .eq('date', today)
         .in('class_id', classIds)
         .is('deleted_at', null);
+      if (attendanceError) {
+        throw new Error(`Failed to fetch teacher attendance: ${attendanceError.message}`);
+      }
       todayAttendanceMarked = (count || 0) > 0;
     }
 
     // 5. Today's slots count
-    const { count: slotsCount } = await this.supabase
+    const { count: slotsCount, error: slotsError } = await this.supabase
       .from('timetable_slots')
       .select('id', { count: 'exact', head: true })
       .eq('teacher_id', teacherId)
       .eq('day_of_week', dayIndex)
       .is('deleted_at', null);
+    if (slotsError) {
+      throw new Error(`Failed to fetch teacher timetable: ${slotsError.message}`);
+    }
 
     const todaySlotsCount = slotsCount || 0;
 

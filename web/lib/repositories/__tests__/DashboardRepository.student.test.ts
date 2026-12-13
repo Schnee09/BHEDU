@@ -150,3 +150,62 @@ describe('DashboardRepository.getBasicStats', () => {
     );
   });
 });
+
+describe('DashboardRepository.getTeacherStats', () => {
+  it('counts only effective enrollments and unique students', async () => {
+    const classesQuery = createQuery({
+      data: [{ id: 'class-1' }, { id: 'class-2' }],
+      error: null,
+    });
+    const enrollmentsQuery = createQuery({
+      data: [{ student_id: 'student-1' }, { student_id: 'student-1' }, { student_id: 'student-2' }],
+      error: null,
+    });
+    const attendanceQuery = createQuery({ data: null, error: null, count: 2 });
+    const timetableQuery = createQuery({ data: null, error: null, count: 3 });
+    const queries: Record<string, ReturnType<typeof createQuery>> = {
+      classes: classesQuery,
+      enrollments: enrollmentsQuery,
+      attendance: attendanceQuery,
+      timetable_slots: timetableQuery,
+    };
+    const supabase = {
+      rpc: jest.fn().mockResolvedValue({ data: [{ average_gpa: '8.25' }], error: null }),
+      from: jest.fn((table: string) => queries[table]),
+    };
+    const repository = new DashboardRepository(supabase as never);
+
+    const result = await repository.getTeacherStats('teacher-1');
+
+    expect(result).toMatchObject({
+      myClassCount: 2,
+      myStudentCount: 2,
+      myClassesAvgGPA: 8.25,
+      todayAttendanceMarked: true,
+      todaySlotsCount: 3,
+    });
+    expect(enrollmentsQuery.lte).toHaveBeenCalledWith(
+      'enrollment_date',
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+    );
+    expect(enrollmentsQuery.or).toHaveBeenCalledWith(
+      expect.stringMatching(/^end_date\.is\.null,end_date\.gte\.\d{4}-\d{2}-\d{2}$/)
+    );
+  });
+
+  it('does not turn a failed class lookup into an empty teacher dashboard', async () => {
+    const classesQuery = createQuery({
+      data: null,
+      error: { message: 'classes unavailable' },
+    });
+    const supabase = {
+      rpc: jest.fn(),
+      from: jest.fn(() => classesQuery),
+    };
+    const repository = new DashboardRepository(supabase as never);
+
+    await expect(repository.getTeacherStats('teacher-1')).rejects.toThrow(
+      'Failed to fetch teacher classes: classes unavailable'
+    );
+  });
+});
