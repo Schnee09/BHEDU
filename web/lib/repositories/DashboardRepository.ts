@@ -46,12 +46,15 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
 
     let studentClassIds: string[] = [];
     if (isStudent) {
-      const { data } = await this.supabase
+      const { data, error } = await this.supabase
         .from('enrollments')
         .select('class_id')
         .eq('student_id', profileId)
         .in('status', ['enrolled'])
         .is('deleted_at', null);
+      if (error) {
+        throw new Error(`Failed to resolve student dashboard classes: ${error.message}`);
+      }
       studentClassIds = data?.map((e: any) => e.class_id) || [];
     }
 
@@ -121,6 +124,18 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         ? this.supabase.rpc('get_school_metrics')
         : Promise.resolve({ data: null }),
     ]);
+
+    const failedQuery = [
+      ['student count', studentsCount],
+      ['teacher count', teachersCount],
+      ['class count', classesCount],
+      ['attendance count', attendanceCount],
+      ['school metrics', schoolMetricsRpc],
+    ].find(([, result]) => (result as { error?: unknown } | undefined)?.error);
+    if (failedQuery) {
+      const [label, result] = failedQuery as [string, { error: { message: string } }];
+      throw new Error(`Failed to fetch dashboard ${label}: ${result.error.message}`);
+    }
 
     const schoolMetrics =
       schoolMetricsRpc && Array.isArray(schoolMetricsRpc?.data) && schoolMetricsRpc.data.length > 0
@@ -209,34 +224,40 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     studentClassIds: string[] = []
   ): Promise<{ count: number }> {
     if (isStaff) {
-      const { count } = await this.supabase
+      const { count, error } = await this.supabase
         .from('assignments')
         .select('id', { count: 'exact', head: true });
+      if (error) throw new Error(`Failed to count assignments: ${error.message}`);
       return { count: count || 0 };
     }
 
     if (isStudent) {
       if (studentClassIds.length === 0) return { count: 0 };
-      const { count } = await this.supabase
+      const { count, error } = await this.supabase
         .from('assignments')
         .select('id', { count: 'exact', head: true })
         .in('class_id', studentClassIds);
+      if (error) throw new Error(`Failed to count assignments: ${error.message}`);
       return { count: count || 0 };
     }
 
     // For teachers, we need to join through classes
-    const { data: teacherClasses } = await this.supabase
+    const { data: teacherClasses, error: classError } = await this.supabase
       .from('classes')
       .select('id')
       .eq('teacher_id', profileId);
+    if (classError) {
+      throw new Error(`Failed to resolve teacher dashboard classes: ${classError.message}`);
+    }
 
     const classIds = teacherClasses?.map((c: any) => c.id) || [];
     if (classIds.length === 0) return { count: 0 };
 
-    const { count } = await this.supabase
+    const { count, error } = await this.supabase
       .from('assignments')
       .select('id', { count: 'exact', head: true })
       .in('class_id', classIds);
+    if (error) throw new Error(`Failed to count assignments: ${error.message}`);
 
     return { count: count || 0 };
   }

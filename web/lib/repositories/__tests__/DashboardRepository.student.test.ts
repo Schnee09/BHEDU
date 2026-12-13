@@ -108,3 +108,45 @@ describe('DashboardRepository.getStudentStats', () => {
     expect(assignmentsQuery.select).toHaveBeenCalledWith(expect.any(String), { count: 'exact' });
   });
 });
+
+describe('DashboardRepository.getBasicStats', () => {
+  it('does not turn a failed center count into a zero KPI', async () => {
+    const profilesQuery = createQuery({
+      data: null,
+      error: { message: 'profiles unavailable' },
+      count: null,
+    });
+    const successfulCountQuery = createQuery({ data: null, error: null, count: 3 });
+    const queries: Record<string, ReturnType<typeof createQuery>> = {
+      profiles: profilesQuery,
+      classes: successfulCountQuery,
+      assignments: successfulCountQuery,
+      attendance: successfulCountQuery,
+    };
+    const supabase = {
+      rpc: jest.fn().mockResolvedValue({ data: [], error: null }),
+      from: jest.fn((table: string) => queries[table]),
+    };
+    const repository = new DashboardRepository(supabase as never);
+
+    await expect(repository.getBasicStats('admin', 'admin-1')).rejects.toThrow(
+      'Failed to fetch dashboard student count: profiles unavailable'
+    );
+  });
+
+  it('does not turn a failed student enrollment lookup into an empty dashboard', async () => {
+    const enrollmentQuery = createQuery({
+      data: null,
+      error: { message: 'enrollments unavailable' },
+    });
+    const supabase = {
+      rpc: jest.fn(),
+      from: jest.fn(() => enrollmentQuery),
+    };
+    const repository = new DashboardRepository(supabase as never);
+
+    await expect(repository.getBasicStats('student', 'student-1')).rejects.toThrow(
+      'Failed to resolve student dashboard classes: enrollments unavailable'
+    );
+  });
+});
