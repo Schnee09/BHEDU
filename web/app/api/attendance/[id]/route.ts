@@ -8,7 +8,7 @@ import { checkRateLimit, getRateLimitIdentifier, rateLimitConfigs } from '@/lib/
 import { getAuthContext } from '@/lib/auth/guard';
 import { AttendanceRepository } from '@/lib/repositories/AttendanceRepository';
 import { createServiceClient } from '@/lib/supabase/server';
-import { canAccessClass } from '@/lib/auth/classAccess';
+import { canAccessClass, canAccessStudent } from '@/lib/auth/classAccess';
 import { updateAttendanceSchema } from '@/lib/schemas';
 
 export const dynamic = 'force-dynamic';
@@ -51,11 +51,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       );
     }
 
-    const canViewRecord = await canAccessClass(
-      supabase,
-      { id: auth.profile.id, role: auth.role },
-      record.class_id
-    );
+    const user = { id: auth.profile.id, role: auth.role };
+    const canViewRecord =
+      (await canAccessClass(supabase, user, record.class_id)) ||
+      (await canAccessStudent(supabase, user, record.student_id));
     if (!canViewRecord) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

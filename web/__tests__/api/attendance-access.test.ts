@@ -7,14 +7,17 @@ import { GET as GET_STATS } from '@/app/api/attendance/stats/route';
 import { getAuthContext } from '@/lib/auth/guard';
 import { AttendanceRepository } from '@/lib/repositories/AttendanceRepository';
 import { createServiceClient } from '@/lib/supabase/server';
-import { canAccessClass } from '@/lib/auth/classAccess';
+import { canAccessClass, canAccessStudent } from '@/lib/auth/classAccess';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/repositories/AttendanceRepository', () => ({
   AttendanceRepository: jest.fn(),
 }));
 jest.mock('@/lib/supabase/server', () => ({ createServiceClient: jest.fn() }));
-jest.mock('@/lib/auth/classAccess', () => ({ canAccessClass: jest.fn() }));
+jest.mock('@/lib/auth/classAccess', () => ({
+  canAccessClass: jest.fn(),
+  canAccessStudent: jest.fn(),
+}));
 jest.mock('@/lib/auth/rateLimit', () => ({
   checkRateLimit: jest.fn(() => ({ allowed: true })),
   getRateLimitIdentifier: jest.fn(() => 'test'),
@@ -43,6 +46,7 @@ function request(method: 'GET' | 'PATCH' | 'DELETE') {
 
 describe('attendance authorization', () => {
   const findById = jest.fn();
+  const findByIdWithDetails = jest.fn();
   const deleteRecord = jest.fn();
 
   beforeEach(() => {
@@ -52,12 +56,19 @@ describe('attendance authorization', () => {
       () =>
         ({
           findById,
+          findByIdWithDetails,
           delete: deleteRecord,
         }) as unknown as AttendanceRepository
     );
     findById.mockResolvedValue({ id: 'attendance-1', class_id: 'class-1' });
+    findByIdWithDetails.mockResolvedValue({
+      id: 'attendance-1',
+      class_id: 'class-1',
+      student_id: 'student-1',
+    });
     deleteRecord.mockResolvedValue(undefined);
     jest.mocked(canAccessClass).mockResolvedValue(true);
+    jest.mocked(canAccessStudent).mockResolvedValue(false);
   });
 
   it.each(handlers)(
@@ -109,6 +120,39 @@ describe('attendance authorization', () => {
       'class-1'
     );
     expect(deleteRecord).not.toHaveBeenCalled();
+  });
+
+  it('allows a student to view their own attendance record', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'student-1' },
+      role: 'student',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(canAccessClass).mockResolvedValue(false);
+    jest.mocked(canAccessStudent).mockResolvedValue(true);
+
+    const response = await GET(request('GET'), context);
+
+    expect(response.status).toBe(200);
+    expect(canAccessStudent).toHaveBeenCalledWith(
+      expect.anything(),
+      { id: 'student-1', role: 'student' },
+      'student-1'
+    );
+  });
+
+  it('rejects viewing an attendance record unrelated to the current user', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'parent-1' },
+      role: 'parent',
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(canAccessClass).mockResolvedValue(false);
+    jest.mocked(canAccessStudent).mockResolvedValue(false);
+
+    const response = await GET(request('GET'), context);
+
+    expect(response.status).toBe(403);
   });
 
   it('returns 404 instead of deleting a missing attendance record', async () => {
