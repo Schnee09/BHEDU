@@ -335,7 +335,13 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     trend: 'up' | 'down' | 'stable';
   }> {
     // 1. Get GPA and Rank from rankings
-    const { data: rankings } = await this.supabase.rpc('get_student_rankings', { p_limit: 1000 });
+    const { data: rankings, error: rankingsError } = await this.supabase.rpc(
+      'get_student_rankings',
+      { p_limit: 1000 }
+    );
+    if (rankingsError) {
+      throw new Error(`Failed to fetch student rankings: ${rankingsError.message}`);
+    }
     const myRank = rankings?.find((r: any) => r.student_id === studentId);
 
     const gpa = myRank ? parseFloat(myRank.average) : 0;
@@ -343,21 +349,27 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     const totalRanked = rankings?.length || 0;
 
     // 2. Total classes enrolled
-    const { data: enrollments } = await this.supabase
+    const { data: enrollments, error: enrollmentsError } = await this.supabase
       .from('enrollments')
       .select('class_id')
       .eq('student_id', studentId)
       .in('status', ['enrolled'])
       .is('deleted_at', null);
-    const classIds = enrollments?.map((e: any) => e.class_id) || [];
+    if (enrollmentsError) {
+      throw new Error(`Failed to fetch student enrollments: ${enrollmentsError.message}`);
+    }
+    const classIds = [...new Set((enrollments || []).map((e: any) => e.class_id as string))];
     const totalClasses = classIds.length;
 
     // 3. Attendance rate
-    const { data: attData } = await this.supabase
+    const { data: attData, error: attendanceError } = await this.supabase
       .from('attendance')
       .select('status')
       .eq('student_id', studentId)
       .is('deleted_at', null);
+    if (attendanceError) {
+      throw new Error(`Failed to fetch student attendance: ${attendanceError.message}`);
+    }
 
     const attendanceRate = calculateAttendanceRate(
       (attData || []).map((record: { status: string }) => record.status)
@@ -370,7 +382,7 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     let upcomingAssignmentsCount = 0;
     let upcomingAssignmentsList: any[] = [];
     if (classIds.length > 0) {
-      const { data: assignments } = await this.supabase
+      const { data: assignments, error: assignmentsError } = await this.supabase
         .from('assignments')
         .select(
           `
@@ -390,6 +402,9 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         .lte('due_date', sevenDaysLaterStr)
         .order('due_date', { ascending: true })
         .limit(5);
+      if (assignmentsError) {
+        throw new Error(`Failed to fetch upcoming assignments: ${assignmentsError.message}`);
+      }
 
       upcomingAssignmentsList = (assignments || []).map((a: any) => ({
         id: a.id,
@@ -403,13 +418,16 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
     }
 
     // 5. Trend
-    const { data: recentGrades } = await this.supabase
+    const { data: recentGrades, error: recentGradesError } = await this.supabase
       .from('grades')
       .select('score, created_at')
       .eq('student_id', studentId)
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(5);
+    if (recentGradesError) {
+      throw new Error(`Failed to fetch recent grades: ${recentGradesError.message}`);
+    }
 
     let trend: 'up' | 'down' | 'stable' = 'stable';
     if (recentGrades && recentGrades.length >= 3) {
