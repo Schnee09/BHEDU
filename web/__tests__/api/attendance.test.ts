@@ -16,9 +16,23 @@ const classQuery = {
 };
 classQuery.select.mockReturnValue(classQuery);
 
+const enrollmentQuery = {
+  select: jest.fn(),
+  eq: jest.fn(),
+  lte: jest.fn(),
+  or: jest.fn(),
+  is: jest.fn(),
+  maybeSingle: jest.fn(),
+};
+enrollmentQuery.select.mockReturnValue(enrollmentQuery);
+enrollmentQuery.eq.mockReturnValue(enrollmentQuery);
+enrollmentQuery.lte.mockReturnValue(enrollmentQuery);
+enrollmentQuery.or.mockReturnValue(enrollmentQuery);
+enrollmentQuery.is.mockReturnValue(enrollmentQuery);
+
 jest.mock('@/lib/supabase/server', () => ({
   createServiceClient: jest.fn(() => ({
-    from: jest.fn(() => classQuery),
+    from: jest.fn((table: string) => (table === 'enrollments' ? enrollmentQuery : classQuery)),
   })),
 }));
 
@@ -57,6 +71,10 @@ describe('/api/attendance authorization', () => {
     } as Awaited<ReturnType<typeof getAuthContext>>);
     classQuery.select.mockReturnValue(classQuery);
     classQuery.eq.mockResolvedValue({ data: [{ id: 'class-1' }], error: null });
+    enrollmentQuery.maybeSingle.mockResolvedValue({
+      data: { student_id: '223e4567-e89b-12d3-a456-426614174000' },
+      error: null,
+    });
     findAll.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 });
     getSummary.mockResolvedValue({
       total: 0,
@@ -154,7 +172,46 @@ describe('/api/attendance authorization', () => {
     } as any);
 
     expect(response.status).toBe(200);
+    expect(enrollmentQuery.eq).toHaveBeenCalledWith('student_id', payload.student_id);
+    expect(enrollmentQuery.lte).toHaveBeenCalledWith('enrollment_date', payload.date);
     expect(create).toHaveBeenCalledWith({ ...payload, marked_by: 'teacher-1' });
+  });
+
+  it('rejects attendance for a student outside the class roster on that date', async () => {
+    enrollmentQuery.maybeSingle.mockResolvedValue({ data: null, error: null });
+    const payload = {
+      student_id: '223e4567-e89b-12d3-a456-426614174000',
+      class_id: '123e4567-e89b-12d3-a456-426614174000',
+      date: '2026-10-29',
+      status: 'present',
+    };
+
+    const response = await POST(createRequest('POST', '', payload), {
+      params: Promise.resolve({}),
+    } as any);
+
+    expect(response.status).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('fails safely when class enrollment cannot be verified', async () => {
+    enrollmentQuery.maybeSingle.mockResolvedValue({
+      data: null,
+      error: { message: 'database unavailable' },
+    });
+    const payload = {
+      student_id: '223e4567-e89b-12d3-a456-426614174000',
+      class_id: '123e4567-e89b-12d3-a456-426614174000',
+      date: '2026-10-29',
+      status: 'present',
+    };
+
+    const response = await POST(createRequest('POST', '', payload), {
+      params: Promise.resolve({}),
+    } as any);
+
+    expect(response.status).toBe(500);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('allows assigned staff granted attendance.mark dynamically', async () => {

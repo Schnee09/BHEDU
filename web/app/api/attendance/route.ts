@@ -11,11 +11,8 @@ import { checkRateLimit, getRateLimitIdentifier, rateLimitConfigs } from '@/lib/
 import { AttendanceRepository } from '@/lib/repositories/AttendanceRepository';
 import { createServiceClient } from '@/lib/supabase/server';
 import { canAccessClass } from '@/lib/auth/classAccess';
-import {
-  attendanceQuerySchema,
-  type CreateAttendanceInput,
-  createAttendanceSchema,
-} from '@/lib/schemas';
+import { attendanceQuerySchema, createAttendanceSchema } from '@/lib/schemas';
+import { logger } from '@/lib/logger';
 
 // GET /api/attendance
 export const GET = createGetHandler(
@@ -139,11 +136,42 @@ export const POST = createApiHandler(
     if (!(await canAccessClass(supabase, { id: user.id, role: user.role }, body.class_id))) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
+
+    const { data: enrollment, error: enrollmentError } = await supabase
+      .from('enrollments')
+      .select('student_id')
+      .eq('class_id', body.class_id)
+      .eq('student_id', body.student_id)
+      .lte('enrollment_date', body.date)
+      .or(`end_date.is.null,end_date.gte.${body.date}`)
+      .is('deleted_at', null)
+      .maybeSingle();
+
+    if (enrollmentError) {
+      logger.error('Failed to verify enrollment before marking attendance', {
+        enrollmentError,
+        classId: body.class_id,
+        studentId: body.student_id,
+        date: body.date,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Không thể kiểm tra danh sách học sinh của lớp' },
+        { status: 500 }
+      );
+    }
+
+    if (!enrollment) {
+      return NextResponse.json(
+        { success: false, error: 'Học sinh không thuộc danh sách lớp tại ngày điểm danh' },
+        { status: 400 }
+      );
+    }
+
     const repository = new AttendanceRepository(supabase);
     const record = await repository.create({
       ...body,
       marked_by: user.id,
-    } as CreateAttendanceInput);
+    });
 
     return apiSuccess(record, { _status: 201 });
   }
