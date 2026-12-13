@@ -3,6 +3,7 @@ import { AttendanceRepository } from '@/lib/repositories/AttendanceRepository';
 import { createServiceClient } from '@/lib/supabase/server';
 import { canAccessClass, canAccessStudent } from '@/lib/auth/classAccess';
 import { AuthorizationError, ValidationError } from '@/lib/api/errors';
+import { attendanceQuerySchema } from '@/lib/schemas';
 
 /**
  * Attendance Reports API
@@ -11,15 +12,27 @@ import { AuthorizationError, ValidationError } from '@/lib/api/errors';
 export const GET = createGetHandler(
   { permission: 'attendance.view' },
   async ({ searchParams, user }) => {
-    const supabase = createServiceClient();
-    const repository = new AttendanceRepository(supabase);
-
-    const filters: any = {
+    const parsedQuery = attendanceQuerySchema.safeParse({
       class_id: searchParams.get('classId') || undefined,
       student_id: searchParams.get('studentId') || undefined,
       from_date: searchParams.get('from_date') || searchParams.get('startDate') || undefined,
       to_date: searchParams.get('to_date') || searchParams.get('endDate') || undefined,
-      status: (searchParams.get('status') as any) || undefined,
+      status: searchParams.get('status') || undefined,
+    });
+    if (!parsedQuery.success) {
+      throw new ValidationError(parsedQuery.error.issues[0]?.message || 'Bộ lọc không hợp lệ');
+    }
+
+    const supabase = createServiceClient();
+    const repository = new AttendanceRepository(supabase);
+    const query = parsedQuery.data;
+
+    const filters = {
+      class_id: query.class_id,
+      student_id: query.student_id,
+      from_date: query.from_date,
+      to_date: query.to_date,
+      status: query.status,
     };
 
     // Force personal scoping for students

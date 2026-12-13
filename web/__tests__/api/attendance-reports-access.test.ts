@@ -7,6 +7,10 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { AttendanceRepository } from '@/lib/repositories/AttendanceRepository';
 import { canAccessClass, canAccessStudent } from '@/lib/auth/classAccess';
 
+const CLASS_ID = '123e4567-e89b-42d3-a456-426614174000';
+const STUDENT_ID = '223e4567-e89b-42d3-a456-426614174000';
+const OTHER_STUDENT_ID = '323e4567-e89b-42d3-a456-426614174000';
+
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({ createServiceClient: jest.fn() }));
 jest.mock('@/lib/auth/classAccess', () => ({
@@ -58,7 +62,7 @@ describe('GET /api/attendance/reports access', () => {
     authenticate('attendance_coordinator', 'coordinator-1');
     (canAccessClass as jest.Mock).mockResolvedValue(true);
 
-    const response = await GET(request('?classId=class-1'), {
+    const response = await GET(request(`?classId=${CLASS_ID}`), {
       params: Promise.resolve({}),
     } as any);
 
@@ -66,7 +70,7 @@ describe('GET /api/attendance/reports access', () => {
     expect(canAccessClass).toHaveBeenCalledWith(
       expect.anything(),
       { id: 'coordinator-1', role: 'attendance_coordinator' },
-      'class-1'
+      CLASS_ID
     );
   });
 
@@ -80,16 +84,16 @@ describe('GET /api/attendance/reports access', () => {
   });
 
   it('forces students to their own attendance records', async () => {
-    authenticate('student', 'student-1');
+    authenticate('student', STUDENT_ID);
     const findAll = jest.fn().mockResolvedValue([]);
     (AttendanceRepository as jest.Mock).mockImplementation(() => ({ findAll }));
 
-    const response = await GET(request('?studentId=student-2'), {
+    const response = await GET(request(`?studentId=${OTHER_STUDENT_ID}`), {
       params: Promise.resolve({}),
     } as any);
 
     expect(response.status).toBe(200);
-    expect(findAll).toHaveBeenCalledWith(expect.objectContaining({ student_id: 'student-1' }));
+    expect(findAll).toHaveBeenCalledWith(expect.objectContaining({ student_id: STUDENT_ID }));
     expect(canAccessClass).not.toHaveBeenCalled();
   });
 
@@ -99,7 +103,7 @@ describe('GET /api/attendance/reports access', () => {
     const findAll = jest.fn().mockResolvedValue([]);
     (AttendanceRepository as jest.Mock).mockImplementation(() => ({ findAll }));
 
-    const response = await GET(request('?studentId=student-1'), {
+    const response = await GET(request(`?studentId=${STUDENT_ID}`), {
       params: Promise.resolve({}),
     } as any);
 
@@ -107,9 +111,9 @@ describe('GET /api/attendance/reports access', () => {
     expect(canAccessStudent).toHaveBeenCalledWith(
       expect.anything(),
       { id: 'parent-1', role: 'parent' },
-      'student-1'
+      STUDENT_ID
     );
-    expect(findAll).toHaveBeenCalledWith(expect.objectContaining({ student_id: 'student-1' }));
+    expect(findAll).toHaveBeenCalledWith(expect.objectContaining({ student_id: STUDENT_ID }));
     expect(canAccessClass).not.toHaveBeenCalled();
   });
 
@@ -126,10 +130,21 @@ describe('GET /api/attendance/reports access', () => {
     authenticate('parent', 'parent-1');
     jest.mocked(canAccessStudent).mockResolvedValue(false);
 
-    const response = await GET(request('?studentId=student-2'), {
+    const response = await GET(request(`?studentId=${OTHER_STUDENT_ID}`), {
       params: Promise.resolve({}),
     } as any);
 
     expect(response.status).toBe(403);
+  });
+
+  it('rejects invalid report filters before creating a service-role client', async () => {
+    authenticate('admin', 'admin-1');
+
+    const response = await GET(request('?startDate=2026-12-31&endDate=2026-12-01'), {
+      params: Promise.resolve({}),
+    } as any);
+
+    expect(response.status).toBe(400);
+    expect(createServiceClient).not.toHaveBeenCalled();
   });
 });
