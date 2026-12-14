@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useProfile } from '@/hooks/useProfile';
 import { useFetch } from '@/hooks/useFetch';
 import { Plus, Clock, Check, X, FileText, RefreshCw } from 'lucide-react';
@@ -9,13 +9,7 @@ import { StudentRequest } from '@/lib/repositories/StudentRequestRepository';
 import { RequestListTable } from '@/components/requests/RequestListTable';
 import { CreateRequestModal } from '@/components/requests/CreateRequestModal';
 import ChildSwitcher from '@/components/dashboard/widgets/ChildSwitcher';
-
-interface ParentLink {
-  id: string;
-  student_id: string;
-  status: string;
-  student?: { full_name: string; student_code: string };
-}
+import { getApprovedParentLinks } from '@/lib/parents/links';
 
 export default function RequestsPage() {
   const { profile } = useProfile();
@@ -28,21 +22,17 @@ export default function RequestsPage() {
   }>('/api/requests?limit=100');
 
   const requests = data?.data || [];
-  const { data: linksData, loading: linksLoading } = useFetch<{ data: ParentLink[] }>(
+  const { data: linksData, loading: linksLoading } = useFetch<unknown>(
     profile?.role === 'parent' ? '/api/parent/links' : null
   );
-  const approvedLinks = (linksData?.data || []).filter((link) => link.status === 'approved');
+  const approvedLinks = getApprovedParentLinks(linksData);
   const childrenList = approvedLinks.map((link) => ({
     id: link.student_id,
     full_name: link.student?.full_name || 'Học sinh',
     student_code: link.student?.student_code || 'N/A',
   }));
 
-  useEffect(() => {
-    if (profile?.role === 'parent' && childrenList.length > 0 && !selectedChildId) {
-      setSelectedChildId(childrenList[0]?.id || '');
-    }
-  }, [childrenList, profile?.role, selectedChildId]);
+  const activeChildId = selectedChildId || childrenList[0]?.id || '';
 
   const isStaff =
     profile?.role === 'admin' ||
@@ -52,7 +42,7 @@ export default function RequestsPage() {
   const canCreateRequest = profile?.role === 'student' || profile?.role === 'parent';
   const requestStudent =
     profile?.role === 'parent'
-      ? childrenList.find((child) => child.id === selectedChildId)
+      ? childrenList.find((child) => child.id === activeChildId)
       : profile?.id
         ? {
             id: profile.id,
@@ -106,7 +96,7 @@ export default function RequestsPage() {
         {profile?.role === 'parent' && !linksLoading && childrenList.length > 1 && (
           <ChildSwitcher
             childrenList={childrenList}
-            selectedChildId={selectedChildId}
+            selectedChildId={activeChildId}
             onSelectChild={setSelectedChildId}
           />
         )}

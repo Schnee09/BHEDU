@@ -1,24 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useProfile } from '@/hooks/useProfile';
-import { usePermissions } from '@/hooks/usePermissions';
-import { StatCard } from '@/components/ui/Card';
+import { useFetch } from '@/hooks/useFetch';
 import Link from 'next/link';
 import {
   UserPlus,
-  GraduationCap,
   ChevronRight,
   AlertCircle,
   CalendarCheck,
   Award,
   CreditCard,
   FileText,
-  User,
 } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import ChildAttendanceTodayWidget from '@/components/dashboard/widgets/ChildAttendanceTodayWidget';
 import { cn } from '@/lib/utils';
+import { getApprovedParentLinks } from '@/lib/parents/links';
 
 interface LinkedStudent {
   student_id: string;
@@ -29,53 +27,21 @@ interface LinkedStudent {
 
 export default function ParentDashboardPage() {
   const { profile, loading: profileLoading } = useProfile();
-  const { isParent, isAdmin } = usePermissions();
-  const [students, setStudents] = useState<LinkedStudent[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string>('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: linksData,
+    loading,
+    error,
+  } = useFetch<unknown>(profile?.role === 'parent' ? '/api/parent/links' : null);
+  const students: LinkedStudent[] = getApprovedParentLinks(linksData).map((link) => ({
+    student_id: link.student_id,
+    student_name: link.student?.full_name || 'Học sinh',
+    student_code: link.student?.student_code || 'N/A',
+    relationship: link.relationship || 'guardian',
+  }));
+  const activeChildId = selectedChildId || students[0]?.student_id || '';
 
-  const fetchLinkedStudents = async () => {
-    if (!profile?.id) return;
-    try {
-      setLoading(true);
-      const { apiFetch } = await import('@/lib/api/client');
-      const res = await apiFetch('/api/parent/links');
-      const data = await res.json();
-
-      if (!res.ok) throw new Error(data.error || 'Failed to fetch');
-
-      const transformed = (data.data || []).map((link: any) => ({
-        student_id: link.student.id,
-        student_name: link.student.full_name,
-        student_code: link.student.student_code,
-        relationship: link.relationship,
-      }));
-
-      setStudents(transformed);
-      if (transformed.length > 0) {
-        setSelectedChildId(transformed[0].student_id);
-      }
-    } catch (err: any) {
-      console.error('Error fetching linked students:', err);
-      setError('Không thể tải danh sách học sinh. Vui lòng thử lại sau.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!profileLoading) {
-      if (isParent || isAdmin) {
-        fetchLinkedStudents();
-      } else {
-        setError('Vui lòng đăng nhập với tài khoản phụ huynh');
-        setLoading(false);
-      }
-    }
-  }, [profileLoading, isParent, isAdmin]);
-
-  if (profileLoading || (loading && !error)) {
+  if (profileLoading || loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
         <div className="w-10 h-10 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
@@ -84,12 +50,16 @@ export default function ParentDashboardPage() {
     );
   }
 
-  if (error) {
+  if (error || profile?.role !== 'parent') {
     return (
       <div className="p-4 sm:p-8 max-w-lg mx-auto">
         <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/30 rounded-2xl p-4 sm:p-6 flex items-center gap-3 text-rose-700 dark:text-rose-400">
           <AlertCircle className="w-5 h-5 shrink-0" />
-          <p className="text-xs font-bold">{error}</p>
+          <p className="text-xs font-bold">
+            {error
+              ? 'Không thể tải danh sách học sinh. Vui lòng thử lại sau.'
+              : 'Vui lòng đăng nhập với tài khoản phụ huynh'}
+          </p>
         </div>
       </div>
     );
@@ -110,7 +80,8 @@ export default function ParentDashboardPage() {
     );
   }
 
-  const selectedChild = students.find((s) => s.student_id === selectedChildId) || students[0];
+  const selectedChild =
+    students.find((student) => student.student_id === activeChildId) ?? students[0]!;
 
   return (
     <main className="py-3 sm:py-6 px-2.5 sm:px-6 lg:px-10 max-w-7xl mx-auto space-y-4 sm:space-y-6 animate-in fade-in duration-300">
@@ -140,7 +111,7 @@ export default function ParentDashboardPage() {
       {students.length > 1 && (
         <div className="flex items-center gap-2 p-1.5 bg-stone-100 dark:bg-stone-800 rounded-2xl overflow-x-auto">
           {students.map((child) => {
-            const isSelected = child.student_id === selectedChildId;
+            const isSelected = child.student_id === activeChildId;
             return (
               <button
                 key={child.student_id}

@@ -3,6 +3,7 @@ export interface ParentLinkRecord {
   student_id: string;
   parent_id: string;
   status: string;
+  relationship?: string;
   student?: {
     full_name: string;
     student_code: string;

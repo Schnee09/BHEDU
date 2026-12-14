@@ -14,17 +14,7 @@ import AnnouncementsFeedWidget from '@/components/dashboard/widgets/Announcement
 import StudentRequestWidget from '@/components/dashboard/widgets/StudentRequestWidget';
 import Link from 'next/link';
 import { UserPlus, Settings } from 'lucide-react';
-
-interface LinkRecord {
-  id: string;
-  student_id: string;
-  parent_id: string;
-  status: string;
-  student?: {
-    full_name: string;
-    student_code: string;
-  };
-}
+import { getApprovedParentLinks } from '@/lib/parents/links';
 
 interface ParentChildSummary {
   gpa: number;
@@ -42,19 +32,7 @@ export default function ParentDashboard() {
   // Fetch linked students (approved links only)
   const { data: linksData, loading: linksLoading } = useFetch<any>('/api/parent/links');
 
-  const rawLinks = linksData?.data || linksData?.items || [];
-  const links: LinkRecord[] = rawLinks
-    .filter((link: any) => link.status === 'approved' || link.status === 'active' || !link.status)
-    .map((link: any) => ({
-      id: link.id,
-      student_id: link.student?.id || link.student_id,
-      parent_id: link.parent_id,
-      status: link.status || 'approved',
-      student: link.student || {
-        full_name: link.student_name || 'Học sinh',
-        student_code: link.student_code || 'N/A',
-      },
-    }));
+  const links = getApprovedParentLinks(linksData);
 
   const [selectedChildId, setSelectedChildId] = useState<string>('');
   const activeChildId = selectedChildId || links[0]?.student_id || '';
