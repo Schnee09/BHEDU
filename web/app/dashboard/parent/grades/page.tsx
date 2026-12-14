@@ -1,26 +1,15 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useProfile } from '@/hooks/useProfile';
+import React, { useState } from 'react';
 import { useFetch } from '@/hooks/useFetch';
 import ChildSwitcher from '@/components/dashboard/widgets/ChildSwitcher';
 import { AcademicMatrix } from '@/components/Academic/AcademicMatrix';
 import { StatCard } from '@/components/ui/Card';
 import { SkeletonStatCard } from '@/components/ui/skeleton';
-import { Loader2, TrendingUp, Award, Clock } from 'lucide-react';
+import { Loader2, Award } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import { Icons } from '@/components/ui/Icons';
-
-interface LinkRecord {
-  id: string;
-  student_id: string;
-  parent_id: string;
-  status: string;
-  student?: {
-    full_name: string;
-    student_code: string;
-  };
-}
+import { getApprovedParentLinks } from '@/lib/parents/links';
 
 interface ParentChildSummary {
   gpa: number;
@@ -33,34 +22,25 @@ interface ParentChildSummary {
 }
 
 export default function ParentGradesPage() {
-  const { profile } = useProfile();
-
   // Fetch approved linked children
   const { data: linksData, loading: linksLoading } = useFetch<any>('/api/parent/links');
 
-  const links: LinkRecord[] = (linksData?.items || []).filter(
-    (link: any) => link.status === 'approved'
-  );
+  const links = getApprovedParentLinks(linksData);
 
   const [selectedChildId, setSelectedChildId] = useState<string>('');
-
-  useEffect(() => {
-    if (links.length > 0 && links[0] && !selectedChildId) {
-      setSelectedChildId(links[0].student_id);
-    }
-  }, [links, selectedChildId]);
+  const activeChildId = selectedChildId || links[0]?.student_id || '';
 
   // Fetch summary stats for child
   const { data: summary, loading: summaryLoading } = useFetch<ParentChildSummary>(
-    selectedChildId ? `/api/parent/child/${selectedChildId}/summary` : null
+    activeChildId ? `/api/parent/child/${activeChildId}/summary` : null
   );
 
   // Fetch grades for child
   const { data: gradesData, loading: gradesLoading } = useFetch<any>(
-    selectedChildId ? `/api/grades?student_id=${selectedChildId}` : null
+    activeChildId ? `/api/grades?student_id=${activeChildId}` : null
   );
 
-  const activeChild = links.find((l) => l.student_id === selectedChildId)?.student;
+  const activeChild = links.find((l) => l.student_id === activeChildId)?.student;
   const grades = gradesData?.data || [];
 
   if (linksLoading) {
@@ -116,12 +96,12 @@ export default function ParentGradesPage() {
       {/* Switcher */}
       <ChildSwitcher
         childrenList={childrenList}
-        selectedChildId={selectedChildId}
+        selectedChildId={activeChildId}
         onSelectChild={setSelectedChildId}
       />
 
       {/* Summary Stats */}
-      {selectedChildId && (
+      {activeChildId && (
         <>
           {summaryLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

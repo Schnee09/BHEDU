@@ -11,25 +11,13 @@ import { Card } from '@/components/ui';
 import { Loader2, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import { calculateAttendanceRate } from '@/lib/attendance/rate';
-
-interface LinkRecord {
-  id: string;
-  student_id: string;
-  parent_id: string;
-  status: string;
-  student?: {
-    full_name: string;
-    student_code: string;
-  };
-}
+import { getApprovedParentLinks } from '@/lib/parents/links';
 
 export default function ParentAttendancePage() {
   // Fetch approved linked children
   const { data: linksData, loading: linksLoading } = useFetch<any>('/api/parent/links');
 
-  const links: LinkRecord[] = (linksData?.items || []).filter(
-    (link: any) => link.status === 'approved'
-  );
+  const links = getApprovedParentLinks(linksData);
 
   const [selectedChildId, setSelectedChildId] = useState<string>('');
   const activeChildId = selectedChildId || links[0]?.student_id || '';
