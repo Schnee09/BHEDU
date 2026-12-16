@@ -50,4 +50,23 @@ describe('GET /api/admin/finance/invoices pagination', () => {
       expect(financeService.getInvoices).not.toHaveBeenCalled();
     }
   );
+
+  it('passes a valid month filter to the finance service', async () => {
+    const response = await GET(request('?month=2026-12-01'));
+
+    expect(response.status).toBe(200);
+    expect(financeService.getInvoices).toHaveBeenCalledWith(
+      expect.objectContaining({ month: '2026-12-01' })
+    );
+  });
+
+  it.each(['?month=2026-13', '?month=December', '?month=2026-1'])(
+    'rejects an invalid month filter: %s',
+    async (search) => {
+      const response = await GET(request(search));
+
+      expect(response.status).toBe(400);
+      expect(financeService.getInvoices).not.toHaveBeenCalled();
+    }
+  );
 });

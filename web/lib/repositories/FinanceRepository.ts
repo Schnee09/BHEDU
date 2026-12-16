@@ -82,7 +82,7 @@ export interface InvoiceFilters {
   search?: string; // Student name or code
   classId?: string;
   status?: string;
-  month?: string; // YYYY-MM
+  month?: string; // YYYY-MM or YYYY-MM-DD
   academicYearId?: string;
   page?: number;
   pageSize?: number;
@@ -477,8 +477,16 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       query = query.eq('status', filters.status);
     }
     if (filters.month) {
-      // Match issue_date starting with YYYY-MM
-      query = query.like('issue_date', `${filters.month}%`);
+      const year = Number(filters.month.slice(0, 4));
+      const month = Number(filters.month.slice(5, 7));
+      if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+        throw new Error('Invalid invoice month filter');
+      }
+      const monthStart = `${year.toString().padStart(4, '0')}-${month
+        .toString()
+        .padStart(2, '0')}-01`;
+      const nextMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+      query = query.gte('issue_date', monthStart).lt('issue_date', nextMonth);
     }
 
     // Filter by student search (full_name or student_code)
@@ -488,29 +496,8 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       );
     }
 
-    // Filter by class_id (requires subquery through enrollments)
     if (filters.classId) {
-      // Get student_ids enrolled in this class
-      const { data: enrollments } = await this.supabase
-        .from('enrollments')
-        .select('student_id')
-        .eq('class_id', filters.classId)
-        .eq('status', 'enrolled');
-
-      const studentIds = (enrollments || []).map((e) => e.student_id);
-
-      if (studentIds.length > 0) {
-        query = query.in('student_id', studentIds);
-      } else {
-        // Return empty result if class has no students
-        return {
-          data: [],
-          total: 0,
-          page,
-          pageSize,
-          totalPages: 0,
-        };
-      }
+      query = query.eq('class_id', filters.classId);
     }
 
     const { data, error, count } = await query

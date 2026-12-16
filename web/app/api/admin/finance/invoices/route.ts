@@ -23,6 +23,9 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new ValidationError('limit must be an integer between 1 and 100');
   }
+  if (month && !/^\d{4}-(0[1-9]|1[0-2])(?:-\d{2})?$/.test(month)) {
+    throw new ValidationError('month must use YYYY-MM or YYYY-MM-DD format');
+  }
 
   const result = await financeService.getInvoices({
     search,

@@ -125,3 +125,35 @@ describe('FinanceRepository atomic operations', () => {
     });
   });
 });
+
+function createInvoiceQuery() {
+  const query: Record<string, jest.Mock> = {};
+  for (const method of ['select', 'eq', 'gte', 'lt', 'or', 'order']) {
+    query[method] = jest.fn().mockReturnValue(query);
+  }
+  query.range = jest.fn().mockResolvedValue({ data: [], error: null, count: 0 });
+  return query;
+}
+
+describe('FinanceRepository invoice filters', () => {
+  it('filters invoices by their class instead of the student current enrollments', async () => {
+    const invoiceQuery = createInvoiceQuery();
+    const supabase = { from: jest.fn().mockReturnValue(invoiceQuery) };
+
+    await new FinanceRepository(supabase as never).findInvoices({ classId: 'class-1' });
+
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    expect(supabase.from).toHaveBeenCalledWith('invoices');
+    expect(invoiceQuery.eq).toHaveBeenCalledWith('class_id', 'class-1');
+  });
+
+  it('filters the complete calendar month even when the UI sends its first day', async () => {
+    const invoiceQuery = createInvoiceQuery();
+    const supabase = { from: jest.fn().mockReturnValue(invoiceQuery) };
+
+    await new FinanceRepository(supabase as never).findInvoices({ month: '2026-12-01' });
+
+    expect(invoiceQuery.gte).toHaveBeenCalledWith('issue_date', '2026-12-01');
+    expect(invoiceQuery.lt).toHaveBeenCalledWith('issue_date', '2027-01-01');
+  });
+});
