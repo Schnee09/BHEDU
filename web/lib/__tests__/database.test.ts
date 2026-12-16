@@ -30,21 +30,6 @@ describe('Supabase Connection', () => {
 });
 
 describe('Database Helpers', () => {
-  describe('RLS Functions', () => {
-    it.skip('should have is_admin RPC function available (integration test)', async () => {
-      // Integration test - skipped in unit tests
-      expect(true).toBe(true);
-    });
-
-    it.skip('should have is_teacher RPC function available (integration test)', async () => {
-      expect(true).toBe(true);
-    });
-
-    it.skip('should have is_enrolled_in_class RPC function available (integration test)', async () => {
-      expect(true).toBe(true);
-    });
-  });
-
   describe('Database Schema', () => {
     const tables = [
       'users',
