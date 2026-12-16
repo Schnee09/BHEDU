@@ -35,7 +35,7 @@ describe('LinkService.updateLinkStatus', () => {
     const updateQuery = {
       eq: jest.fn(),
       select: jest.fn(),
-      single: jest.fn().mockResolvedValue({
+      maybeSingle: jest.fn().mockResolvedValue({
         data: { id: 'link-1', status: 'approved' },
         error: null,
       }),
@@ -62,6 +62,32 @@ describe('LinkService.updateLinkStatus', () => {
     });
     expect(updateQuery.eq).toHaveBeenNthCalledWith(1, 'id', '11111111-1111-4111-8111-111111111111');
     expect(updateQuery.eq).toHaveBeenNthCalledWith(2, 'status', 'pending');
+  });
+
+  it('reports a conflict when another reviewer processes the link first', async () => {
+    const current = currentLinkQuery('pending');
+    const update = jest.fn();
+    const updateQuery = {
+      eq: jest.fn(),
+      select: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    update.mockReturnValue(updateQuery);
+    updateQuery.eq.mockReturnValue(updateQuery);
+    updateQuery.select.mockReturnValue(updateQuery);
+    const supabase = {
+      from: jest.fn().mockReturnValueOnce(current).mockReturnValueOnce({ update }),
+    } as any;
+
+    await expect(
+      new LinkService(supabase).updateLinkStatus(
+        { id: '11111111-1111-4111-8111-111111111111', status: 'approved' },
+        'admin-1'
+      )
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Yêu cầu liên kết đã được người khác xử lý.',
+    });
   });
 });
 

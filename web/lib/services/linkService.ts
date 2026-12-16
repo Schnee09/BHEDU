@@ -7,7 +7,7 @@ import { createLazyService } from './lazyService';
  */
 
 import { createServiceClient } from '@/lib/supabase/server';
-import { NotFoundError, ValidationError } from '@/lib/api/errors';
+import { ConflictError, NotFoundError, ValidationError } from '@/lib/api/errors';
 import type { ParentStudentLinkInput, UpdateLinkStatusInput } from '@/lib/schemas';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -194,7 +194,7 @@ export class LinkService {
         student:profiles!parent_student_links_student_id_fkey (full_name)
       `
       )
-      .single();
+      .maybeSingle();
 
     if (error) {
       console.error('Failed to update link status:', error);
@@ -202,7 +202,7 @@ export class LinkService {
     }
 
     if (!data) {
-      throw new NotFoundError('Không tìm thấy yêu cầu kết nối');
+      throw new ConflictError('Yêu cầu liên kết đã được người khác xử lý.');
     }
 
     return data;
