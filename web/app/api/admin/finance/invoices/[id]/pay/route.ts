@@ -5,7 +5,7 @@
 
 import { apiSuccess, createApiHandler } from '@/lib/api';
 import { financeService } from '@/lib/services';
-import { recordPaymentSchema } from '@/lib/schemas';
+import { recordPaymentSchema, uuidSchema } from '@/lib/schemas';
 import { ValidationError } from '@/lib/api/errors';
 
 export const POST = createApiHandler(
@@ -16,8 +16,8 @@ export const POST = createApiHandler(
   async ({ body, params, user, request }) => {
     const { id: invoiceId } = params;
 
-    if (!invoiceId) {
-      throw new ValidationError('invoice id is required');
+    if (!invoiceId || !uuidSchema.safeParse(invoiceId).success) {
+      throw new ValidationError('invoice id must be a valid UUID');
     }
 
     const idempotencyKey = body.idempotency_key || request.headers.get('idempotency-key') || null;

@@ -529,11 +529,33 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       query = query.gte('issue_date', monthStart).lt('issue_date', nextMonth);
     }
 
-    // Filter by student search (full_name or student_code)
+    // Filter by student search (full_name, student_code, or invoice_number)
     if (filters.search) {
-      query = query.or(
-        `student.full_name.ilike.%${filters.search}%,student.student_code.ilike.%${filters.search}%`
-      );
+      const safeSearch = filters.search
+        .replace(/[%_,().*\\]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (safeSearch) {
+        const { data: matchingStudents, error: studentSearchError } = await this.supabase
+          .from('profiles')
+          .select('id')
+          .eq('role', 'student')
+          .or(`full_name.ilike.%${safeSearch}%,student_code.ilike.%${safeSearch}%`)
+          .limit(500);
+
+        if (studentSearchError) {
+          throw new Error(`Failed to search invoice students: ${studentSearchError.message}`);
+        }
+
+        const studentIds = (matchingStudents || []).map((row) => row.id);
+        if (studentIds.length > 0) {
+          query = query.or(
+            `invoice_number.ilike.%${safeSearch}%,student_id.in.(${studentIds.join(',')})`
+          );
+        } else {
+          query = query.ilike('invoice_number', `%${safeSearch}%`);
+        }
+      }
     }
 
     if (filters.classId) {
@@ -574,13 +596,14 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
     let totalInvoiced = 0;
     let totalPaid = 0;
     let totalDebt = 0;
+    let totalInvoicesCount = 0;
     let paidInvoicesCount = 0;
     let pendingInvoicesCount = 0;
     let overdueInvoicesCount = 0;
-    const totalInvoicesCount = invoices?.length || 0;
 
     invoices?.forEach((inv) => {
       if (inv.status !== 'cancelled') {
+        totalInvoicesCount++;
         totalInvoiced += Number(inv.total_amount);
         totalPaid += Number(inv.paid_amount);
         totalDebt += Number(inv.total_amount) - Number(inv.paid_amount);

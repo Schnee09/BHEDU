@@ -53,4 +53,77 @@ describe('GET /api/admin/finance/payments pagination', () => {
       expect(createServiceClient).not.toHaveBeenCalled();
     }
   );
+
+  it('rejects non-UUID academic_year_id filter', async () => {
+    const response = await GET(request('?academic_year_id=not-a-uuid'));
+
+    expect(response.status).toBe(400);
+    expect(createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('includes unallocated payments within the academic year alongside allocated payments', async () => {
+    const yearId = '11111111-1111-4111-8111-111111111111';
+    const yearQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: yearId, start_date: '2026-08-01', end_date: '2027-07-31' },
+        error: null,
+      }),
+    };
+    const allocationQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockResolvedValue({
+        data: [{ payment_id: 'pay-allocated' }],
+        error: null,
+      }),
+    };
+    const directPaymentQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockResolvedValue({ data: [], error: null }),
+    };
+    const unallocatedQuery = {
+      select: jest.fn().mockReturnThis(),
+      is: jest.fn().mockReturnThis(),
+      in: jest.fn().mockReturnThis(),
+      gte: jest.fn().mockReturnThis(),
+      lte: jest.fn().mockResolvedValue({
+        data: [
+          { id: 'pay-unallocated', allocations: [] },
+          { id: 'pay-other-year', allocations: [{ id: 'alloc-other' }] },
+        ],
+        error: null,
+      }),
+    };
+    const listQuery = {
+      select: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockReturnThis(),
+      in: jest.fn().mockResolvedValue({
+        data: [{ id: 'pay-allocated' }, { id: 'pay-unallocated' }],
+        error: null,
+        count: 2,
+      }),
+    };
+
+    let paymentsCalls = 0;
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn((table: string) => {
+        if (table === 'academic_years') return yearQuery;
+        if (table === 'payment_allocations') return allocationQuery;
+        if (table === 'payments') {
+          paymentsCalls++;
+          if (paymentsCalls === 1) return directPaymentQuery;
+          if (paymentsCalls === 2) return unallocatedQuery;
+          return listQuery;
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    const response = await GET(request(`?academic_year_id=${yearId}`));
+
+    expect(response.status).toBe(200);
+    expect(listQuery.in).toHaveBeenCalledWith('id', ['pay-allocated', 'pay-unallocated']);
+  });
 });

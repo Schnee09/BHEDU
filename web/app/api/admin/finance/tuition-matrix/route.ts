@@ -6,8 +6,9 @@
 
 import { apiSuccess, createApiHandler, createGetHandler } from '@/lib/api';
 import { financeService } from '@/lib/services';
-import { tuitionMatrixUpdateSchema } from '@/lib/schemas';
+import { tuitionMatrixUpdateSchema, uuidSchema } from '@/lib/schemas';
 import { ValidationError } from '@/lib/api/errors';
+import { getCalendarMonthPeriod } from '@/lib/enrollments/effectiveDates';
 
 export const GET = createGetHandler({ permission: 'finance.view' }, async ({ searchParams }) => {
   const classId = searchParams.get('class_id');
@@ -17,8 +18,26 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
   if (!classId || !academicYearId || !monthsStr) {
     throw new ValidationError('class_id, academic_year_id, and months are required');
   }
+  if (!uuidSchema.safeParse(classId).success) {
+    throw new ValidationError('class_id must be a valid UUID');
+  }
+  if (!uuidSchema.safeParse(academicYearId).success) {
+    throw new ValidationError('academic_year_id must be a valid UUID');
+  }
 
-  const months = monthsStr.split(',');
+  const months = monthsStr
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  if (months.length === 0 || months.length > 24) {
+    throw new ValidationError('months must contain between 1 and 24 dates');
+  }
+  try {
+    months.forEach(getCalendarMonthPeriod);
+  } catch (err) {
+    throw new ValidationError(err instanceof Error ? err.message : 'Invalid months format');
+  }
+
   const data = await financeService.getTuitionMatrix(classId, academicYearId, months);
 
   return apiSuccess(data);

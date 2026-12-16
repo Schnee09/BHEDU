@@ -1,6 +1,6 @@
 import { apiSuccess, createApiHandler, createGetHandler } from '@/lib/api';
 import { ValidationError } from '@/lib/api/errors';
-import { studentTuitionDiscountSchema } from '@/lib/schemas';
+import { studentTuitionDiscountSchema, uuidSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase/server';
 
 export const GET = createGetHandler({ permission: 'finance.view' }, async ({ searchParams }) => {
@@ -8,8 +8,14 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
   const classId = searchParams.get('class_id');
   const studentId = searchParams.get('student_id');
 
-  if (!academicYearId) {
-    throw new ValidationError('academic_year_id is required');
+  if (!academicYearId || !uuidSchema.safeParse(academicYearId).success) {
+    throw new ValidationError('academic_year_id must be a valid UUID');
+  }
+  if (classId && !uuidSchema.safeParse(classId).success) {
+    throw new ValidationError('class_id must be a valid UUID');
+  }
+  if (studentId && !uuidSchema.safeParse(studentId).success) {
+    throw new ValidationError('student_id must be a valid UUID');
   }
 
   let query = createServiceClient()

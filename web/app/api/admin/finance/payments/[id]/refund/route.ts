@@ -1,14 +1,16 @@
 import { apiSuccess, createApiHandler } from '@/lib/api';
 import { ValidationError } from '@/lib/api/errors';
 import { FinanceRepository } from '@/lib/repositories/FinanceRepository';
-import { refundPaymentSchema } from '@/lib/schemas';
+import { refundPaymentSchema, uuidSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase/server';
 
 export const POST = createApiHandler(
   { permission: 'finance.refund', bodySchema: refundPaymentSchema },
   async ({ body, params, user, request }) => {
     const paymentId = params.id;
-    if (!paymentId) throw new ValidationError('payment id is required');
+    if (!paymentId || !uuidSchema.safeParse(paymentId).success) {
+      throw new ValidationError('payment id must be a valid UUID');
+    }
     const idempotencyKey = body.idempotency_key || request.headers.get('idempotency-key') || null;
 
     const repository = new FinanceRepository(createServiceClient());

@@ -1,13 +1,25 @@
 import { apiSuccess, createGetHandler } from '@/lib/api';
-import { NotFoundError } from '@/lib/api/errors';
+import { NotFoundError, ValidationError } from '@/lib/api/errors';
+import { uuidSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase/server';
 
 export const GET = createGetHandler<{ id: string }>(
   { permission: 'finance.view' },
   async ({ params, searchParams }) => {
+    if (!params.id || !uuidSchema.safeParse(params.id).success) {
+      throw new ValidationError('transaction id must be a valid UUID');
+    }
+
     const supabase = createServiceClient();
     const studentId = searchParams.get('student_id');
+    if (studentId && !uuidSchema.safeParse(studentId).success) {
+      throw new ValidationError('student_id must be a valid UUID');
+    }
     const search = searchParams.get('search')?.trim().slice(0, 80) || '';
+    const safeSearch = search
+      .replace(/[%_,().*\\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
 
     const { data: transaction, error: transactionError } = await supabase
       .from('bank_statement_transactions')
@@ -24,8 +36,7 @@ export const GET = createGetHandler<{ id: string }>(
       .order('full_name')
       .limit(20);
     if (studentId) studentQuery = studentQuery.eq('id', studentId);
-    else if (search) {
-      const safeSearch = search.replace(/[%_,()]/g, ' ').trim();
+    else if (safeSearch) {
       studentQuery = studentQuery.or(
         `full_name.ilike.%${safeSearch}%,student_code.ilike.%${safeSearch}%`
       );

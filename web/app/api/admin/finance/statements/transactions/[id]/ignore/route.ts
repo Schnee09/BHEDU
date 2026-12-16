@@ -1,12 +1,14 @@
 import { apiSuccess, createApiHandler } from '@/lib/api';
 import { ConflictError, ValidationError } from '@/lib/api/errors';
-import { ignoreBankTransactionSchema } from '@/lib/schemas/requests/finance';
+import { ignoreBankTransactionSchema, uuidSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase/server';
 
 export const POST = createApiHandler(
   { permission: 'finance.manage', bodySchema: ignoreBankTransactionSchema },
   async ({ params, body, user }) => {
-    if (!params.id) throw new ValidationError('Thiếu mã giao dịch ngân hàng');
+    if (!params.id || !uuidSchema.safeParse(params.id).success) {
+      throw new ValidationError('Thiếu mã giao dịch ngân hàng hợp lệ');
+    }
 
     const { data, error } = await createServiceClient()
       .from('bank_statement_transactions')

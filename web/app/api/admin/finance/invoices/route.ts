@@ -6,7 +6,7 @@
 
 import { apiPaginated, apiSuccess, createApiHandler, createGetHandler } from '@/lib/api';
 import { financeService } from '@/lib/services';
-import { createInvoiceSchema } from '@/lib/schemas';
+import { createInvoiceSchema, uuidSchema } from '@/lib/schemas';
 import { ValidationError } from '@/lib/api/errors';
 
 export const GET = createGetHandler({ permission: 'finance.view' }, async ({ searchParams }) => {
@@ -22,6 +22,12 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new ValidationError('limit must be an integer between 1 and 100');
+  }
+  if (classId && !uuidSchema.safeParse(classId).success) {
+    throw new ValidationError('class_id must be a valid UUID');
+  }
+  if (academicYearId && !uuidSchema.safeParse(academicYearId).success) {
+    throw new ValidationError('academic_year_id must be a valid UUID');
   }
   if (month && !/^\d{4}-(0[1-9]|1[0-2])(?:-\d{2})?$/.test(month)) {
     throw new ValidationError('month must use YYYY-MM or YYYY-MM-DD format');

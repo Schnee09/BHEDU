@@ -230,7 +230,7 @@ describe('FinanceRepository atomic operations', () => {
 
 function createInvoiceQuery() {
   const query: Record<string, jest.Mock> = {};
-  for (const method of ['select', 'eq', 'gte', 'lt', 'or', 'order']) {
+  for (const method of ['select', 'eq', 'gte', 'lt', 'or', 'ilike', 'order']) {
     query[method] = jest.fn().mockReturnValue(query);
   }
   query.range = jest.fn().mockResolvedValue({ data: [], error: null, count: 0 });
@@ -257,5 +257,77 @@ describe('FinanceRepository invoice filters', () => {
 
     expect(invoiceQuery.gte).toHaveBeenCalledWith('issue_date', '2026-12-01');
     expect(invoiceQuery.lt).toHaveBeenCalledWith('issue_date', '2027-01-01');
+  });
+
+  it('sanitizes search terms and resolves matching students before filtering invoices', async () => {
+    const invoiceQuery = createInvoiceQuery();
+    const profileQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      or: jest.fn(),
+      limit: jest.fn(),
+    };
+    profileQuery.select.mockReturnValue(profileQuery);
+    profileQuery.eq.mockReturnValue(profileQuery);
+    profileQuery.or.mockReturnValue(profileQuery);
+    profileQuery.limit.mockResolvedValue({ data: [{ id: 'student-1' }], error: null });
+
+    const supabase = {
+      from: jest.fn((table: string) => {
+        if (table === 'invoices') return invoiceQuery;
+        if (table === 'profiles') return profileQuery;
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    };
+
+    await new FinanceRepository(supabase as never).findInvoices({ search: 'An, (HS01)%_' });
+
+    expect(profileQuery.or).toHaveBeenCalledWith(
+      'full_name.ilike.%An HS01%,student_code.ilike.%An HS01%'
+    );
+    expect(invoiceQuery.or).toHaveBeenCalledWith(
+      'invoice_number.ilike.%An HS01%,student_id.in.(student-1)'
+    );
+  });
+
+  it('skips search filter when input only contains PostgREST metacharacters', async () => {
+    const invoiceQuery = createInvoiceQuery();
+    const supabase = { from: jest.fn().mockReturnValue(invoiceQuery) };
+
+    await new FinanceRepository(supabase as never).findInvoices({ search: '%_,().*' });
+
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    expect(invoiceQuery.or).not.toHaveBeenCalled();
+    expect(invoiceQuery.ilike).not.toHaveBeenCalled();
+  });
+
+  it('excludes cancelled invoices from overview counts and totals', async () => {
+    const overviewQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+    };
+    overviewQuery.select.mockReturnValue(overviewQuery);
+    overviewQuery.eq.mockResolvedValue({
+      data: [
+        { total_amount: 1_000_000, paid_amount: 1_000_000, status: 'paid' },
+        { total_amount: 800_000, paid_amount: 0, status: 'pending' },
+        { total_amount: 1_200_000, paid_amount: 0, status: 'cancelled' },
+      ],
+      error: null,
+    });
+    const supabase = { from: jest.fn().mockReturnValue(overviewQuery) };
+
+    const overview = await new FinanceRepository(supabase as never).getOverviewStats('year-1');
+
+    expect(overview).toEqual({
+      totalInvoiced: 1_800_000,
+      totalPaid: 1_000_000,
+      totalDebt: 800_000,
+      paymentRate: 55.56,
+      totalInvoicesCount: 2,
+      paidInvoicesCount: 1,
+      pendingInvoicesCount: 1,
+      overdueInvoicesCount: 0,
+    });
   });
 });
