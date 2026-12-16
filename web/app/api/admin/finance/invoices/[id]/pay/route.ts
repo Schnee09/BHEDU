@@ -13,12 +13,14 @@ export const POST = createApiHandler(
     permission: 'finance.manage',
     bodySchema: recordPaymentSchema.omit({ student_id: true }), // student_id is fetched from invoice
   },
-  async ({ body, params }) => {
+  async ({ body, params, user, request }) => {
     const { id: invoiceId } = params;
 
     if (!invoiceId) {
       throw new ValidationError('invoice id is required');
     }
+
+    const idempotencyKey = body.idempotency_key || request.headers.get('idempotency-key') || null;
 
     const payment = await financeService.payInvoice(invoiceId, {
       payment_method_id: body.payment_method_id,
@@ -26,6 +28,8 @@ export const POST = createApiHandler(
       reference_number: body.reference_number,
       payment_date: body.payment_date,
       notes: body.notes,
+      received_by: user.id,
+      idempotency_key: idempotencyKey,
     });
 
     return apiSuccess(payment, { _status: 201 });

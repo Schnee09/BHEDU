@@ -6,6 +6,18 @@
 import { z } from 'zod';
 import { uuidSchema, dateStringSchema } from '../common';
 
+const currencyAmountSchema = (label: string) =>
+  z
+    .number()
+    .finite(`${label} must be a valid number`)
+    .positive(`${label} must be positive`)
+    .refine(
+      (value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6,
+      `${label} must have at most 2 decimal places`
+    );
+
+const idempotencyKeySchema = z.string().trim().min(1).max(128).optional().nullable();
+
 // Schema for invoice line item
 export const createInvoiceItemSchema = z.object({
   fee_type_id: uuidSchema.optional().nullable(),
@@ -39,11 +51,12 @@ export const bulkGenerateInvoicesSchema = z.object({
 export const recordPaymentSchema = z.object({
   student_id: uuidSchema,
   invoice_id: uuidSchema.optional().nullable(),
-  amount: z.number().positive('Payment amount must be positive'),
+  amount: currencyAmountSchema('Payment amount'),
   payment_method_id: uuidSchema,
   reference_number: z.string().max(100).optional().nullable(),
   payment_date: dateStringSchema.optional(),
   notes: z.string().max(500).optional().nullable(),
+  idempotency_key: idempotencyKeySchema,
 });
 
 export const receiveStudentPaymentSchema = recordPaymentSchema
@@ -53,7 +66,7 @@ export const receiveStudentPaymentSchema = recordPaymentSchema
       .array(
         z.object({
           invoice_id: uuidSchema,
-          amount: z.number().positive('Allocation amount must be positive'),
+          amount: currencyAmountSchema('Allocation amount'),
         })
       )
       .max(100, 'At most 100 allocations are allowed')
@@ -62,9 +75,9 @@ export const receiveStudentPaymentSchema = recordPaymentSchema
   })
   .superRefine((value, context) => {
     const seen = new Set<string>();
-    let allocated = 0;
+    let allocatedCents = 0;
     value.allocations.forEach((allocation, index) => {
-      allocated += allocation.amount;
+      allocatedCents += Math.round(allocation.amount * 100);
       if (seen.has(allocation.invoice_id)) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
@@ -74,7 +87,7 @@ export const receiveStudentPaymentSchema = recordPaymentSchema
       }
       seen.add(allocation.invoice_id);
     });
-    if (allocated > value.amount) {
+    if (allocatedCents > Math.round(value.amount * 100)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Allocated amount cannot exceed payment amount',
@@ -88,7 +101,7 @@ export const allocatePaymentSchema = z.object({
     .array(
       z.object({
         invoice_id: uuidSchema,
-        amount: z.number().positive('Allocation amount must be positive'),
+        amount: currencyAmountSchema('Allocation amount'),
       })
     )
     .min(1, 'At least one allocation is required')
@@ -106,6 +119,7 @@ export const allocatePaymentSchema = z.object({
         seen.add(allocation.invoice_id);
       });
     }),
+  idempotency_key: idempotencyKeySchema,
 });
 
 export const confirmBankTransactionSchema = z.object({
@@ -200,8 +214,9 @@ export const studentTuitionDiscountSchema = z
   });
 
 export const refundPaymentSchema = z.object({
-  amount: z.number().positive('Refund amount must be positive'),
+  amount: currencyAmountSchema('Refund amount'),
   reason: z.string().trim().min(3, 'Refund reason must contain at least 3 characters').max(500),
+  idempotency_key: idempotencyKeySchema,
 });
 
 export const cancelInvoiceSchema = z.object({

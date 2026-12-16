@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import Icons from '@/components/ui/Icons';
 import { Button } from '@/components/ui';
@@ -96,6 +96,12 @@ function FinanceDashboardContent() {
   const canManage = can('finance.manage');
   const canRefund = can('finance.refund');
   const mounted = useIsClient();
+  const payIdempotencyKeyRef = useRef<string | null>(null);
+  const refundIdempotencyKeyRef = useRef<string | null>(null);
+  const createIdempotencyKey = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `fin-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const [selectedYearOverride, setSelectedYear] = useState('');
   const [activeTab, setActiveTab] = useState<
     'overview' | 'invoices' | 'payments' | 'reconciliation'
@@ -263,6 +269,7 @@ function FinanceDashboardContent() {
   const handleOpenPayModal = (invoice: Invoice) => {
     if (!canManage) return;
 
+    payIdempotencyKeyRef.current = null;
     setSelectedInvoice(invoice);
     setPayAmount(String(invoice.total_amount - invoice.paid_amount));
     setPayMethod('');
@@ -273,24 +280,34 @@ function FinanceDashboardContent() {
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canManage) return;
+    if (!canManage || isSubmittingPay) return;
     if (!selectedInvoice || !payAmount || !payMethod) return;
+
+    if (!payIdempotencyKeyRef.current) {
+      payIdempotencyKeyRef.current = createIdempotencyKey();
+    }
+    const idempotencyKey = payIdempotencyKeyRef.current;
 
     setIsSubmittingPay(true);
     try {
       const res = await fetch(`/api/admin/finance/invoices/${selectedInvoice.id}/pay`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
           amount: Number(payAmount),
           payment_method_id: payMethod,
           reference_number: payRef || null,
           notes: payNotes || null,
+          idempotency_key: idempotencyKey,
         }),
       });
 
       const data = await res.json();
       if (data.success) {
+        payIdempotencyKeyRef.current = null;
         alert('Ghi nhận thanh toán hóa đơn thành công!');
         setShowPayModal(false);
         setSelectedInvoice(null);
@@ -309,6 +326,7 @@ function FinanceDashboardContent() {
   const handleOpenRefund = (payment: PaymentRecord) => {
     if (!canRefund) return;
 
+    refundIdempotencyKeyRef.current = null;
     setRefundPayment(payment);
     setRefundAmount(String(Number(payment.amount) - Number(payment.refunded_amount || 0)));
     setRefundReason('');
@@ -316,16 +334,29 @@ function FinanceDashboardContent() {
 
   const handleRefund = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!refundPayment) return;
+    if (!refundPayment || isSubmittingRefund) return;
+    if (!refundIdempotencyKeyRef.current) {
+      refundIdempotencyKeyRef.current = createIdempotencyKey();
+    }
+    const idempotencyKey = refundIdempotencyKeyRef.current;
+
     setIsSubmittingRefund(true);
     try {
       const response = await fetch(`/api/admin/finance/payments/${refundPayment.id}/refund`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: Number(refundAmount), reason: refundReason }),
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify({
+          amount: Number(refundAmount),
+          reason: refundReason,
+          idempotency_key: idempotencyKey,
+        }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Không thể hoàn tiền');
+      refundIdempotencyKeyRef.current = null;
       setRefundPayment(null);
       refreshAll();
     } catch (error) {

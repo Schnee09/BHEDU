@@ -139,4 +139,34 @@ describe('finance configuration schemas', () => {
       }).success
     ).toBe(false);
   });
+
+  it('handles decimal precision cleanly and rejects more than 2 decimal places', () => {
+    expect(
+      receiveStudentPaymentSchema.safeParse({
+        student_id: ids.student_id,
+        amount: 0.3,
+        payment_method_id: '44444444-4444-4444-8444-444444444444',
+        idempotency_key: 'idem-dec-1',
+        allocations: [
+          { invoice_id: '55555555-5555-4555-8555-555555555555', amount: 0.1 },
+          { invoice_id: '66666666-6666-4666-8666-666666666666', amount: 0.2 },
+        ],
+      }).success
+    ).toBe(true);
+
+    expect(
+      receiveStudentPaymentSchema.safeParse({
+        student_id: ids.student_id,
+        amount: 100.005,
+        payment_method_id: '44444444-4444-4444-8444-444444444444',
+      }).success
+    ).toBe(false);
+
+    expect(
+      refundPaymentSchema.safeParse({
+        amount: 50.123,
+        reason: 'Hoàn tiền lẻ',
+      }).success
+    ).toBe(false);
+  });
 });

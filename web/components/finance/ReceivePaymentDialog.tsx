@@ -1,9 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Banknote, Search, WandSparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useFetch } from '@/hooks/useFetch';
+
+function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 type Invoice = {
   id: string;
@@ -40,6 +47,10 @@ export default function ReceivePaymentDialog({
   const [notes, setNotes] = useState('');
   const [allocations, setAllocations] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const resetIdempotencyKey = () => {
+    idempotencyKeyRef.current = null;
+  };
 
   const query = new URLSearchParams({
     academic_year_id: academicYearId,
@@ -73,22 +84,31 @@ export default function ReceivePaymentDialog({
         remaining -= value;
       });
     setAllocations(next);
+    resetIdempotencyKey();
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!studentId || received <= 0 || !methodId || allocated > received) return;
+    if (saving || !studentId || received <= 0 || !methodId || allocated > received) return;
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createIdempotencyKey();
+    }
+    const idempotencyKey = idempotencyKeyRef.current;
     setSaving(true);
     try {
       const response = await fetch('/api/admin/finance/payments', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
           student_id: studentId,
           amount: received,
           payment_method_id: methodId,
           reference_number: reference || null,
           notes: notes || null,
+          idempotency_key: idempotencyKey,
           allocations: Object.entries(allocations)
             .filter(([, value]) => value > 0)
             .map(([invoice_id, value]) => ({ invoice_id, amount: value })),
@@ -96,6 +116,7 @@ export default function ReceivePaymentDialog({
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Không thể ghi nhận');
+      resetIdempotencyKey();
       onSuccess();
       onClose();
     } catch (error) {
@@ -106,7 +127,15 @@ export default function ReceivePaymentDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!value) {
+          resetIdempotencyKey();
+          onClose();
+        }
+      }}
+    >
       <DialogContent className="max-w-3xl gap-5">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-black text-stone-900 dark:text-white">
@@ -135,6 +164,7 @@ export default function ReceivePaymentDialog({
               onChange={(e) => {
                 setStudentId(e.target.value);
                 setAllocations({});
+                resetIdempotencyKey();
               }}
               className="mt-2 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm dark:border-stone-700 dark:bg-stone-900"
               required
@@ -155,7 +185,10 @@ export default function ReceivePaymentDialog({
                 type="number"
                 min="1"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  resetIdempotencyKey();
+                }}
                 className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 text-base font-bold dark:border-stone-700 dark:bg-stone-900"
                 required
               />
@@ -164,7 +197,10 @@ export default function ReceivePaymentDialog({
               Hình thức thanh toán
               <select
                 value={methodId}
-                onChange={(e) => setMethodId(e.target.value)}
+                onChange={(e) => {
+                  setMethodId(e.target.value);
+                  resetIdempotencyKey();
+                }}
                 className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm dark:border-stone-700 dark:bg-stone-900"
                 required
               >
@@ -211,12 +247,13 @@ export default function ReceivePaymentDialog({
                         min="0"
                         max={outstanding}
                         value={allocations[invoice.id] || ''}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setAllocations((prev) => ({
                             ...prev,
                             [invoice.id]: Number(e.target.value) || 0,
-                          }))
-                        }
+                          }));
+                          resetIdempotencyKey();
+                        }}
                         className="rounded-lg border border-stone-200 px-2.5 py-2 text-right text-sm font-bold dark:border-stone-700 dark:bg-stone-900"
                       />
                     </label>

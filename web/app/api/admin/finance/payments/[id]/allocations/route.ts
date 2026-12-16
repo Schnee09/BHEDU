@@ -6,10 +6,13 @@ import { createServiceClient } from '@/lib/supabase/server';
 
 export const POST = createApiHandler(
   { permission: 'finance.manage', bodySchema: allocatePaymentSchema },
-  async ({ body, params }) => {
+  async ({ body, params, request }) => {
     const paymentId = params.id;
     if (!paymentId) throw new ValidationError('payment id is required');
+    const idempotencyKey = body.idempotency_key || request.headers.get('idempotency-key') || null;
     const repository = new FinanceRepository(createServiceClient());
-    return apiSuccess(await repository.allocateStudentPayment(paymentId, body.allocations));
+    return apiSuccess(
+      await repository.allocateStudentPayment(paymentId, body.allocations, idempotencyKey)
+    );
   }
 );

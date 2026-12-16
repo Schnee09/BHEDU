@@ -8,6 +8,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { BaseRepository, PaginatedResult } from './base';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+import { ConflictError, ValidationError } from '@/lib/api/errors';
 
 export interface Invoice {
   id: string;
@@ -46,12 +47,27 @@ export interface Payment {
   payment_date: string;
   received_by: string | null;
   notes: string | null;
+  refunded_amount?: number;
+  idempotency_key?: string | null;
   status: 'pending' | 'received' | 'verified' | 'cancelled' | 'completed' | 'failed' | 'refunded';
   created_at: string;
   updated_at: string;
   payment_method?: {
     name: string;
   };
+}
+
+export interface PaymentRefund {
+  id: string;
+  refund_number: string;
+  payment_id: string;
+  invoice_id: string | null;
+  amount: number;
+  reason: string;
+  refunded_by: string | null;
+  refunded_at: string;
+  idempotency_key?: string | null;
+  created_at: string;
 }
 
 export interface StudentAccount {
@@ -104,6 +120,52 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
         error.message?.includes('schema cache') ||
         error.message?.includes('does not exist'))
     );
+  }
+
+  private isValidCurrencyAmount(amount: number): boolean {
+    return (
+      Number.isFinite(amount) &&
+      amount > 0 &&
+      Math.abs(Math.round(amount * 100) - amount * 100) < 1e-6
+    );
+  }
+
+  private throwRpcError(action: string, error: { code?: string; message?: string } | null): never {
+    if (error?.code === '23505') {
+      throw new ConflictError(error.message || `${action} conflicted with an existing record`);
+    }
+    if (
+      error?.code === 'P0001' ||
+      error?.code === '23514' ||
+      error?.code === '22P02' ||
+      error?.code === '22003'
+    ) {
+      throw new ValidationError(error.message || `${action} failed validation`);
+    }
+    throw new Error(`${action}: ${error?.message || 'No data returned'}`);
+  }
+
+  private validateAllocations(allocations: Array<{ invoice_id: string; amount: number }>): number {
+    const seen = new Set<string>();
+    let totalCents = 0;
+
+    for (const allocation of allocations) {
+      if (!allocation.invoice_id) {
+        throw new ValidationError('Allocation invoice_id is required');
+      }
+      if (seen.has(allocation.invoice_id)) {
+        throw new ValidationError(`Duplicate invoice allocation: ${allocation.invoice_id}`);
+      }
+      if (!this.isValidCurrencyAmount(allocation.amount)) {
+        throw new ValidationError(
+          'Allocation amount must be positive with at most 2 decimal places'
+        );
+      }
+      seen.add(allocation.invoice_id);
+      totalCents += Math.round(allocation.amount * 100);
+    }
+
+    return totalCents;
   }
 
   /**
@@ -302,7 +364,7 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
   }
 
   /**
-   * Record a payment, allocate it to an invoice, and update totals
+   * Record a payment, allocate it to an invoice, and update totals atomically
    */
   async recordInvoicePayment(paymentInput: {
     student_id: string;
@@ -313,98 +375,27 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
     payment_date?: string;
     notes?: string | null;
     received_by?: string | null;
+    idempotency_key?: string | null;
   }): Promise<Payment> {
-    if (typeof (this.supabase as any).rpc === 'function') {
-      const { data, error } = await this.supabase.rpc('record_invoice_payment_atomic', {
-        p_invoice_id: paymentInput.invoice_id,
-        p_amount: paymentInput.amount,
-        p_payment_method_id: paymentInput.payment_method_id,
-        p_reference_number: paymentInput.reference_number || null,
-        p_payment_date: paymentInput.payment_date || null,
-        p_received_by: paymentInput.received_by || null,
-        p_notes: paymentInput.notes || null,
-      });
-
-      const payment = Array.isArray(data) ? data[0] : data;
-      if (!error && payment) {
-        return payment as Payment;
-      }
-      if (!this.isMissingRpc(error)) {
-        throw new Error(`Failed to record invoice payment: ${error?.message}`);
-      }
+    if (!this.isValidCurrencyAmount(paymentInput.amount)) {
+      throw new ValidationError('Payment amount must be positive with at most 2 decimal places');
     }
 
-    // 1. Verify invoice exists
-    const { data: invoice, error: invoiceFetchError } = await this.supabase
-      .from('invoices')
-      .select('*')
-      .eq('id', paymentInput.invoice_id)
-      .single();
-
-    if (invoiceFetchError || !invoice) {
-      throw new Error(`Invoice not found: ${invoiceFetchError?.message || 'Invalid ID'}`);
-    }
-
-    // 2. Record payment
-    const { data: payment, error: paymentError } = await this.supabase
-      .from('payments')
-      .insert({
-        student_id: paymentInput.student_id,
-        invoice_id: paymentInput.invoice_id,
-        payment_method_id: paymentInput.payment_method_id,
-        amount: paymentInput.amount,
-        reference_number: paymentInput.reference_number || null,
-        payment_date: paymentInput.payment_date || getCurrentDateOnly(),
-        received_by: paymentInput.received_by || null,
-        notes: paymentInput.notes || null,
-        status: 'completed',
-      })
-      .select()
-      .single();
-
-    if (paymentError) {
-      throw new Error(`Failed to record payment: ${paymentError.message}`);
-    }
-
-    // 3. Record allocation
-    await this.supabase.from('payment_allocations').insert({
-      payment_id: payment.id,
-      invoice_id: paymentInput.invoice_id,
-      amount: paymentInput.amount,
+    const { data, error } = await this.supabase.rpc('record_invoice_payment_atomic', {
+      p_invoice_id: paymentInput.invoice_id,
+      p_amount: paymentInput.amount,
+      p_payment_method_id: paymentInput.payment_method_id,
+      p_reference_number: paymentInput.reference_number || null,
+      p_payment_date: paymentInput.payment_date || null,
+      p_received_by: paymentInput.received_by || null,
+      p_notes: paymentInput.notes || null,
+      p_student_id: paymentInput.student_id,
+      p_idempotency_key: paymentInput.idempotency_key?.trim() || null,
     });
 
-    // 4. Update invoice status & paid amount
-    const newPaidAmount = Number(invoice.paid_amount) + paymentInput.amount;
-    const isPaid = newPaidAmount >= Number(invoice.total_amount);
-    const invoiceStatus = isPaid ? 'paid' : 'partial';
-
-    await this.supabase
-      .from('invoices')
-      .update({
-        paid_amount: newPaidAmount,
-        status: invoiceStatus,
-      })
-      .eq('id', invoice.id);
-
-    // 5. Update student account
-    const { data: account } = await this.supabase
-      .from('student_accounts')
-      .select('*')
-      .eq('student_id', paymentInput.student_id)
-      .eq('academic_year_id', invoice.academic_year_id)
-      .maybeSingle();
-
-    if (account) {
-      const newTotalPaid = Number(account.total_paid) + paymentInput.amount;
-      const newBalance = Math.max(0, Number(account.balance) - paymentInput.amount);
-
-      await this.supabase
-        .from('student_accounts')
-        .update({
-          total_paid: newTotalPaid,
-          balance: newBalance,
-        })
-        .eq('id', account.id);
+    const payment = Array.isArray(data) ? data[0] : data;
+    if (error || !payment) {
+      this.throwRpcError('Failed to record invoice payment', error);
     }
 
     return payment as Payment;
@@ -419,38 +410,87 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
     payment_date?: string;
     notes?: string | null;
     received_by?: string | null;
+    idempotency_key?: string | null;
   }): Promise<Payment> {
+    if (!this.isValidCurrencyAmount(paymentInput.amount)) {
+      throw new ValidationError('Payment amount must be positive with at most 2 decimal places');
+    }
+
+    const allocations = paymentInput.allocations || [];
+    const allocatedCents = this.validateAllocations(allocations);
+    if (allocatedCents > Math.round(paymentInput.amount * 100)) {
+      throw new ValidationError('Allocated amount cannot exceed payment amount');
+    }
+
     const { data, error } = await this.supabase.rpc('record_student_payment_atomic', {
       p_student_id: paymentInput.student_id,
       p_amount: paymentInput.amount,
       p_payment_method_id: paymentInput.payment_method_id,
-      p_allocations: paymentInput.allocations || [],
+      p_allocations: allocations,
       p_reference_number: paymentInput.reference_number || null,
       p_payment_date: paymentInput.payment_date || null,
       p_received_by: paymentInput.received_by || null,
       p_notes: paymentInput.notes || null,
+      p_idempotency_key: paymentInput.idempotency_key?.trim() || null,
     });
 
     const payment = Array.isArray(data) ? data[0] : data;
     if (error || !payment) {
-      throw new Error(`Failed to record student payment: ${error?.message || 'No data returned'}`);
+      this.throwRpcError('Failed to record student payment', error);
     }
     return payment as Payment;
   }
 
   async allocateStudentPayment(
     paymentId: string,
-    allocations: Array<{ invoice_id: string; amount: number }>
+    allocations: Array<{ invoice_id: string; amount: number }>,
+    idempotencyKey?: string | null
   ): Promise<Payment> {
+    if (!allocations || allocations.length === 0) {
+      throw new ValidationError('At least one allocation is required');
+    }
+    this.validateAllocations(allocations);
+
     const { data, error } = await this.supabase.rpc('allocate_student_payment_atomic', {
       p_payment_id: paymentId,
       p_allocations: allocations,
+      p_idempotency_key: idempotencyKey?.trim() || null,
     });
     const payment = Array.isArray(data) ? data[0] : data;
     if (error || !payment) {
-      throw new Error(`Failed to allocate payment: ${error?.message || 'No data returned'}`);
+      this.throwRpcError('Failed to allocate payment', error);
     }
     return payment as Payment;
+  }
+
+  async refundPayment(input: {
+    payment_id: string;
+    amount: number;
+    reason: string;
+    refunded_by?: string | null;
+    idempotency_key?: string | null;
+  }): Promise<PaymentRefund> {
+    if (!this.isValidCurrencyAmount(input.amount)) {
+      throw new ValidationError('Refund amount must be positive with at most 2 decimal places');
+    }
+    const trimmedReason = input.reason.trim();
+    if (trimmedReason.length < 3) {
+      throw new ValidationError('Refund reason must contain at least 3 characters');
+    }
+
+    const { data, error } = await this.supabase.rpc('refund_payment_atomic', {
+      p_payment_id: input.payment_id,
+      p_amount: input.amount,
+      p_reason: trimmedReason,
+      p_refunded_by: input.refunded_by || null,
+      p_idempotency_key: input.idempotency_key?.trim() || null,
+    });
+
+    const refund = Array.isArray(data) ? data[0] : data;
+    if (error || !refund) {
+      this.throwRpcError('Failed to refund payment', error);
+    }
+    return refund as PaymentRefund;
   }
 
   /**

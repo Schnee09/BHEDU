@@ -57,11 +57,13 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
 
 export const POST = createApiHandler(
   { permission: 'finance.manage', bodySchema: receiveStudentPaymentSchema },
-  async ({ body, user }) => {
+  async ({ body, user, request }) => {
+    const idempotencyKey = body.idempotency_key || request.headers.get('idempotency-key') || null;
     const repository = new FinanceRepository(createServiceClient());
     const payment = await repository.receiveStudentPayment({
       ...body,
       received_by: user.id,
+      idempotency_key: idempotencyKey,
     });
     return apiSuccess(payment, { _status: 201 });
   }

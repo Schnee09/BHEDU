@@ -82,6 +82,7 @@ export class FinanceService {
       payment_date?: string;
       notes?: string | null;
       received_by?: string | null;
+      idempotency_key?: string | null;
     }
   ): Promise<Payment> {
     const { data: invoice, error } = await this.supabase
@@ -103,6 +104,7 @@ export class FinanceService {
       payment_date: paymentData.payment_date,
       received_by: paymentData.received_by || null,
       notes: paymentData.notes || null,
+      idempotency_key: paymentData.idempotency_key || null,
     });
   }
 
