@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import {
   MoreVertical,
   KeyRound,
@@ -286,9 +287,12 @@ export function UserTable({
                           )}
                         >
                           {user.photo_url ? (
-                            <img
+                            <Image
                               src={user.photo_url}
                               alt={user.full_name}
+                              width={36}
+                              height={36}
+                              unoptimized
                               className="w-full h-full object-cover"
                             />
                           ) : (

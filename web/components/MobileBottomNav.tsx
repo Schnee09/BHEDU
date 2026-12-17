@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Home,
@@ -290,9 +291,12 @@ export default function MobileBottomNav() {
               )}
             >
               {avatarSrc && !imgError ? (
-                <img
+                <Image
                   src={avatarSrc}
                   alt={profile?.full_name || 'Ảnh đại diện'}
+                  width={44}
+                  height={44}
+                  unoptimized
                   onError={() => setImgError(true)}
                   className="w-full h-full object-cover rounded-2xl"
                 />

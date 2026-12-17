@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   User,
   Settings,
@@ -128,9 +129,12 @@ export function UserMenu({
             )}
           >
             {avatarSrc && !imgError ? (
-              <img
+              <Image
                 src={avatarSrc}
                 alt={profile?.full_name || 'User avatar'}
+                width={32}
+                height={32}
+                unoptimized
                 onError={() => setImgError(true)}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover rounded-xl"
@@ -190,9 +194,12 @@ export function UserMenu({
                   )}
                 >
                   {avatarSrc && !imgError ? (
-                    <img
+                    <Image
                       src={avatarSrc}
                       alt={profile?.full_name || 'User avatar'}
+                      width={40}
+                      height={40}
+                      unoptimized
                       onError={() => setImgError(true)}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover rounded-2xl"

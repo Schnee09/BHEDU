@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { AssignmentCategory, Assignment } from '@/lib/services/gradeService';
 import { apiFetch } from '@/lib/api/client';
 import PageGuard from '@/components/PageGuard';
@@ -19,6 +20,7 @@ export default function AssignmentManagementPageGuarded() {
 }
 
 function AssignmentManagementPage() {
+  const router = useRouter();
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [categories, setCategories] = useState<AssignmentCategory[]>([]);
@@ -373,7 +375,7 @@ function AssignmentManagementPage() {
                               <button
                                 className="px-3 py-1 text-sm bg-green-100 text-green-700 rounded hover:bg-green-200"
                                 onClick={() => {
-                                  window.location.href = `/admin/grades/entry?assignmentId=${assignment.id}`;
+                                  router.push(`/admin/grades/entry?assignmentId=${assignment.id}`);
                                 }}
                               >
                                 Enter Grades

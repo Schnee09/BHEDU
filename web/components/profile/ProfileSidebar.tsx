@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useCallback } from 'react';
+import Image from 'next/image';
 import { motion, useMotionValue, useSpring, useTransform, AnimatePresence } from 'framer-motion';
 import { getRoleBadgeClass, getRoleLabel, getRoleAvatarGradient } from '@/lib/role-utils';
 import { cn } from '@/lib/utils';
@@ -332,9 +333,12 @@ export default function ProfileSidebar({ profile, refreshProfile }: ProfileSideb
         >
           <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-md ring-2 ring-white dark:ring-stone-800 ring-offset-1 ring-offset-stone-50 dark:ring-offset-stone-950">
             {(previewUrl || avatarSrc) && !imgError ? (
-              <img
-                src={previewUrl || avatarSrc || undefined}
+              <Image
+                src={previewUrl || avatarSrc || ''}
                 alt={profile?.full_name || 'Ảnh đại diện'}
+                width={80}
+                height={80}
+                unoptimized
                 onError={() => setImgError(true)}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"

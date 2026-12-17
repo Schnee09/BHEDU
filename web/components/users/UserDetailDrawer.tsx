@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import {
   X,
   User,
@@ -181,9 +182,12 @@ export function UserDetailDrawer({
                 )}
               >
                 {user.photo_url ? (
-                  <img
+                  <Image
                     src={user.photo_url}
                     alt={user.full_name}
+                    width={56}
+                    height={56}
+                    unoptimized
                     className="w-full h-full object-cover"
                   />
                 ) : (

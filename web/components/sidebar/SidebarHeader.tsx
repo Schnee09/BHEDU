@@ -122,9 +122,12 @@ export const SidebarHeader = memo(function SidebarHeader({
           )}
         >
           {avatarSrc && !imgError ? (
-            <img
+            <Image
               src={avatarSrc}
               alt={profile.full_name || 'User avatar'}
+              width={40}
+              height={40}
+              unoptimized
               onError={() => setImgError(true)}
               className="w-full h-full object-cover rounded-xl"
             />

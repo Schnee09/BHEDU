@@ -65,7 +65,15 @@ function LoadingSkeleton() {
 /**
  * Access denied UI component
  */
-function AccessDenied({ message, onBack }: { message: string; onBack: () => void }) {
+function AccessDenied({
+  message,
+  onBack,
+  onHome,
+}: {
+  message: string;
+  onBack: () => void;
+  onHome: () => void;
+}) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] p-8">
       <div className="text-center max-w-md">
@@ -85,11 +93,7 @@ function AccessDenied({ message, onBack }: { message: string; onBack: () => void
           <Button variant="outline" onClick={onBack} leftIcon={<Icons.Back className="w-4 h-4" />}>
             Quay lại
           </Button>
-          <Button
-            variant="primary"
-            onClick={() => (window.location.href = '/dashboard')}
-            leftIcon={<Icons.Home className="w-4 h-4" />}
-          >
+          <Button variant="primary" onClick={onHome} leftIcon={<Icons.Home className="w-4 h-4" />}>
             Về trang chủ
           </Button>
         </div>
@@ -122,7 +126,13 @@ export default function PageGuard({
 
   // Access denied
   if (!hasAccess) {
-    return <AccessDenied message={deniedMessage} onBack={() => router.back()} />;
+    return (
+      <AccessDenied
+        message={deniedMessage}
+        onBack={() => router.back()}
+        onHome={() => router.push('/dashboard')}
+      />
+    );
   }
 
   // Authorized - render children

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import QRCodeLib from 'qrcode';
 
 interface QRCodeProps {
@@ -56,11 +57,12 @@ export function QRCode({
   }
 
   return (
-    <img
+    <Image
       src={dataUrl}
       alt={`QR code for ${value}`}
       width={size}
       height={size}
+      unoptimized
       className={`object-contain rounded-lg ${className}`}
     />
   );
