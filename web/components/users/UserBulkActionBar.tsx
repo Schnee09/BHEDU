@@ -1,8 +1,7 @@
 'use client';
 
 import React from 'react';
-import { UserCheck, UserX, Download, Trash2, X, CheckSquare } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { UserCheck, UserX, Download, Trash2, X } from 'lucide-react';
 
 interface UserBulkActionBarProps {
   selectedCount: number;

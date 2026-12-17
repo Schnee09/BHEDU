@@ -8,13 +8,15 @@ export interface DialogProps {
   children: React.ReactNode;
 }
 
+const emptySubscribe = () => () => {};
+
 const Dialog: React.FC<DialogProps> = ({ open, onOpenChange, children }) => {
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   // Trap focus inside the dialog when open
   useFocusTrap(containerRef as React.RefObject<HTMLElement>);

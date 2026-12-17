@@ -3,8 +3,7 @@
 import { useFetch } from '@/hooks/useFetch';
 import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
-import { StatCard } from '@/components/ui/Card';
-import { SkeletonStatCard, SkeletonCard } from '@/components/ui/skeleton';
+import { SkeletonCard } from '@/components/ui/skeleton';
 import { Icons } from '@/components/ui/Icons';
 import Link from 'next/link';
 import { AnalyticsWidget } from '@/components/dashboard/AnalyticsWidget';

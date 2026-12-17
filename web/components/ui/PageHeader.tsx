@@ -1,10 +1,9 @@
-"use client";
+'use client';
 
-import React from "react";
-import Link from "next/link";
-import { ChevronRight, Home } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { useCustomization } from "@/contexts/CustomizationContext";
+import React from 'react';
+import Link from 'next/link';
+import { ChevronRight, Home } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface BreadcrumbItem {
   label: string;
@@ -32,10 +31,8 @@ export function PageHeader({
   icon,
   className,
 }: PageHeaderProps) {
-  const { accentColor } = useCustomization();
-
   return (
-    <header className={cn("space-y-3 md:space-y-4", className)}>
+    <header className={cn('space-y-3 md:space-y-4', className)}>
       {/* Breadcrumbs - Scrollable on mobile */}
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-hide">
@@ -70,13 +67,11 @@ export function PageHeader({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3 md:gap-4 min-w-0">
           {/* Clean Accent Bar */}
-          <div 
-            className="w-1 md:w-1.25 h-7 md:h-8 rounded-full shrink-0 bg-amber-500"
-          />
-          
+          <div className="w-1 md:w-1.25 h-7 md:h-8 rounded-full shrink-0 bg-amber-500" />
+
           {/* Icon (optional) */}
           {icon && (
-            <div 
+            <div
               className="p-2 md:p-2.5 rounded-xl shrink-0"
               style={{
                 backgroundColor: `var(--color-primary-10)`,
@@ -86,7 +81,7 @@ export function PageHeader({
               {icon}
             </div>
           )}
-          
+
           {/* Title & Subtitle */}
           <div className="min-w-0">
             <h1 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
@@ -122,32 +117,18 @@ interface PageSectionProps {
 /**
  * Page section with consistent header styling
  */
-export function PageSection({
-  title,
-  subtitle,
-  actions,
-  children,
-  className,
-}: PageSectionProps) {
+export function PageSection({ title, subtitle, actions, children, className }: PageSectionProps) {
   return (
-    <section className={cn("space-y-4", className)}>
+    <section className={cn('space-y-4', className)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <div 
-            className="w-0.75 h-4 bg-amber-500 rounded-full"
-          />
+          <div className="w-0.75 h-4 bg-amber-500 rounded-full" />
           <div>
-            <h2 className="text-base md:text-lg font-bold text-[var(--text-primary)]">
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="text-xs text-[var(--text-muted)]">{subtitle}</p>
-            )}
+            <h2 className="text-base md:text-lg font-bold text-[var(--text-primary)]">{title}</h2>
+            {subtitle && <p className="text-xs text-[var(--text-muted)]">{subtitle}</p>}
           </div>
         </div>
-        {actions && (
-          <div className="flex items-center gap-2">{actions}</div>
-        )}
+        {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
       {children}
     </section>

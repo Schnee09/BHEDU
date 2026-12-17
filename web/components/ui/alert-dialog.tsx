@@ -8,13 +8,15 @@ export interface AlertDialogProps {
   children: React.ReactNode;
 }
 
+const emptySubscribe = () => () => {};
+
 const AlertDialog: React.FC<AlertDialogProps> = ({ open, onOpenChange, children }) => {
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   // Trap focus inside alert dialog when open
   useFocusTrap(containerRef as React.RefObject<HTMLElement>);

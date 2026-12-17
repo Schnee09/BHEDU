@@ -31,19 +31,15 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { ChartPie, BarChart3, TrendingUp, Activity } from 'lucide-react';
 
 // Loading skeleton for charts
+const SKELETON_BAR_HEIGHTS = [45, 72, 38, 80, 56, 65];
+
 const ChartSkeleton = ({ height = 300 }: { height?: number }) => (
   <div className="space-y-4 w-full" style={{ height }}>
     <div className="flex justify-between items-end h-[70%] gap-2 px-2">
-      {[1, 2, 3, 4, 5, 6].map((i) => (
-        <Skeleton
-          key={i}
-          height={`${20 + Math.random() * 60}%`}
-          width="12%"
-          className="rounded-t-lg"
-        />
+      {SKELETON_BAR_HEIGHTS.map((barHeight, i) => (
+        <Skeleton key={i} height={`${barHeight}%`} width="12%" className="rounded-t-lg" />
       ))}
     </div>
     <div className="space-y-2">

@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
-import Button from '@/components/ui/Button';
 import {
   BarChart,
   Bar,
@@ -12,7 +11,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import { LayoutGrid, List, RefreshCw, Layers } from 'lucide-react';
+import { LayoutGrid, List, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ClassData {

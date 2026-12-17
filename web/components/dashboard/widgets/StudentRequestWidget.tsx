@@ -5,11 +5,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useFetch } from '@/hooks/useFetch';
 import { Plus, ChevronRight, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import {
-  StudentRequest,
-  RequestType,
-  RequestStatus,
-} from '@/lib/repositories/StudentRequestRepository';
+import { StudentRequest } from '@/lib/repositories/StudentRequestRepository';
 import { RequestTypeBadge, RequestStatusBadge } from '@/components/requests/RequestStatusBadge';
 import { CreateRequestModal } from '@/components/requests/CreateRequestModal';
 
@@ -18,10 +14,7 @@ interface StudentRequestWidgetProps {
   studentId?: string;
 }
 
-export default function StudentRequestWidget({
-  role = 'student',
-  studentId,
-}: StudentRequestWidgetProps) {
+export default function StudentRequestWidget({ studentId }: StudentRequestWidgetProps) {
   const { profile } = useProfile();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 

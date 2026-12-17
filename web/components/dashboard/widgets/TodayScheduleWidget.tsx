@@ -52,7 +52,7 @@ const TodayScheduleWidget = memo(function TodayScheduleWidget({
   const { profile } = useProfile();
 
   // Fetch slots from my timetable only when profile is authenticated
-  const { data, loading, error } = useFetch<{
+  const { data, loading } = useFetch<{
     slots: TimetableSlot[];
     classes: any[];
   }>(profile ? '/api/timetable/my' : null);

@@ -14,13 +14,13 @@ interface Grade {
 export default function GradeProgressWidget() {
   const { data: rawData, loading } = useFetch<{ data?: Grade[] } | Grade[]>('/api/grades');
 
-  const grades: Grade[] = Array.isArray(rawData)
-    ? rawData
-    : Array.isArray(rawData?.data)
-      ? rawData.data
-      : [];
-
   const chartData = useMemo(() => {
+    const grades: Grade[] = Array.isArray(rawData)
+      ? rawData
+      : Array.isArray(rawData?.data)
+        ? rawData.data
+        : [];
+
     if (!grades || grades.length === 0) return [];
 
     // Group scores by YYYY-MM
@@ -48,7 +48,7 @@ export default function GradeProgressWidget() {
         };
       })
       .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
-  }, [grades]);
+  }, [rawData]);
 
   return (
     <AnalyticsWidget

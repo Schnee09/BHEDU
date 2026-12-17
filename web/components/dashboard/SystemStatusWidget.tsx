@@ -35,8 +35,7 @@ export function SystemStatusWidget() {
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchHealth = useCallback(async (manual = false) => {
-    if (manual) setRefreshing(true);
+  const loadHealthSnapshot = useCallback(async () => {
     try {
       const res = await fetch('/api/health', { cache: 'no-store' });
       if (!res.ok) throw new Error('health check failed');
@@ -47,22 +46,41 @@ export function SystemStatusWidget() {
       setHealth(null);
     } finally {
       setLoading(false);
-      if (manual) setRefreshing(false);
     }
   }, []);
 
+  const fetchHealth = useCallback(
+    async (manual = false) => {
+      if (manual) setRefreshing(true);
+      try {
+        await loadHealthSnapshot();
+      } finally {
+        if (manual) setRefreshing(false);
+      }
+    },
+    [loadHealthSnapshot]
+  );
+
   // Initial fetch + 30-second polling (respects visibility)
   useEffect(() => {
-    fetchHealth();
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadHealthSnapshot();
+      }
+    })();
 
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        fetchHealth();
+        void loadHealthSnapshot();
       }
     }, 30_000);
 
-    return () => clearInterval(interval);
-  }, [fetchHealth]);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [loadHealthSnapshot]);
 
   // Derive service statuses
   const services: ServiceItem[] = loading

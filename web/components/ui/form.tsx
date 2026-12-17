@@ -1,6 +1,6 @@
 /**
  * Form Components for BH-EDU - Swiss Modernism 2.0
- * 
+ *
  * Additional form controls to complement the base Input component
  * - Select (dropdown)
  * - Textarea (multi-line text)
@@ -11,7 +11,12 @@
  * - Date picker
  */
 
-import React, { forwardRef, InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import React, {
+  forwardRef,
+  InputHTMLAttributes,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
 
 // ==================== Select Component ====================
 
@@ -31,7 +36,10 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, hint, options, placeholder, fullWidth = false, className = '', ...props }, ref) => {
+  (
+    { label, error, hint, options, placeholder, fullWidth = false, className = '', ...props },
+    ref
+  ) => {
     const selectClasses = `
       w-full px-4 py-3 border rounded-lg 
       bg-white dark:bg-[#2D2D2D] 
@@ -52,11 +60,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             {props.required && <span className="text-red-500 ml-1">*</span>}
           </label>
         )}
-        
+
         <div className="relative">
-          <select 
-            ref={ref} 
-            className={selectClasses} 
+          <select
+            ref={ref}
+            className={selectClasses}
             aria-invalid={error ? 'true' : 'false'}
             aria-describedby={error ? `${props.id}-error` : hint ? `${props.id}-hint` : undefined}
             {...props}
@@ -67,30 +75,47 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             )}
             {options.map((option) => (
-              <option 
-                key={option.value} 
-                value={option.value}
-                disabled={option.disabled}
-              >
+              <option key={option.value} value={option.value} disabled={option.disabled}>
                 {option.label}
               </option>
             ))}
           </select>
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-            <svg className="w-5 h-5 text-gray-500 dark:text-[#9A9A9A]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            <svg
+              className="w-5 h-5 text-gray-500 dark:text-[#9A9A9A]"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
             </svg>
           </div>
         </div>
 
         {hint && !error && (
-          <p className="mt-1 text-sm text-gray-500 dark:text-[#9A9A9A]" id={`${props.id}-hint`}>{hint}</p>
+          <p className="mt-1 text-sm text-gray-500 dark:text-[#9A9A9A]" id={`${props.id}-hint`}>
+            {hint}
+          </p>
         )}
-        
+
         {error && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1" role="alert" id={`${props.id}-error`}>
+          <p
+            className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1"
+            role="alert"
+            id={`${props.id}-error`}
+          >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+              <path
+                fillRule="evenodd"
+                d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                clipRule="evenodd"
+              />
             </svg>
             {error}
           </p>
@@ -114,7 +139,20 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ label, error, hint, fullWidth = false, showCharCount, maxLength, className = '', value, ...props }, ref) => {
+  (
+    {
+      label,
+      error,
+      hint,
+      fullWidth = false,
+      showCharCount,
+      maxLength,
+      className = '',
+      value,
+      ...props
+    },
+    ref
+  ) => {
     const textareaClasses = `
       w-full px-4 py-3 border rounded-lg 
       bg-white dark:bg-[#2D2D2D] 
@@ -137,9 +175,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             {props.required && <span className="text-red-500 ml-1">*</span>}
           </label>
         )}
-        
-        <textarea 
-          ref={ref} 
+
+        <textarea
+          ref={ref}
           className={textareaClasses}
           maxLength={maxLength}
           value={value}
@@ -151,18 +189,28 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         <div className="flex justify-between items-center mt-1">
           <div>
             {hint && !error && (
-              <p className="text-sm text-gray-500 dark:text-[#9A9A9A]" id={`${props.id}-hint`}>{hint}</p>
+              <p className="text-sm text-gray-500 dark:text-[#9A9A9A]" id={`${props.id}-hint`}>
+                {hint}
+              </p>
             )}
             {error && (
-              <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1" role="alert" id={`${props.id}-error`}>
+              <p
+                className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1"
+                role="alert"
+                id={`${props.id}-error`}
+              >
                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  <path
+                    fillRule="evenodd"
+                    d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                    clipRule="evenodd"
+                  />
                 </svg>
                 {error}
               </p>
             )}
           </div>
-          
+
           {showCharCount && maxLength && (
             <p className="text-sm text-gray-500 dark:text-[#9A9A9A] font-medium" aria-live="polite">
               {charCount} / {maxLength}
@@ -185,17 +233,12 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
 }
 
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
-  ({ label, description, error, className: _className = '', ...props }, ref) => {
+  ({ label, description, error, className = '', ...props }, ref) => {
     return (
-      <div>
+      <div className={className}>
         <label className="flex items-start gap-3 cursor-pointer group">
           <div className="relative mt-0.5">
-            <input
-              ref={ref}
-              type="checkbox"
-              className="peer sr-only"
-              {...props}
-            />
+            <input ref={ref} type="checkbox" className="peer sr-only" {...props} />
             <div className="w-5 h-5 border-2 border-slate-300 rounded transition-all peer-checked:bg-gradient-to-br peer-checked:from-blue-500 peer-checked:to-blue-700 peer-checked:border-blue-500 peer-focus:ring-2 peer-focus:ring-blue-500 peer-focus:ring-offset-2 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
             <svg
               className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-3 text-white opacity-0 peer-checked:opacity-100 pointer-events-none"
@@ -203,23 +246,30 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
               stroke="currentColor"
               viewBox="0 0 24 24"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={3}
+                d="M5 13l4 4L19 7"
+              />
             </svg>
           </div>
           <div className="flex-1">
             <span className="text-sm font-medium text-slate-700 group-hover:text-blue-700 transition-colors">
               {label}
             </span>
-            {description && (
-              <p className="text-sm text-slate-600 mt-0.5">{description}</p>
-            )}
+            {description && <p className="text-sm text-slate-600 mt-0.5">{description}</p>}
           </div>
         </label>
-        
+
         {error && (
           <p className="mt-1 text-sm text-red-600 ml-8 flex items-center gap-1">
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+              <path
+                fillRule="evenodd"
+                d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                clipRule="evenodd"
+              />
             </svg>
             {error}
           </p>
@@ -267,7 +317,7 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({
           {required && <span className="text-red-500 ml-1">*</span>}
         </label>
       )}
-      
+
       <div className="space-y-3">
         {options.map((option) => (
           <label key={option.value} className="flex items-start gap-3 cursor-pointer group">
@@ -296,11 +346,15 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({
           </label>
         ))}
       </div>
-      
+
       {error && (
         <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
           <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+            <path
+              fillRule="evenodd"
+              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+              clipRule="evenodd"
+            />
           </svg>
           {error}
         </p>
@@ -323,14 +377,10 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
       <div>
         <div className="flex items-center justify-between">
           <div className="flex-grow">
-            <label className="text-sm font-semibold text-slate-700">
-              {label}
-            </label>
-            {description && (
-              <p className="text-sm text-slate-600 mt-0.5">{description}</p>
-            )}
+            <label className="text-sm font-semibold text-slate-700">{label}</label>
+            {description && <p className="text-sm text-slate-600 mt-0.5">{description}</p>}
           </div>
-          
+
           <button
             type="button"
             role="switch"
@@ -358,20 +408,18 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
               `.trim()}
             />
           </button>
-          
-          <input
-            ref={ref}
-            type="checkbox"
-            checked={checked}
-            className="sr-only"
-            {...props}
-          />
+
+          <input ref={ref} type="checkbox" checked={checked} className="sr-only" {...props} />
         </div>
-        
+
         {error && (
           <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+              <path
+                fillRule="evenodd"
+                d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                clipRule="evenodd"
+              />
             </svg>
             {error}
           </p>
@@ -406,7 +454,6 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   error,
   hint,
   disabled = false,
-  preview: _preview = false,
 }) => {
   const [dragActive, setDragActive] = React.useState(false);
   const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
@@ -416,17 +463,17 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     if (!files) return;
 
     const fileArray = Array.from(files);
-    
+
     // Validate file size
     if (maxSize) {
-      const validFiles = fileArray.filter(file => {
+      const validFiles = fileArray.filter((file) => {
         if (file.size > maxSize) {
           console.error(`File ${file.name} exceeds max size of ${maxSize} bytes`);
           return false;
         }
         return true;
       });
-      
+
       setSelectedFiles(validFiles);
       onFilesChange(validFiles);
     } else {
@@ -449,7 +496,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    
+
     if (!disabled && e.dataTransfer.files) {
       handleFiles(e.dataTransfer.files);
     }
@@ -463,12 +510,8 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
   return (
     <div>
-      {label && (
-        <label className="block text-sm font-semibold text-slate-700 mb-2">
-          {label}
-        </label>
-      )}
-      
+      {label && <label className="block text-sm font-semibold text-slate-700 mb-2">{label}</label>}
+
       <div
         className={`
           relative border-2 border-dashed rounded-xl p-8
@@ -492,7 +535,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           disabled={disabled}
           onChange={(e) => handleFiles(e.target.files)}
         />
-        
+
         <div className="text-center">
           <svg
             className="mx-auto h-12 w-12 text-stone-500"
@@ -500,16 +543,19 @@ export const FileUpload: React.FC<FileUploadProps> = ({
             stroke="currentColor"
             viewBox="0 0 24 24"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+            />
           </svg>
           <p className="mt-3 text-sm font-semibold text-stone-700">
             Click to upload or drag and drop
           </p>
           {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
           {maxSize && (
-            <p className="mt-1 text-xs text-slate-600">
-              Max file size: {formatFileSize(maxSize)}
-            </p>
+            <p className="mt-1 text-xs text-slate-600">Max file size: {formatFileSize(maxSize)}</p>
           )}
         </div>
       </div>
@@ -524,7 +570,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({
               <div className="flex items-center space-x-3">
                 <div className="flex-shrink-0 w-10 h-10 bg-stone-900 rounded-lg flex items-center justify-center">
                   <svg className="h-5 w-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                    <path
+                      fillRule="evenodd"
+                      d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"
+                      clipRule="evenodd"
+                    />
                   </svg>
                 </div>
                 <div>
@@ -532,7 +582,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                   <p className="text-xs text-stone-600">{formatFileSize(file.size)}</p>
                 </div>
               </div>
-              
+
               <button
                 type="button"
                 onClick={(e) => {
@@ -555,11 +605,15 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           ))}
         </div>
       )}
-      
+
       {error && (
         <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
           <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+            <path
+              fillRule="evenodd"
+              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+              clipRule="evenodd"
+            />
           </svg>
           {error}
         </p>

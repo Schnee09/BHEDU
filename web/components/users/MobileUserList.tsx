@@ -15,9 +15,8 @@ import {
   BookOpen,
   Briefcase,
 } from 'lucide-react';
-import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { getRoleLabel, getRoleAvatarGradient } from '@/lib/role-utils';
+import { getRoleAvatarGradient } from '@/lib/role-utils';
 import { getUserInitials } from '@/lib/utils/names';
 
 // Mimic User interface or import if possible. Since it's not exported in page.tsx, we redefine compatible one.
@@ -116,7 +115,7 @@ export default function MobileUserList({
 
   return (
     <div className="space-y-4 pb-20 md:hidden">
-      {users.map((user, index) => {
+      {users.map((user) => {
         return (
           <div
             key={user.id}

@@ -25,7 +25,6 @@ export const Card = memo(function Card({
   onClick,
   as: Component = 'div',
   padding,
-  variant,
   borderStyle = 'solid',
 }: CardProps) {
   const isClickable = !!onClick;

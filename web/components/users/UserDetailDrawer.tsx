@@ -7,11 +7,8 @@ import {
   User,
   Mail,
   Phone,
-  MapPin,
   Calendar,
-  Shield,
   BookOpen,
-  Users,
   Activity,
   KeyRound,
   Edit3,
@@ -52,22 +49,43 @@ export function UserDetailDrawer({
   onDelete,
   onToggleActive,
 }: UserDetailDrawerProps) {
+  if (!isOpen || !user) return null;
+
+  return (
+    <UserDetailDrawerContent
+      key={user.id}
+      onClose={onClose}
+      user={user}
+      onEdit={onEdit}
+      onResetPassword={onResetPassword}
+      onDelete={onDelete}
+      onToggleActive={onToggleActive}
+    />
+  );
+}
+
+function UserDetailDrawerContent({
+  onClose,
+  user,
+  onEdit,
+  onResetPassword,
+  onDelete,
+  onToggleActive,
+}: Omit<UserDetailDrawerProps, 'isOpen'> & { user: UserItem }) {
   const [activeTab, setActiveTab] = useState<DrawerTab>('profile');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
-  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(true);
   const [relatedData, setRelatedData] = useState<{ classes?: any[]; links?: any[] }>({});
-  const [relatedLoading, setRelatedLoading] = useState(false);
+  const [relatedLoading, setRelatedLoading] = useState(true);
 
   const supabase = createClient();
 
   useEffect(() => {
-    if (!isOpen || !user) return;
-    setActiveTab('profile');
+    let cancelled = false;
 
     // Fetch related audit logs
     const fetchLogs = async () => {
-      setLogsLoading(true);
       try {
         const { data } = await supabase
           .from('audit_logs')
@@ -75,17 +93,20 @@ export function UserDetailDrawer({
           .eq('actor_id', user.id)
           .order('created_at', { ascending: false })
           .limit(8);
-        setAuditLogs(data || []);
-      } catch (e) {
+        if (!cancelled) {
+          setAuditLogs(data || []);
+        }
+      } catch {
         // quiet error
       } finally {
-        setLogsLoading(false);
+        if (!cancelled) {
+          setLogsLoading(false);
+        }
       }
     };
 
     // Fetch classes / enrollments / links
     const fetchRelated = async () => {
-      setRelatedLoading(true);
       try {
         if (user.role === 'student') {
           // Fetch student enrollments
@@ -102,7 +123,9 @@ export function UserDetailDrawer({
             .eq('student_id', user.id)
             .limit(3);
 
-          setRelatedData({ classes: enrollments || [], links: parents || [] });
+          if (!cancelled) {
+            setRelatedData({ classes: enrollments || [], links: parents || [] });
+          }
         } else if (user.role === 'teacher' || user.role === 'tutor') {
           // Fetch teaching classes
           const { data: classes } = await supabase
@@ -111,7 +134,9 @@ export function UserDetailDrawer({
             .eq('teacher_id', user.id)
             .limit(5);
 
-          setRelatedData({ classes: classes || [] });
+          if (!cancelled) {
+            setRelatedData({ classes: classes || [] });
+          }
         } else if (user.role === 'parent') {
           // Fetch linked children
           const { data: children } = await supabase
@@ -122,20 +147,25 @@ export function UserDetailDrawer({
             .eq('parent_id', user.id)
             .limit(5);
 
-          setRelatedData({ links: children || [] });
+          if (!cancelled) {
+            setRelatedData({ links: children || [] });
+          }
         }
-      } catch (err) {
+      } catch {
         // quiet
       } finally {
-        setRelatedLoading(false);
+        if (!cancelled) {
+          setRelatedLoading(false);
+        }
       }
     };
 
-    fetchLogs();
-    fetchRelated();
-  }, [isOpen, user?.id]);
-
-  if (!isOpen || !user) return null;
+    void fetchLogs();
+    void fetchRelated();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, user]);
 
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);

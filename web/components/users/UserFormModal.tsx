@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Modal, Button, Input, Card, Badge } from '@/components/ui';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Modal, Button, Input, Badge } from '@/components/ui';
 import { Select, Textarea, Checkbox } from '@/components/ui/form';
 import {
   User,
@@ -30,7 +30,6 @@ import {
   MapPin,
   Briefcase,
   Coins,
-  FileText,
   Inbox,
   Sparkle,
   Loader2,
@@ -208,7 +207,145 @@ const DUPLICATE_REASON_LABELS: Record<string, string> = {
   full_name: 'trùng họ tên',
 };
 
+interface UserFormState {
+  full_name: string;
+  first_name: string;
+  last_name: string;
+  gender: string;
+  role: string;
+  student_code: string;
+  student_id: string;
+  teacher_code: string;
+  teaching_subjects: string[];
+  grade_level: string;
+  school_name: string;
+  department: string;
+  teacher_type: string;
+  specialization: string;
+  hourly_rate: number;
+  occupation: string;
+  notes: string;
+  email: string;
+  personal_email: string;
+  phone: string;
+  address: string;
+  password: string;
+  is_active: boolean;
+  is_managed: boolean;
+}
+
+function getInitialUserFormData(user: any, initialRole?: string): UserFormState {
+  if (user) {
+    const resolvedRole = String(user.role || initialRole || 'student');
+    const userFullName =
+      user.full_name || formatVietnameseName(user.first_name, user.last_name) || '';
+    const { first_name: initialFirst, last_name: initialLast } = splitFullName(userFullName);
+
+    let effectiveStudentCode = String(user.student_code || '');
+    let effectiveTeacherCode = String(user.teacher_code || '');
+    if (resolvedRole === 'student' && !effectiveStudentCode) {
+      effectiveStudentCode = user.email
+        ? String(user.email).split('@')[0]?.toUpperCase() || ''
+        : '';
+    } else if ((resolvedRole === 'teacher' || resolvedRole === 'tutor') && !effectiveTeacherCode) {
+      effectiveTeacherCode = user.email
+        ? String(user.email).split('@')[0]?.toUpperCase() || ''
+        : '';
+    }
+
+    const initialTeachingSubjects: string[] =
+      Array.isArray(user.teaching_subjects) && user.teaching_subjects.length > 0
+        ? user.teaching_subjects.map(String)
+        : user.department
+          ? String(user.department)
+              .split(',')
+              .map((s: string) => s.trim())
+              .filter(Boolean)
+          : [];
+
+    return {
+      full_name: String(userFullName),
+      first_name: String(user.first_name || initialFirst),
+      last_name: String(user.last_name || initialLast),
+      gender: String(user.gender || 'male'),
+      role: resolvedRole,
+      student_code: effectiveStudentCode,
+      student_id: String(user.student_id || ''),
+      teacher_code: effectiveTeacherCode,
+      teaching_subjects: initialTeachingSubjects,
+      grade_level: String(user.grade_level || 'Lớp 10'),
+      school_name: String(user.school_name || ''),
+      department: String(
+        user.department || user.specialization || initialTeachingSubjects.join(', ') || ''
+      ),
+      teacher_type: String(user.teacher_type || (resolvedRole === 'tutor' ? 'tutor' : 'full_time')),
+      specialization: String(user.specialization || ''),
+      hourly_rate: Number(user.hourly_rate || 0),
+      occupation: String(user.occupation || ''),
+      notes: String(user.notes || user.bio || ''),
+      email: String(user.email || ''),
+      personal_email: String(user.personal_email || ''),
+      phone: String(user.phone || ''),
+      address: String(user.address || ''),
+      password: '',
+      is_active: user.is_active ?? true,
+      is_managed: user.is_managed ?? true,
+    };
+  }
+
+  const roleToUse = (initialRole || 'student') as any;
+  const initialPass = generateStrongPassword(10);
+  const initialUID = generateUID(roleToUse);
+  return {
+    full_name: '',
+    first_name: '',
+    last_name: '',
+    gender: 'male',
+    role: String(roleToUse),
+    student_code: roleToUse === 'student' ? initialUID : '',
+    student_id: '',
+    teacher_code: roleToUse === 'teacher' || roleToUse === 'tutor' ? initialUID : '',
+    teaching_subjects: [],
+    grade_level: 'Lớp 10',
+    school_name: '',
+    department: '',
+    teacher_type: roleToUse === 'tutor' ? 'tutor' : 'full_time',
+    specialization: '',
+    hourly_rate: 0,
+    occupation: '',
+    notes: '',
+    email: `${initialUID.toLowerCase()}@${roleToUse === 'student' ? 'student' : roleToUse === 'parent' ? 'parent' : 'id'}.bhedu.vn`,
+    personal_email: '',
+    phone: '',
+    address: '',
+    password: initialPass,
+    is_active: true,
+    is_managed: true,
+  };
+}
+
 export default function UserFormModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  user,
+  initialRole,
+}: UserFormModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <UserFormModalContent
+      key={`${user?.id ?? 'new'}-${initialRole ?? 'student'}`}
+      isOpen={isOpen}
+      onClose={onClose}
+      onSuccess={onSuccess}
+      user={user}
+      initialRole={initialRole}
+    />
+  );
+}
+
+function UserFormModalContent({
   isOpen,
   onClose,
   onSuccess,
@@ -223,34 +360,7 @@ export default function UserFormModal({
   const [currentStep, setCurrentStep] = useState<number>(1);
 
   // Form State
-  const [formData, setFormData] = useState({
-    full_name: '',
-    first_name: '',
-    last_name: '',
-    gender: 'male',
-    role: initialRole || 'student',
-    // Academic / Role Specific
-    student_code: '',
-    student_id: '',
-    teacher_code: '',
-    teaching_subjects: [] as string[],
-    grade_level: 'Lớp 10',
-    school_name: '',
-    department: '',
-    teacher_type: 'full_time',
-    specialization: '',
-    hourly_rate: 0,
-    occupation: '',
-    notes: '',
-    // Account & Credentials
-    email: '',
-    personal_email: '',
-    phone: '',
-    address: '',
-    password: '',
-    is_active: true,
-    is_managed: true,
-  });
+  const [formData, setFormData] = useState(() => getInitialUserFormData(user, initialRole));
 
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -362,172 +472,92 @@ export default function UserFormModal({
     return list;
   }, [subjects, formData.teaching_subjects, formData.department]);
 
-  // Reset or Populate form on modal open
+  // Fetch full profile if in edit mode
   useEffect(() => {
-    if (isOpen) {
-      setCurrentStep(1);
-      setFormError(null);
-      setCreatedUserInfo(null);
-      setDuplicateReview(null);
+    if (!isOpen || !user?.id) return;
 
-      if (user) {
-        const resolvedRole = user.role || initialRole || 'student';
-        const userFullName =
-          user.full_name || formatVietnameseName(user.first_name, user.last_name) || '';
-        const { first_name: initialFirst, last_name: initialLast } = splitFullName(userFullName);
+    let cancelled = false;
+    const resolvedRole = user.role || initialRole || 'student';
+    const effectiveStudentCode =
+      user.student_code ||
+      (resolvedRole === 'student' && user.email ? user.email.split('@')[0].toUpperCase() : '');
+    const effectiveTeacherCode =
+      user.teacher_code ||
+      ((resolvedRole === 'teacher' || resolvedRole === 'tutor') && user.email
+        ? user.email.split('@')[0].toUpperCase()
+        : '');
 
-        let effectiveStudentCode = user.student_code || '';
-        let effectiveTeacherCode = user.teacher_code || '';
-        if (resolvedRole === 'student' && !effectiveStudentCode) {
-          effectiveStudentCode = user.email ? user.email.split('@')[0].toUpperCase() : '';
-        } else if (
-          (resolvedRole === 'teacher' || resolvedRole === 'tutor') &&
-          !effectiveTeacherCode
-        ) {
-          effectiveTeacherCode = user.email ? user.email.split('@')[0].toUpperCase() : '';
-        }
+    const fetchFullDetails = async () => {
+      try {
+        const response = await apiFetch(`/api/admin/users/${user.id}`);
+        const data = await response.json();
+        if (!cancelled && data.success && data.data) {
+          const u = data.data;
+          const uRole = u.role || resolvedRole;
+          const uFullName = u.full_name || formatVietnameseName(u.first_name, u.last_name) || '';
+          const { first_name: fFirst, last_name: fLast } = splitFullName(uFullName);
 
-        const initialTeachingSubjects =
-          Array.isArray(user.teaching_subjects) && user.teaching_subjects.length > 0
-            ? user.teaching_subjects
-            : user.department
-              ? user.department
-                  .split(',')
-                  .map((s: string) => s.trim())
-                  .filter(Boolean)
-              : [];
-
-        setFormData({
-          full_name: userFullName,
-          first_name: user.first_name || initialFirst,
-          last_name: user.last_name || initialLast,
-          gender: user.gender || 'male',
-          role: resolvedRole,
-          student_code: effectiveStudentCode,
-          student_id: user.student_id || '',
-          teacher_code: effectiveTeacherCode,
-          teaching_subjects: initialTeachingSubjects,
-          grade_level: user.grade_level || 'Lớp 10',
-          school_name: user.school_name || '',
-          department:
-            user.department || user.specialization || initialTeachingSubjects.join(', ') || '',
-          teacher_type: user.teacher_type || (resolvedRole === 'tutor' ? 'tutor' : 'full_time'),
-          specialization: user.specialization || '',
-          hourly_rate: user.hourly_rate || 0,
-          occupation: user.occupation || '',
-          notes: user.notes || user.bio || '',
-          email: user.email || '',
-          personal_email: user.personal_email || '',
-          phone: user.phone || '',
-          address: user.address || '',
-          password: '',
-          is_active: user.is_active ?? true,
-          is_managed: user.is_managed ?? true,
-        });
-
-        // Fetch full profile if in edit mode
-        const fetchFullDetails = async () => {
-          try {
-            const response = await apiFetch(`/api/admin/users/${user.id}`);
-            const data = await response.json();
-            if (data.success && data.data) {
-              const u = data.data;
-              const uRole = u.role || resolvedRole;
-              const uFullName =
-                u.full_name || formatVietnameseName(u.first_name, u.last_name) || '';
-              const { first_name: fFirst, last_name: fLast } = splitFullName(uFullName);
-
-              let uStudentCode = u.student_code || effectiveStudentCode;
-              let uTeacherCode = u.teacher_code || effectiveTeacherCode;
-              if (uRole === 'student' && !uStudentCode) {
-                uStudentCode = u.email ? u.email.split('@')[0].toUpperCase() : '';
-              } else if ((uRole === 'teacher' || uRole === 'tutor') && !uTeacherCode) {
-                uTeacherCode = u.email ? u.email.split('@')[0].toUpperCase() : '';
-              }
-
-              const tp = Array.isArray(u.teacher_profiles)
-                ? u.teacher_profiles[0]
-                : u.teacher_profiles;
-              const uTeachingSubjects =
-                Array.isArray(u.teaching_subjects) && u.teaching_subjects.length > 0
-                  ? u.teaching_subjects
-                  : Array.isArray(tp?.teaching_subjects) && tp.teaching_subjects.length > 0
-                    ? tp.teaching_subjects
-                    : u.department || tp?.department
-                      ? (u.department || tp?.department)
-                          .split(',')
-                          .map((s: string) => s.trim())
-                          .filter(Boolean)
-                      : [];
-
-              setFormData((prev) => ({
-                ...prev,
-                full_name: uFullName || prev.full_name,
-                first_name: u.first_name || fFirst || prev.first_name,
-                last_name: u.last_name || fLast || prev.last_name,
-                gender: u.gender || prev.gender,
-                role: uRole,
-                student_code: uStudentCode,
-                student_id: u.student_id || prev.student_id,
-                teacher_code: uTeacherCode,
-                teaching_subjects:
-                  uTeachingSubjects.length > 0 ? uTeachingSubjects : prev.teaching_subjects,
-                grade_level: u.grade_level || prev.grade_level,
-                school_name: u.school_name || prev.school_name,
-                department: u.department || tp?.department || prev.department,
-                teacher_type:
-                  u.teacher_type ||
-                  tp?.teacher_type ||
-                  (uRole === 'tutor' ? 'tutor' : prev.teacher_type),
-                specialization: u.specialization || tp?.specialization || prev.specialization,
-                hourly_rate: u.hourly_rate ?? tp?.hourly_rate ?? prev.hourly_rate,
-                occupation: u.occupation || prev.occupation,
-                notes: u.notes || u.bio || tp?.bio || prev.notes,
-                email: u.email || prev.email,
-                personal_email: u.personal_email || prev.personal_email,
-                phone: u.phone || prev.phone,
-                address: u.address || prev.address,
-                is_active: u.is_active ?? prev.is_active,
-              }));
-            }
-          } catch (err) {
-            logger.error('Failed to fetch full user details', err);
+          let uStudentCode = u.student_code || effectiveStudentCode;
+          let uTeacherCode = u.teacher_code || effectiveTeacherCode;
+          if (uRole === 'student' && !uStudentCode) {
+            uStudentCode = u.email ? u.email.split('@')[0].toUpperCase() : '';
+          } else if ((uRole === 'teacher' || uRole === 'tutor') && !uTeacherCode) {
+            uTeacherCode = u.email ? u.email.split('@')[0].toUpperCase() : '';
           }
-        };
-        fetchFullDetails();
-      } else {
-        const roleToUse = (initialRole || 'student') as any;
-        const initialPass = generateStrongPassword(10);
-        const initialUID = generateUID(roleToUse);
-        setFormData({
-          full_name: '',
-          first_name: '',
-          last_name: '',
-          gender: 'male',
-          role: roleToUse,
-          student_code: roleToUse === 'student' ? initialUID : '',
-          student_id: '',
-          teacher_code: roleToUse === 'teacher' || roleToUse === 'tutor' ? initialUID : '',
-          teaching_subjects: [],
-          grade_level: 'Lớp 10',
-          school_name: '',
-          department: '',
-          teacher_type: roleToUse === 'tutor' ? 'tutor' : 'full_time',
-          specialization: '',
-          hourly_rate: 0,
-          occupation: '',
-          notes: '',
-          email: `${initialUID.toLowerCase()}@${roleToUse === 'student' ? 'student' : roleToUse === 'parent' ? 'parent' : 'id'}.bhedu.vn`,
-          personal_email: '',
-          phone: '',
-          address: '',
-          password: initialPass,
-          is_active: true,
-          is_managed: true,
-        });
+
+          const tp = Array.isArray(u.teacher_profiles) ? u.teacher_profiles[0] : u.teacher_profiles;
+          const uTeachingSubjects =
+            Array.isArray(u.teaching_subjects) && u.teaching_subjects.length > 0
+              ? u.teaching_subjects
+              : Array.isArray(tp?.teaching_subjects) && tp.teaching_subjects.length > 0
+                ? tp.teaching_subjects
+                : u.department || tp?.department
+                  ? (u.department || tp?.department)
+                      .split(',')
+                      .map((s: string) => s.trim())
+                      .filter(Boolean)
+                  : [];
+
+          setFormData((prev) => ({
+            ...prev,
+            full_name: uFullName || prev.full_name,
+            first_name: u.first_name || fFirst || prev.first_name,
+            last_name: u.last_name || fLast || prev.last_name,
+            gender: u.gender || prev.gender,
+            role: uRole,
+            student_code: uStudentCode,
+            student_id: u.student_id || prev.student_id,
+            teacher_code: uTeacherCode,
+            teaching_subjects:
+              uTeachingSubjects.length > 0 ? uTeachingSubjects : prev.teaching_subjects,
+            grade_level: u.grade_level || prev.grade_level,
+            school_name: u.school_name || prev.school_name,
+            department: u.department || tp?.department || prev.department,
+            teacher_type:
+              u.teacher_type ||
+              tp?.teacher_type ||
+              (uRole === 'tutor' ? 'tutor' : prev.teacher_type),
+            specialization: u.specialization || tp?.specialization || prev.specialization,
+            hourly_rate: u.hourly_rate ?? tp?.hourly_rate ?? prev.hourly_rate,
+            occupation: u.occupation || prev.occupation,
+            notes: u.notes || u.bio || tp?.bio || prev.notes,
+            email: u.email || prev.email,
+            personal_email: u.personal_email || prev.personal_email,
+            phone: u.phone || prev.phone,
+            address: u.address || prev.address,
+            is_active: u.is_active ?? prev.is_active,
+          }));
+        }
+      } catch (err) {
+        logger.error('Failed to fetch full user details', err);
       }
-    }
-  }, [isOpen, user]);
+    };
+
+    void fetchFullDetails();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialRole, isOpen, user]);
 
   // Handle Full Name input change
   const handleNameChange = (name: string) => {
@@ -864,7 +894,6 @@ export default function UserFormModal({
 
     const loginUrl =
       typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://bhedu.vn/login';
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(loginUrl)}`;
     const currentDate = new Date().toLocaleDateString('vi-VN');
 
     const handleCopyFormattedMessage = () => {

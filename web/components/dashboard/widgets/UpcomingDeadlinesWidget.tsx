@@ -3,9 +3,8 @@
 import React from 'react';
 import { useFetch } from '@/hooks/useFetch';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
-import { Icons } from '@/components/ui/Icons';
 import { cn } from '@/lib/utils';
-import { Calendar, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 
 interface AssignmentDeadline {
   id: string;

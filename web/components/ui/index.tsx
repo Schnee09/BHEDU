@@ -451,11 +451,11 @@ export const Modal: React.FC<ModalProps> = ({
   className = '',
 }) => {
   const [isClosing, setIsClosing] = React.useState(false);
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   const handleClose = React.useCallback(() => {
     setIsClosing(true);
