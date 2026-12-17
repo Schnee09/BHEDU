@@ -1,9 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks/useToast';
-import { MapPin, Clock, Building, Plus, Trash2, Save, Loader2, Search, AlertTriangle } from 'lucide-react';
+import {
+  MapPin,
+  Clock,
+  Building,
+  Plus,
+  Trash2,
+  Save,
+  Loader2,
+  Search,
+  AlertTriangle,
+} from 'lucide-react';
 
 export function ResourceSettingsTab() {
   const toast = useToast();
@@ -35,13 +45,12 @@ export function ResourceSettingsTab() {
   const [deleteItemBranch, setDeleteItemBranch] = useState('');
   const [deleteItemType, setDeleteItemType] = useState<'room' | 'schedule' | 'branch'>('room');
 
-  const loadResources = async () => {
+  const loadResources = useCallback(async () => {
     try {
-      setLoading(true);
       const res = await apiFetch('/api/settings?category=resource&include_counts=true');
       if (res.ok) {
         const json = await res.json();
-        
+
         let loadedBranches: string[] = [];
         if (json.settings?.center_branches?.value_json) {
           loadedBranches = json.settings.center_branches.value_json;
@@ -50,7 +59,7 @@ export function ResourceSettingsTab() {
             setNewRoomBranch(loadedBranches[0] || '');
           }
         }
-        
+
         if (json.settings?.center_rooms?.value_json) {
           const rawRooms = json.settings.center_rooms.value_json;
           if (rawRooms && typeof rawRooms === 'object' && !Array.isArray(rawRooms)) {
@@ -61,11 +70,11 @@ export function ResourceSettingsTab() {
             setRooms({ [defaultBranchName]: rawRooms });
           }
         }
-        
+
         if (json.settings?.center_schedules?.value_json) {
           setSchedules(json.settings.center_schedules.value_json);
         }
-        
+
         if (json.slotCounts) {
           setSlotCounts(json.slotCounts);
         }
@@ -76,11 +85,13 @@ export function ResourceSettingsTab() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
-    loadResources();
-  }, []);
+    void (async () => {
+      await loadResources();
+    })();
+  }, [loadResources]);
 
   const handleAddRoom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,14 +104,14 @@ export function ResourceSettingsTab() {
     if (!room) return;
 
     const branchRooms = rooms[branch] || [];
-    if (branchRooms.some(r => r.toLowerCase() === room.toLowerCase())) {
+    if (branchRooms.some((r) => r.toLowerCase() === room.toLowerCase())) {
       toast.warning('Trùng lặp', 'Phòng học này đã tồn tại ở cơ sở đã chọn');
       return;
     }
 
-    setRooms(prev => ({
+    setRooms((prev) => ({
       ...prev,
-      [branch]: [...branchRooms, room]
+      [branch]: [...branchRooms, room],
     }));
     setNewRoom('');
     toast.success('Đã thêm phòng học', 'Nhớ bấm Lưu tất cả tài nguyên để cập nhật CSDL');
@@ -117,7 +128,7 @@ export function ResourceSettingsTab() {
       toast.warning('Trùng lặp', 'Khung giờ này đã tồn tại');
       return;
     }
-    setSchedules(prev => [...prev, val]);
+    setSchedules((prev) => [...prev, val]);
     toast.success('Đã thêm ca học', 'Nhớ bấm Lưu tất cả tài nguyên để cập nhật CSDL');
   };
 
@@ -129,7 +140,7 @@ export function ResourceSettingsTab() {
       toast.warning('Trùng lặp', 'Cơ sở này đã tồn tại');
       return;
     }
-    setBranches(prev => [...prev, val]);
+    setBranches((prev) => [...prev, val]);
     if (!newRoomBranch) {
       setNewRoomBranch(val);
     }
@@ -137,7 +148,11 @@ export function ResourceSettingsTab() {
     toast.success('Đã thêm cơ sở', 'Nhớ bấm Lưu tất cả tài nguyên để cập nhật CSDL');
   };
 
-  const promptDelete = (item: string, type: 'room' | 'schedule' | 'branch', branchName?: string) => {
+  const promptDelete = (
+    item: string,
+    type: 'room' | 'schedule' | 'branch',
+    branchName?: string
+  ) => {
     setDeleteItem(item);
     setDeleteItemType(type);
     setDeleteItemBranch(branchName || '');
@@ -154,19 +169,19 @@ export function ResourceSettingsTab() {
     if (deleteItemType === 'room') {
       const branch = deleteItemBranch;
       if (branch) {
-        setRooms(prev => {
+        setRooms((prev) => {
           const copy = { ...prev };
           if (copy[branch]) {
-            copy[branch] = copy[branch].filter(r => r !== deleteItem);
+            copy[branch] = copy[branch].filter((r) => r !== deleteItem);
           }
           return copy;
         });
       }
     } else if (deleteItemType === 'schedule') {
-      setSchedules(prev => prev.filter(s => s !== deleteItem));
+      setSchedules((prev) => prev.filter((s) => s !== deleteItem));
     } else if (deleteItemType === 'branch') {
-      setBranches(prev => prev.filter(b => b !== deleteItem));
-      setRooms(prev => {
+      setBranches((prev) => prev.filter((b) => b !== deleteItem));
+      setRooms((prev) => {
         const copy = { ...prev };
         delete copy[deleteItem];
         return copy;
@@ -229,9 +244,9 @@ export function ResourceSettingsTab() {
   const getFilteredItems = () => {
     const q = searchQuery.toLowerCase().trim();
     if (subTab === 'schedules') {
-      return schedules.filter(s => s.toLowerCase().includes(q));
+      return schedules.filter((s) => s.toLowerCase().includes(q));
     }
-    return branches.filter(b => b.toLowerCase().includes(q));
+    return branches.filter((b) => b.toLowerCase().includes(q));
   };
 
   const getFilteredRooms = () => {
@@ -239,7 +254,7 @@ export function ResourceSettingsTab() {
     const list: { branch: string; room: string }[] = [];
     for (const [branch, rms] of Object.entries(rooms)) {
       if (Array.isArray(rms)) {
-        rms.forEach(r => {
+        rms.forEach((r) => {
           if (r.toLowerCase().includes(q) || branch.toLowerCase().includes(q)) {
             list.push({ branch, room: r });
           }
@@ -266,7 +281,10 @@ export function ResourceSettingsTab() {
       {/* SUB-TABS HUB */}
       <div className="flex gap-2 border-b border-stone-250/60 dark:border-white/5 pb-px mb-6 overflow-x-auto scroll-hide">
         <button
-          onClick={() => { setSubTab('rooms'); setSearchQuery(''); }}
+          onClick={() => {
+            setSubTab('rooms');
+            setSearchQuery('');
+          }}
           className={`px-5 py-3.5 text-xs font-black uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
             subTab === 'rooms'
               ? 'border-amber-500 text-stone-900 dark:text-white font-black'
@@ -277,7 +295,10 @@ export function ResourceSettingsTab() {
           Phòng học ({filteredRooms.length})
         </button>
         <button
-          onClick={() => { setSubTab('schedules'); setSearchQuery(''); }}
+          onClick={() => {
+            setSubTab('schedules');
+            setSearchQuery('');
+          }}
           className={`px-5 py-3.5 text-xs font-black uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
             subTab === 'schedules'
               ? 'border-amber-500 text-stone-900 dark:text-white font-black'
@@ -288,7 +309,10 @@ export function ResourceSettingsTab() {
           Khung giờ chuẩn ({schedules.length})
         </button>
         <button
-          onClick={() => { setSubTab('branches'); setSearchQuery(''); }}
+          onClick={() => {
+            setSubTab('branches');
+            setSearchQuery('');
+          }}
           className={`px-5 py-3.5 text-xs font-black uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
             subTab === 'branches'
               ? 'border-amber-500 text-stone-900 dark:text-white font-black'
@@ -308,22 +332,27 @@ export function ResourceSettingsTab() {
             <form onSubmit={handleAddRoom} className="flex flex-col sm:flex-row gap-2 w-full">
               <select
                 value={newRoomBranch}
-                onChange={e => setNewRoomBranch(e.target.value)}
+                onChange={(e) => setNewRoomBranch(e.target.value)}
                 className="px-4 py-2.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/10 rounded-xl text-xs font-bold focus:ring-2 focus:ring-amber-500/20 outline-none w-full sm:w-48 shrink-0"
               >
                 <option value="">-- Chọn cơ sở --</option>
-                {branches.map(b => (
-                  <option key={b} value={b}>{b}</option>
+                {branches.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
                 ))}
               </select>
               <input
                 type="text"
                 placeholder="Tên phòng (VD: P.101)..."
                 value={newRoom}
-                onChange={e => setNewRoom(e.target.value)}
+                onChange={(e) => setNewRoom(e.target.value)}
                 className="flex-1 px-4 py-2.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/10 rounded-xl text-xs font-bold focus:ring-2 focus:ring-amber-500/20 outline-none min-w-0"
               />
-              <button type="submit" className="px-4 bg-stone-900 dark:bg-amber-600 text-white rounded-xl flex items-center justify-center hover:opacity-90 shrink-0 font-bold text-xs gap-1.5 h-[40px]">
+              <button
+                type="submit"
+                className="px-4 bg-stone-900 dark:bg-amber-600 text-white rounded-xl flex items-center justify-center hover:opacity-90 shrink-0 font-bold text-xs gap-1.5 h-[40px]"
+              >
                 <Plus className="w-4 h-4" /> Thêm phòng
               </button>
             </form>
@@ -335,36 +364,49 @@ export function ResourceSettingsTab() {
                 type="text"
                 placeholder="Nhập tên cơ sở mới (VD: Ngô Quyền)..."
                 value={newBranch}
-                onChange={e => setNewBranch(e.target.value)}
+                onChange={(e) => setNewBranch(e.target.value)}
                 className="flex-1 px-4 py-2.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/10 rounded-xl text-xs font-bold focus:ring-2 focus:ring-amber-500/20 outline-none min-w-0"
               />
-              <button type="submit" className="px-4 bg-stone-900 dark:bg-amber-600 text-white rounded-xl flex items-center justify-center hover:opacity-90 shrink-0 font-bold text-xs gap-1.5 h-[40px]">
+              <button
+                type="submit"
+                className="px-4 bg-stone-900 dark:bg-amber-600 text-white rounded-xl flex items-center justify-center hover:opacity-90 shrink-0 font-bold text-xs gap-1.5 h-[40px]"
+              >
                 <Plus className="w-4 h-4" /> Thêm cơ sở
               </button>
             </form>
           )}
 
           {subTab === 'schedules' && (
-            <form onSubmit={handleAddSchedule} className="flex flex-wrap sm:flex-nowrap items-center gap-4 bg-stone-50/50 dark:bg-white/2 p-2 px-3 rounded-xl border border-stone-200/50 dark:border-white/5 w-full">
+            <form
+              onSubmit={handleAddSchedule}
+              className="flex flex-wrap sm:flex-nowrap items-center gap-4 bg-stone-50/50 dark:bg-white/2 p-2 px-3 rounded-xl border border-stone-200/50 dark:border-white/5 w-full"
+            >
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-stone-400 dark:text-stone-500 font-black uppercase tracking-wider">Từ</span>
+                <span className="text-[10px] text-stone-400 dark:text-stone-500 font-black uppercase tracking-wider">
+                  Từ
+                </span>
                 <input
                   type="time"
                   value={newStart}
-                  onChange={e => setNewStart(e.target.value)}
+                  onChange={(e) => setNewStart(e.target.value)}
                   className="px-3 py-1.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/10 rounded-xl text-xs font-bold focus:ring-2 focus:ring-amber-500/20 outline-none"
                 />
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-stone-400 dark:text-stone-500 font-black uppercase tracking-wider">Đến</span>
+                <span className="text-[10px] text-stone-400 dark:text-stone-500 font-black uppercase tracking-wider">
+                  Đến
+                </span>
                 <input
                   type="time"
                   value={newEnd}
-                  onChange={e => setNewEnd(e.target.value)}
+                  onChange={(e) => setNewEnd(e.target.value)}
                   className="px-3 py-1.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/10 rounded-xl text-xs font-bold focus:ring-2 focus:ring-amber-500/20 outline-none"
                 />
               </div>
-              <button type="submit" className="px-4 py-2 bg-stone-900 dark:bg-amber-600 text-white rounded-xl flex items-center justify-center hover:opacity-90 font-bold text-xs gap-1.5 sm:ml-auto h-[38px] shrink-0">
+              <button
+                type="submit"
+                className="px-4 py-2 bg-stone-900 dark:bg-amber-600 text-white rounded-xl flex items-center justify-center hover:opacity-90 font-bold text-xs gap-1.5 sm:ml-auto h-[38px] shrink-0"
+              >
                 <Plus className="w-4 h-4" /> Thêm ca học
               </button>
             </form>
@@ -377,7 +419,7 @@ export function ResourceSettingsTab() {
             type="text"
             placeholder="Tìm kiếm nhanh..."
             value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
+            onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/10 rounded-xl text-xs font-bold focus:ring-2 focus:ring-amber-500/20 outline-none"
           />
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
@@ -403,77 +445,91 @@ export function ResourceSettingsTab() {
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 dark:divide-white/5 text-xs">
-            {subTab === 'rooms' ? (
-              filteredRooms.map((item, idx) => {
-                const count = getActiveUsageCount(item.room, 'room');
-                return (
-                  <tr key={`${item.branch}-${item.room}`} className="hover:bg-stone-50/30 dark:hover:bg-white/2 transition-colors group">
-                    <td className="p-4 text-center font-mono text-stone-400">{idx + 1}</td>
-                    <td className="p-4 font-bold text-stone-850 dark:text-stone-200">{item.branch}</td>
-                    <td className="p-4 font-medium text-stone-700 dark:text-stone-300">{item.room}</td>
-                    <td className="p-4 text-center">
-                      {count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-black text-[10px] uppercase tracking-wide">
-                          Đang có {count} tiết học
-                        </span>
-                      ) : (
-                        <span className="text-stone-400 dark:text-stone-500 italic text-[11px]">
-                          Không sử dụng
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => promptDelete(item.room, 'room', item.branch)}
-                        className="p-2 text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
-                        title="Xóa"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            ) : (
-              filteredItems.map((item, idx) => {
-                const count = getActiveUsageCount(item, subTab === 'schedules' ? 'schedule' : 'branch');
-                return (
-                  <tr key={item} className="hover:bg-stone-50/30 dark:hover:bg-white/2 transition-colors group">
-                    <td className="p-4 text-center font-mono text-stone-400">{idx + 1}</td>
-                    <td className="p-4 font-bold text-stone-850 dark:text-stone-200">
-                      {item}
-                    </td>
-                    <td className="p-4 text-center">
-                      {count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-black text-[10px] uppercase tracking-wide">
-                          Đang có {count} tiết học
-                        </span>
-                      ) : (
-                        <span className="text-stone-400 dark:text-stone-500 italic text-[11px]">
-                          Không sử dụng
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => promptDelete(item, subTab === 'schedules' ? 'schedule' : 'branch')}
-                        className="p-2 text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
-                        title="Xóa"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
+            {subTab === 'rooms'
+              ? filteredRooms.map((item, idx) => {
+                  const count = getActiveUsageCount(item.room, 'room');
+                  return (
+                    <tr
+                      key={`${item.branch}-${item.room}`}
+                      className="hover:bg-stone-50/30 dark:hover:bg-white/2 transition-colors group"
+                    >
+                      <td className="p-4 text-center font-mono text-stone-400">{idx + 1}</td>
+                      <td className="p-4 font-bold text-stone-850 dark:text-stone-200">
+                        {item.branch}
+                      </td>
+                      <td className="p-4 font-medium text-stone-700 dark:text-stone-300">
+                        {item.room}
+                      </td>
+                      <td className="p-4 text-center">
+                        {count > 0 ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-black text-[10px] uppercase tracking-wide">
+                            Đang có {count} tiết học
+                          </span>
+                        ) : (
+                          <span className="text-stone-400 dark:text-stone-500 italic text-[11px]">
+                            Không sử dụng
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => promptDelete(item.room, 'room', item.branch)}
+                          className="p-2 text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
+                          title="Xóa"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              : filteredItems.map((item, idx) => {
+                  const count = getActiveUsageCount(
+                    item,
+                    subTab === 'schedules' ? 'schedule' : 'branch'
+                  );
+                  return (
+                    <tr
+                      key={item}
+                      className="hover:bg-stone-50/30 dark:hover:bg-white/2 transition-colors group"
+                    >
+                      <td className="p-4 text-center font-mono text-stone-400">{idx + 1}</td>
+                      <td className="p-4 font-bold text-stone-850 dark:text-stone-200">{item}</td>
+                      <td className="p-4 text-center">
+                        {count > 0 ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-black text-[10px] uppercase tracking-wide">
+                            Đang có {count} tiết học
+                          </span>
+                        ) : (
+                          <span className="text-stone-400 dark:text-stone-500 italic text-[11px]">
+                            Không sử dụng
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            promptDelete(item, subTab === 'schedules' ? 'schedule' : 'branch')
+                          }
+                          className="p-2 text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
+                          title="Xóa"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
 
             {/* EMPTY STATE */}
-            {((subTab === 'rooms' ? filteredRooms.length : filteredItems.length) === 0) && (
+            {(subTab === 'rooms' ? filteredRooms.length : filteredItems.length) === 0 && (
               <tr>
-                <td colSpan={subTab === 'rooms' ? 5 : 4} className="p-12 text-center text-stone-400 italic">
+                <td
+                  colSpan={subTab === 'rooms' ? 5 : 4}
+                  className="p-12 text-center text-stone-400 italic"
+                >
                   Không tìm thấy tài nguyên nào trùng khớp
                 </td>
               </tr>
@@ -503,9 +559,15 @@ export function ResourceSettingsTab() {
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-base font-black text-stone-900 dark:text-white uppercase tracking-tight">Xác nhận xóa tài nguyên</h3>
+                <h3 className="text-base font-black text-stone-900 dark:text-white uppercase tracking-tight">
+                  Xác nhận xóa tài nguyên
+                </h3>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Bạn có chắc chắn muốn xóa <span className="font-bold text-stone-850 dark:text-stone-200">"{deleteItem}"</span>{deleteItemBranch && ` thuộc cơ sở "${deleteItemBranch}"`} khỏi danh sách không?
+                  Bạn có chắc chắn muốn xóa{' '}
+                  <span className="font-bold text-stone-850 dark:text-stone-200">
+                    "{deleteItem}"
+                  </span>
+                  {deleteItemBranch && ` thuộc cơ sở "${deleteItemBranch}"`} khỏi danh sách không?
                 </p>
               </div>
             </div>
@@ -518,7 +580,9 @@ export function ResourceSettingsTab() {
                 </div>
                 <div>
                   Tài nguyên này đang được sử dụng bởi{' '}
-                  <span className="font-black underline">{getActiveUsageCount(deleteItem, deleteItemType)} tiết học</span>{' '}
+                  <span className="font-black underline">
+                    {getActiveUsageCount(deleteItem, deleteItemType)} tiết học
+                  </span>{' '}
                   trong hệ thống thời khóa biểu. Việc xóa có thể ảnh hưởng đến lịch học hiện tại.
                 </div>
               </div>

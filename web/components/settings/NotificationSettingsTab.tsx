@@ -1,19 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  Mail,
-  MessageSquare,
-  Bell,
-  Smartphone,
-  CheckCircle2,
-  AlertCircle,
-  FileEdit,
-  Save,
-  Send,
-  Zap,
-  Tag,
-} from 'lucide-react';
+import { Mail, MessageSquare, Bell, Smartphone, FileEdit, Save, Zap } from 'lucide-react';
 import { NotificationChannel, NotificationEvent, NotificationTemplate } from '@/lib/settings/types';
 import { NotificationTemplateModal } from './NotificationTemplateModal';
 import { cn } from '@/lib/utils';
@@ -49,7 +37,8 @@ export function NotificationSettingsTab({
         eventName: 'Điểm số mới',
         channel: 'push',
         titleTemplate: 'Điểm mới môn {subject_name}',
-        bodyTemplate: 'Học sinh {student_name} vừa có điểm {score_type}: {score} điểm ({assessment_title}).',
+        bodyTemplate:
+          'Học sinh {student_name} vừa có điểm {score_type}: {score} điểm ({assessment_title}).',
         variables: [
           { key: 'student_name', label: 'Tên học sinh', example: 'Nguyễn Văn An' },
           { key: 'subject_name', label: 'Tên môn học', example: 'Toán 10' },
@@ -64,7 +53,8 @@ export function NotificationSettingsTab({
         eventName: 'Yêu cầu học phí',
         channel: 'email',
         titleTemplate: '[{school_name}] Thông báo học phí kỳ {period_name}',
-        bodyTemplate: 'Kính gửi phụ huynh học sinh {student_name},\n\nTrung tâm xin gửi thông báo học phí kỳ {period_name} với tổng số tiền {amount} VNĐ. Hạn thanh toán đến ngày {due_date}.\n\nTrân trọng cảm ơn!',
+        bodyTemplate:
+          'Kính gửi phụ huynh học sinh {student_name},\n\nTrung tâm xin gửi thông báo học phí kỳ {period_name} với tổng số tiền {amount} VNĐ. Hạn thanh toán đến ngày {due_date}.\n\nTrân trọng cảm ơn!',
         variables: [
           { key: 'school_name', label: 'Tên trung tâm', example: 'Bùi Hoàng Edu' },
           { key: 'student_name', label: 'Tên học sinh', example: 'Nguyễn Văn An' },
@@ -79,7 +69,8 @@ export function NotificationSettingsTab({
         eventName: 'Điểm danh / Vắng học',
         channel: 'sms',
         titleTemplate: '[{school_name}] Báo cáo chuyên cần',
-        bodyTemplate: '{school_name}: Hoc sinh {student_name} vang mat buoi hoc lop {class_name} ngay {date}. Lien he: {hotline}.',
+        bodyTemplate:
+          '{school_name}: Hoc sinh {student_name} vang mat buoi hoc lop {class_name} ngay {date}. Lien he: {hotline}.',
         variables: [
           { key: 'school_name', label: 'Tên trung tâm', example: 'BH-EDU' },
           { key: 'student_name', label: 'Tên học sinh', example: 'Nguyen Van An' },
@@ -192,10 +183,7 @@ export function NotificationSettingsTab({
 
                 <div className="pt-2 border-t border-stone-100 dark:border-white/5 flex items-center justify-between text-[11px]">
                   <span
-                    className={cn(
-                      'font-bold',
-                      isActive ? 'text-emerald-500' : 'text-stone-400'
-                    )}
+                    className={cn('font-bold', isActive ? 'text-emerald-500' : 'text-stone-400')}
                   >
                     {isActive ? 'Đang hoạt động' : 'Tạm tắt'}
                   </span>

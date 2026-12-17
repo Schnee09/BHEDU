@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Award, Plus, CheckCircle2, Edit3, Trash2, HelpCircle } from 'lucide-react';
+import { Award, Plus, CheckCircle2, Edit3 } from 'lucide-react';
 import { GradingScale } from '@/lib/settings/types';
 import { cn } from '@/lib/utils';
 
@@ -16,7 +16,6 @@ export function GradingSettingsTab({
   gradingScales,
   onAddScale,
   onEditScale,
-  onDeleteScale,
 }: GradingSettingsTabProps) {
   return (
     <div className="space-y-8 animate-fade-in">

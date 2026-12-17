@@ -1,16 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  Calendar,
-  Clock,
-  CheckCircle2,
-  Edit3,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
-  Plus,
-} from 'lucide-react';
+import { Calendar, Clock, CheckCircle2, Edit3, Sparkles, Plus } from 'lucide-react';
 import { AcademicYear } from '@/lib/settings/types';
 import { cn } from '@/lib/utils';
 
@@ -24,14 +15,14 @@ interface AcademicSettingsTabProps {
 export function AcademicSettingsTab({
   academicYears,
   onEditYear,
-  onSetCurrentYear,
   onCreateYear,
 }: AcademicSettingsTabProps) {
+  const [now] = React.useState(() => Date.now());
+
   const calculateProgress = (startDateStr: string, endDateStr: string): number => {
     try {
       const start = new Date(startDateStr).getTime();
       const end = new Date(endDateStr).getTime();
-      const now = Date.now();
 
       if (now <= start) return 0;
       if (now >= end) return 100;

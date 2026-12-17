@@ -1,24 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import {
-  Shield,
-  Laptop,
-  Smartphone,
-  Globe,
-  KeyRound,
-  Lock,
-  LogOut,
-  Search,
-  Filter,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
-  UserCheck,
-  RefreshCw,
-  Eye,
-  FileText,
-} from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Shield, Laptop, Smartphone, LogOut, Search, RefreshCw, FileText } from 'lucide-react';
 import { SecuritySession, ActivityLog } from '@/lib/settings/types';
 import { apiFetch } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
@@ -33,7 +16,6 @@ interface SecuritySettingsTabProps {
 
 export function SecuritySettingsTab({
   sessions,
-  logs: initialLogs,
   onLogoutSession,
   onLogoutOthers,
 }: SecuritySettingsTabProps) {
@@ -41,7 +23,7 @@ export function SecuritySettingsTab({
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [logFilterAction, setLogFilterAction] = useState<string>('all');
-  const [logFilterResource, setLogFilterResource] = useState<string>('all');
+  const [logFilterResource] = useState<string>('all');
   const [logSearch, setLogSearch] = useState<string>('');
 
   // Security Policy State (stored in local or school_settings)
@@ -51,34 +33,67 @@ export function SecuritySettingsTab({
   const [maxLoginAttempts, setMaxLoginAttempts] = useState<string>('5');
   const [savingPolicy, setSavingPolicy] = useState(false);
 
-  useEffect(() => {
-    fetchAuditLogs();
-    fetchSecurityPolicy();
+  const fetchAuditLogsData = useCallback(async () => {
+    const params = new URLSearchParams();
+    params.set('limit', '30');
+    if (logFilterAction !== 'all') params.set('action', logFilterAction);
+    if (logFilterResource !== 'all') params.set('resource_type', logFilterResource);
+
+    const res = await apiFetch(`/api/admin/audit-logs?${params.toString()}`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    return Array.isArray(json.data) ? json.data : [];
   }, [logFilterAction, logFilterResource]);
 
-  const fetchSecurityPolicy = async () => {
-    try {
-      const res = await apiFetch('/api/admin/settings');
-      if (res.ok) {
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await fetchAuditLogsData();
+        if (!cancelled && data !== null) {
+          setAuditLogs(data);
+        }
+      } catch (err) {
+        console.error('[SecuritySettingsTab] Fetch audit logs error:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAuditLogsData]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch('/api/admin/settings');
+        if (!res.ok || cancelled) return;
         const json = await res.json();
         const data = Array.isArray(json) ? json : json?.data || [];
         const policySetting = data.find((s: any) => (s.key || s.setting_key) === 'security_policy');
         if (policySetting && policySetting.value) {
           try {
             const parsed = JSON.parse(policySetting.value);
-            if (parsed.sessionTimeout) setSessionTimeout(String(parsed.sessionTimeout));
-            if (parsed.requireStrongPassword !== undefined) setRequireStrongPassword(parsed.requireStrongPassword);
-            if (parsed.enforce2FA !== undefined) setEnforce2FA(parsed.enforce2FA);
-            if (parsed.maxLoginAttempts) setMaxLoginAttempts(String(parsed.maxLoginAttempts));
+            if (!cancelled) {
+              if (parsed.sessionTimeout) setSessionTimeout(String(parsed.sessionTimeout));
+              if (parsed.requireStrongPassword !== undefined) {
+                setRequireStrongPassword(parsed.requireStrongPassword);
+              }
+              if (parsed.enforce2FA !== undefined) setEnforce2FA(parsed.enforce2FA);
+              if (parsed.maxLoginAttempts) setMaxLoginAttempts(String(parsed.maxLoginAttempts));
+            }
           } catch {
             // Ignore parse error
           }
         }
+      } catch (e) {
+        console.error('[SecuritySettings] Fetch policy error:', e);
       }
-    } catch (e) {
-      console.error('[SecuritySettings] Fetch policy error:', e);
-    }
-  };
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSavePolicy = async () => {
     setSavingPolicy(true);
@@ -116,15 +131,9 @@ export function SecuritySettingsTab({
   const fetchAuditLogs = async () => {
     setLoadingLogs(true);
     try {
-      const params = new URLSearchParams();
-      params.set('limit', '30');
-      if (logFilterAction !== 'all') params.set('action', logFilterAction);
-      if (logFilterResource !== 'all') params.set('resource_type', logFilterResource);
-
-      const res = await apiFetch(`/api/admin/audit-logs?${params.toString()}`);
-      if (res.ok) {
-        const json = await res.json();
-        setAuditLogs(Array.isArray(json.data) ? json.data : []);
+      const data = await fetchAuditLogsData();
+      if (data !== null) {
+        setAuditLogs(data);
       }
     } catch (err) {
       console.error('[SecuritySettingsTab] Fetch audit logs error:', err);
@@ -240,7 +249,9 @@ export function SecuritySettingsTab({
                 <h3 className="text-base font-black text-stone-950 dark:text-white">
                   Chính sách bảo mật
                 </h3>
-                <p className="text-xs text-stone-500">Cấu hình thời gian phiên và kiểm soát truy cập</p>
+                <p className="text-xs text-stone-500">
+                  Cấu hình thời gian phiên và kiểm soát truy cập
+                </p>
               </div>
             </div>
 

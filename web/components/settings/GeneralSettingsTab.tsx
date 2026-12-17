@@ -253,7 +253,6 @@ const SECTION_FIELDS: Array<{
 ];
 
 export function GeneralSettingsTab({
-  settings,
   settingsForm,
   onSettingChange,
   isSearching,
@@ -273,8 +272,7 @@ export function GeneralSettingsTab({
     );
 
     const sectionTitleMatch =
-      section.title.toLowerCase().includes(query) ||
-      section.subtitle.toLowerCase().includes(query);
+      section.title.toLowerCase().includes(query) || section.subtitle.toLowerCase().includes(query);
 
     if (sectionTitleMatch) return section;
     if (matchedFields.length > 0) {

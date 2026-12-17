@@ -1,23 +1,9 @@
 'use client';
 
 import React from 'react';
-import {
-  Palette,
-  Layout,
-  Sliders,
-  Sparkles,
-  Eye,
-  Check,
-  CheckCircle2,
-  Calendar,
-  Award,
-  Users,
-} from 'lucide-react';
+import { Palette, Sliders, Eye, Check, Calendar, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  useCustomization,
-  AccentColor,
-} from '@/contexts/CustomizationContext';
+import { useCustomization, AccentColor } from '@/contexts/CustomizationContext';
 
 export function CustomizationTab() {
   const {
@@ -208,7 +194,10 @@ export function CustomizationTab() {
         <div className="flex items-center justify-between border-b border-white/10 pb-4 relative z-10">
           <div className="flex items-center gap-3">
             <Eye className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-black tracking-tight !text-white" style={{ color: '#ffffff' }}>
+            <h3
+              className="text-base font-black tracking-tight !text-white"
+              style={{ color: '#ffffff' }}
+            >
               Xem trước giao diện (Live Preview)
             </h3>
           </div>
