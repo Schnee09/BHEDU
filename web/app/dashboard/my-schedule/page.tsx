@@ -137,7 +137,7 @@ function MyScheduleContent() {
       const data = await response.json();
 
       if (!data.success) {
-        setError(data.error || 'Failed to fetch schedule');
+        setError(data.error || 'Không thể tải lịch học');
       } else {
         setSlots(data.slots || []);
         setClasses(data.classes || []);

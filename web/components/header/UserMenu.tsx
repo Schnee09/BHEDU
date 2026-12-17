@@ -176,8 +176,10 @@ export function UserMenu({
             {/* Header info */}
             <div className="px-5 py-4 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#1A1814] relative">
               <button
+                type="button"
                 onClick={onClose}
-                className="md:hidden absolute top-4 right-4 p-1.5 rounded-xl bg-stone-200/60 dark:bg-stone-800 text-stone-500"
+                aria-label="Đóng menu tài khoản"
+                className="md:hidden absolute top-4 right-4 min-h-10 min-w-10 flex items-center justify-center p-1.5 rounded-xl bg-stone-200/60 dark:bg-stone-800 text-stone-500"
               >
                 <X className="w-4 h-4" />
               </button>

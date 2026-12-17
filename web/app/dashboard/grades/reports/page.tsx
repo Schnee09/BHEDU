@@ -140,7 +140,7 @@ function ReportCardsContent() {
       const studentGrade = grades.find((g) => g.student_id === studentId);
 
       if (!student || !studentGrade) {
-        alert('Student data not found');
+        alert('Không tìm thấy dữ liệu học sinh');
         return;
       }
 
@@ -148,7 +148,7 @@ function ReportCardsContent() {
       await generatePDF(student, studentGrade);
     } catch (error) {
       console.error('Failed to generate PDF:', error);
-      alert('Failed to generate report card. Please try again.');
+      alert('Không thể xuất phiếu điểm. Vui lòng thử lại.');
     } finally {
       setGeneratingPdf(false);
     }
@@ -289,7 +289,7 @@ function ReportCardsContent() {
       }, 1000);
     } catch (error) {
       console.error('Failed to generate bulk PDFs:', error);
-      alert('Failed to generate report cards. Please try again.');
+      alert('Không thể xuất phiếu điểm hàng loạt. Vui lòng thử lại.');
     } finally {
       setBulkGeneratingPdf(false);
       setBulkProgress({ current: 0, total: 0 });

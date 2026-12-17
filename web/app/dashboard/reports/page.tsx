@@ -214,8 +214,8 @@ function ReportsPageContent() {
         const url = `/api/reports/students?${params.toString()}`;
         const response = await apiFetch(url);
         if (!response.ok) {
-          const err = await response.json().catch(() => ({ error: 'Failed to generate report' }));
-          throw new Error(err.error || 'Failed to generate report');
+          const err = await response.json().catch(() => ({ error: 'Không thể tạo báo cáo' }));
+          throw new Error(err.error || 'Không thể tạo báo cáo');
         }
 
         const blob = await response.blob();
@@ -264,8 +264,8 @@ function ReportsPageContent() {
         const url = `/api/reports/grades?${params.toString()}`;
         const response = await apiFetch(url);
         if (!response.ok) {
-          const err = await response.json().catch(() => ({ error: 'Failed to generate report' }));
-          throw new Error(err.error || 'Failed to generate report');
+          const err = await response.json().catch(() => ({ error: 'Không thể tạo báo cáo' }));
+          throw new Error(err.error || 'Không thể tạo báo cáo');
         }
 
         const blob = await response.blob();
@@ -288,8 +288,8 @@ function ReportsPageContent() {
         const url = `/api/reports/attendance?${params.toString()}`;
         const response = await apiFetch(url);
         if (!response.ok) {
-          const err = await response.json().catch(() => ({ error: 'Failed to generate report' }));
-          throw new Error(err.error || 'Failed to generate report');
+          const err = await response.json().catch(() => ({ error: 'Không thể tạo báo cáo' }));
+          throw new Error(err.error || 'Không thể tạo báo cáo');
         }
 
         const blob = await response.blob();

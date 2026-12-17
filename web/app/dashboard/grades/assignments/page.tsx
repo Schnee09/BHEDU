@@ -172,17 +172,17 @@ function AssignmentManagementPage() {
         }
       };
       if (response.ok) {
-        alert('Category created successfully!');
+        alert('Đã tạo nhóm điểm thành công!');
         setShowCategoryForm(false);
         setCategoryForm({ name: '', description: '', weight: 0, drop_lowest: 0 });
         loadCategories();
       } else {
         const error = await safeParseJson(response);
-        alert(error.error || 'Failed to create category');
+        alert(error.error || 'Không thể tạo nhóm điểm');
       }
     } catch (error) {
       console.error('Failed to create category:', error);
-      alert('Failed to create category');
+      alert('Không thể tạo nhóm điểm');
     }
   };
 
@@ -214,7 +214,7 @@ function AssignmentManagementPage() {
         }
       };
       if (response.ok) {
-        alert('Assignment created successfully!');
+        alert('Đã tạo bài tập thành công!');
         setShowAssignmentForm(false);
         setAssignmentForm({
           title: '',
@@ -227,11 +227,11 @@ function AssignmentManagementPage() {
         loadAssignments();
       } else {
         const error = await safeParseJson(response);
-        alert(error.error || 'Failed to create assignment');
+        alert(error.error || 'Không thể tạo bài tập');
       }
     } catch (error) {
       console.error('Failed to create assignment:', error);
-      alert('Failed to create assignment');
+      alert('Không thể tạo bài tập');
     }
   };
 
@@ -378,7 +378,7 @@ function AssignmentManagementPage() {
                                   router.push(`/admin/grades/entry?assignmentId=${assignment.id}`);
                                 }}
                               >
-                                Enter Grades
+                                Nhập điểm
                               </button>
                             </div>
                           </div>
@@ -394,7 +394,7 @@ function AssignmentManagementPage() {
                 <div className="p-6">
                   <div className="flex justify-between items-center mb-6">
                     <div>
-                      <h2 className="text-lg font-semibold text-gray-900">Grade Categories</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">Nhóm đầu điểm</h2>
                       <p className="text-sm text-gray-600 mt-1">
                         Total Weight:{' '}
                         <span className={`font-semibold ${getWeightColor()}`}>

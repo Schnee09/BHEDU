@@ -281,10 +281,10 @@ function ClassesContent() {
         {error && (
           <Card className="mb-6 border-error">
             <div className="text-error">
-              <p className="font-semibold">Error loading classes</p>
+              <p className="font-semibold">Không thể tải danh sách lớp học</p>
               <p className="text-sm mt-1">{error}</p>
               <Button variant="outline" onClick={fetchClasses} className="mt-3">
-                Retry
+                Thử lại
               </Button>
             </div>
           </Card>
