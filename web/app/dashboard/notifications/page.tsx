@@ -82,32 +82,43 @@ export default function NotificationsPage() {
   const supabase = createClient();
 
   // ── Fetch from API ──────────────────────────────────────────────────────────
+  const fetchNotificationsData = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ limit: '50' });
+      if (filter === 'unread') params.set('is_read', 'false');
+      if (filter === 'read') params.set('is_read', 'true');
+
+      const res = await fetch(`/api/notifications?${params}`);
+      if (!res.ok) throw new Error('Failed to fetch');
+      const json = await res.json();
+      setNotifications(json.notifications ?? []);
+    } catch (err) {
+      console.error('Failed to load notifications:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [filter]);
+
   const loadNotifications = useCallback(
     async (showRefreshing = false) => {
       if (showRefreshing) setRefreshing(true);
-      try {
-        const params = new URLSearchParams({ limit: '50' });
-        if (filter === 'unread') params.set('is_read', 'false');
-        if (filter === 'read') params.set('is_read', 'true');
-
-        const res = await fetch(`/api/notifications?${params}`);
-        if (!res.ok) throw new Error('Failed to fetch');
-        const json = await res.json();
-        setNotifications(json.notifications ?? []);
-      } catch (err) {
-        console.error('Failed to load notifications:', err);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
+      await fetchNotificationsData();
     },
-    [filter]
+    [fetchNotificationsData]
   );
 
   useEffect(() => {
-    setLoading(true);
-    loadNotifications();
-  }, [loadNotifications]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchNotificationsData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchNotificationsData]);
 
   // ── Realtime subscription ───────────────────────────────────────────────────
   useEffect(() => {

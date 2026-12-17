@@ -4,10 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api/client';
-import { Card, CardBody } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useProfile } from '@/hooks/useProfile';
 import {
@@ -47,6 +44,20 @@ function TranscriptsContent() {
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedStudent, setSelectedStudent] = useState('');
 
+  // Handle URL Parameters & Student auto-select
+  const urlClassId = searchParams.get('class_id');
+  const urlStudentId = searchParams.get('student_id');
+  const effectiveClass = selectedClass || (!permsLoading ? urlClassId || '' : '');
+  const effectiveStudent =
+    selectedStudent ||
+    (!permsLoading ? urlStudentId || (isStudent && profile?.id ? profile.id : '') : '');
+
+  const visibleStudents = useMemo(
+    () => (effectiveClass ? students : []),
+    [effectiveClass, students]
+  );
+  const visibleGrades = useMemo(() => (effectiveStudent ? grades : []), [effectiveStudent, grades]);
+
   // 1. Initial Load: Classes
   useEffect(() => {
     const loadClasses = async () => {
@@ -63,76 +74,68 @@ function TranscriptsContent() {
 
   // 2. Load Students when Class changes
   useEffect(() => {
+    if (!effectiveClass) return;
+    let cancelled = false;
     const loadStudentsInClass = async () => {
-      if (!selectedClass) {
-        setStudents([]);
-        return;
-      }
       try {
-        const response = await apiFetch(`/api/classes/${selectedClass}/students`);
+        const response = await apiFetch(`/api/classes/${effectiveClass}/students`);
         const data = await response.json();
-        setStudents(data.students || data.data || []);
+        if (!cancelled) {
+          setStudents(data.students || data.data || []);
+        }
       } catch (error) {
         console.error('Failed to load students:', error);
       }
     };
-    loadStudentsInClass();
-  }, [selectedClass]);
+    void loadStudentsInClass();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveClass]);
 
   // 3. Load Grades when Student changes
   useEffect(() => {
+    if (!effectiveStudent) return;
+    let cancelled = false;
     const loadGrades = async () => {
-      if (!selectedStudent) {
-        setGrades([]);
-        return;
-      }
-      setLoading(true);
       try {
         // Fetch full history (no class_id filter to see all years)
-        const response = await apiFetch(`/api/grades?student_id=${selectedStudent}`);
+        const response = await apiFetch(`/api/grades?student_id=${effectiveStudent}`);
         const data = await response.json();
-        setGrades(data.data || []);
+        if (!cancelled) {
+          setGrades(data.data || []);
+        }
       } catch (error) {
         console.error('Failed to load grades:', error);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
-    loadGrades();
-  }, [selectedStudent]);
-
-  // Handle URL Parameters & Student auto-select
-  useEffect(() => {
-    if (!permsLoading) {
-      const qStudentId = searchParams.get('student_id');
-      const qClassId = searchParams.get('class_id');
-      if (qClassId) setSelectedClass(qClassId);
-      if (qStudentId) setSelectedStudent(qStudentId);
-
-      // Student Role Auto-selection
-      if (isStudent && profile?.id) {
-        setSelectedStudent(profile.id);
-      }
-    }
-  }, [searchParams, permsLoading, isStudent, profile?.id]);
+    void loadGrades();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveStudent]);
 
   // Stats Calculations
   const averageScore = useMemo(() => {
-    if (grades.length === 0) return 0;
-    const scores = grades
+    if (visibleGrades.length === 0) return 0;
+    const scores = visibleGrades
       .map((g) => g.score ?? g.points_earned)
       .filter((s) => typeof s === 'number');
     if (scores.length === 0) return 0;
     return scores.reduce((a, b) => a + b, 0) / scores.length;
-  }, [grades]);
+  }, [visibleGrades]);
 
   const maxScore = useMemo(() => {
-    if (grades.length === 0) return 0;
-    const scores = grades
+    if (visibleGrades.length === 0) return 0;
+    const scores = visibleGrades
       .map((g) => g.score ?? g.points_earned)
       .filter((s) => typeof s === 'number');
     return Math.max(...scores, 0);
-  }, [grades]);
+  }, [visibleGrades]);
 
   if (permsLoading) {
     return (
@@ -142,8 +145,8 @@ function TranscriptsContent() {
     );
   }
 
-  const currentStudentObj = selectedStudent
-    ? students.find((s) => s.id === selectedStudent) ||
+  const currentStudentObj = effectiveStudent
+    ? visibleStudents.find((s) => s.id === effectiveStudent) ||
       (isStudent && profile
         ? { full_name: profile.full_name, student_code: (profile as any).student_code || 'BH-ID' }
         : null)
@@ -182,10 +185,10 @@ function TranscriptsContent() {
             </div>
 
             {/* Quick Actions & Official PDF Link */}
-            {selectedStudent && (
+            {effectiveStudent && (
               <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                 <Link
-                  href={`/dashboard/students/${selectedStudent}/transcript`}
+                  href={`/dashboard/students/${effectiveStudent}/transcript`}
                   className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer w-full sm:w-auto"
                 >
                   <FileText className="w-4 h-4" />
@@ -212,7 +215,7 @@ function TranscriptsContent() {
                   <span>
                     Tổng bản ghi điểm:{' '}
                     <strong className="font-mono font-semibold text-stone-900 dark:text-white">
-                      {grades.length}
+                      {visibleGrades.length}
                     </strong>
                   </span>
                 </div>
@@ -254,7 +257,7 @@ function TranscriptsContent() {
                   <BookOpen className="w-4 h-4 text-amber-500" /> 1. Chọn lớp học
                 </label>
                 <Select
-                  value={selectedClass}
+                  value={effectiveClass}
                   onChange={(e: any) => {
                     setSelectedClass(e.target.value);
                     setSelectedStudent('');
@@ -277,17 +280,17 @@ function TranscriptsContent() {
                   <Users className="w-4 h-4 text-amber-500" /> 2. Chọn học sinh
                 </label>
                 <Select
-                  value={selectedStudent}
+                  value={effectiveStudent}
                   onChange={(e: any) => setSelectedStudent(e.target.value)}
-                  disabled={!selectedClass}
+                  disabled={!effectiveClass}
                   className="h-10 bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-white/10 text-stone-900 dark:text-white rounded-xl text-xs sm:text-sm font-medium disabled:opacity-50"
                 >
                   <option value="">
-                    {!selectedClass
+                    {!effectiveClass
                       ? '-- Vui lòng chọn lớp học trước --'
                       : '-- Chọn học sinh trong lớp --'}
                   </option>
-                  {students.map((student) => (
+                  {visibleStudents.map((student) => (
                     <option key={student.id} value={student.id}>
                       {student.full_name || student.name}{' '}
                       {student.student_code ? `(${student.student_code})` : ''}
@@ -314,7 +317,7 @@ function TranscriptsContent() {
             )}
           </div>
 
-          {!selectedStudent && !isStudent ? (
+          {!effectiveStudent && !isStudent ? (
             <div className="bg-white dark:bg-stone-900 rounded-2xl sm:rounded-3xl border border-dashed border-stone-200 dark:border-white/10 p-8 sm:p-12 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
                 <Users className="w-6 h-6" />
@@ -331,7 +334,7 @@ function TranscriptsContent() {
             </div>
           ) : (
             <AcademicMatrix
-              grades={grades}
+              grades={visibleGrades}
               emptyMessage={
                 isStudent
                   ? 'Bạn chưa có bản ghi điểm nào trong hệ thống.'

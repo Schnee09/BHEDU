@@ -64,34 +64,27 @@ export default function ProfilePage() {
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<TabId>('profile');
-  const [formData, setFormData] = useState({
-    full_name: '',
-    email: '',
-    phone: '',
-    address: '',
-    date_of_birth: '',
-    personal_email: '',
-  });
-  const [initialized, setInitialized] = useState(false);
+  const [draftFormData, setDraftFormData] = useState<{
+    full_name: string;
+    email: string;
+    phone: string;
+    address: string;
+    date_of_birth: string;
+    personal_email: string;
+  } | null>(null);
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
 
-  useEffect(() => {
-    if (userProfile && !initialized) {
-      setFormData({
-        full_name: userProfile.full_name || '',
-        email: userProfile.email || '',
-        phone: userProfile.phone || '',
-        address: userProfile.address || '',
-        date_of_birth: userProfile.date_of_birth?.split('T')[0] || '',
-        personal_email: userProfile.personal_email || '',
-      });
-      setInitialized(true);
-    }
-  }, [userProfile, initialized]);
+  const formData = draftFormData ?? {
+    full_name: userProfile?.full_name || '',
+    email: userProfile?.email || '',
+    phone: userProfile?.phone || '',
+    address: userProfile?.address || '',
+    date_of_birth: userProfile?.date_of_birth?.split('T')[0] || '',
+    personal_email: userProfile?.personal_email || '',
+  };
 
-  const loadLogs = useCallback(async () => {
-    setLogsLoading(true);
+  const loadLogsData = useCallback(async () => {
     try {
       const {
         data: { session },
@@ -113,9 +106,22 @@ export default function ProfilePage() {
     }
   }, [supabase]);
 
+  const loadLogs = useCallback(async () => {
+    setLogsLoading(true);
+    await loadLogsData();
+  }, [loadLogsData]);
+
   useEffect(() => {
-    loadLogs();
-  }, [loadLogs]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadLogsData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadLogsData]);
 
   const handleSaveField = async (
     fieldKey: keyof typeof formData,
@@ -154,7 +160,7 @@ export default function ProfilePage() {
       if (fieldKey === 'full_name') {
         await supabase.auth.updateUser({ data: { full_name: newValue, first_name, last_name } });
       }
-      setFormData((prev) => ({ ...prev, [fieldKey]: newValue }));
+      setDraftFormData({ ...formData, [fieldKey]: newValue });
       await refreshProfile();
       await loadLogs();
       toast.success('Đã lưu', `Cập nhật thành công ${getFieldLabel(fieldKey)}.`);

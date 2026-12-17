@@ -4,20 +4,10 @@ import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api/client';
-import { Card, CardHeader, CardBody } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
 import Button from '@/components/ui/Button';
-import { Icons } from '@/components/ui/Icons';
-import {
-  Search,
-  Users,
-  GraduationCap,
-  LayoutGrid,
-  ChevronRight,
-  Loader2,
-  Sparkles,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Search, GraduationCap, LayoutGrid, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 import { formatVietnameseName } from '@/lib/utils/names';
 
 interface SearchResult {

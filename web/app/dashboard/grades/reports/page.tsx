@@ -56,22 +56,6 @@ function ReportCardsContent() {
   const [bulkGeneratingPdf, setBulkGeneratingPdf] = useState(false);
   const [bulkProgress, setBulkProgress] = useState({ current: 0, total: 0 });
 
-  useEffect(() => {
-    loadClasses();
-  }, []);
-
-  useEffect(() => {
-    if (selectedClass) {
-      loadStudents();
-      loadGrades();
-    } else {
-      setStudents([]);
-      setGrades([]);
-      setSelectedStudent('');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedClass]);
-
   const loadClasses = async () => {
     try {
       const response = await apiFetch('/api/classes/my-classes');
@@ -90,9 +74,9 @@ function ReportCardsContent() {
     }
   };
 
-  const loadStudents = async () => {
+  const loadStudents = async (classId: string) => {
     try {
-      const response = await apiFetch(`/api/classes/${selectedClass}/students`);
+      const response = await apiFetch(`/api/classes/${classId}/students`);
 
       if (!response.ok) {
         const text = await response.text();
@@ -110,10 +94,9 @@ function ReportCardsContent() {
     }
   };
 
-  const loadGrades = async () => {
+  const loadGrades = async (classId: string) => {
     try {
-      setLoading(true);
-      const response = await apiFetch(`/api/grades/student-overview?classId=${selectedClass}`);
+      const response = await apiFetch(`/api/grades/student-overview?classId=${classId}`);
 
       if (!response.ok) {
         const text = await response.text();
@@ -132,6 +115,31 @@ function ReportCardsContent() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadClasses();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedClass) return;
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await Promise.all([loadStudents(selectedClass), loadGrades(selectedClass)]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClass]);
 
   const handleGeneratePDF = async (studentId: string) => {
     try {

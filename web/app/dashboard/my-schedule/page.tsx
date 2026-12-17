@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from '@/contexts/I18nContext';
 import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useSwipe } from '@/hooks/useSwipe';
 import { apiFetch } from '@/lib/api/client';
 import { getStartOfWeek, isToday, getWeekDates, formatDateISO } from '@/lib/utils/date';
 import {
@@ -36,24 +35,6 @@ interface TimetableSlot {
   notes: string | null;
   weekly_note?: string | null;
   has_weekly_note?: boolean;
-}
-
-interface ClassInfo {
-  id: string;
-  name: string;
-}
-
-interface CalendarEvent {
-  id: string;
-  title: string;
-  description: string | null;
-  event_type: string;
-  start_date: string;
-  end_date: string | null;
-  start_time: string | null;
-  end_time: string | null;
-  is_all_day: boolean;
-  color: string;
 }
 
 const START_HOUR = 7;
@@ -118,38 +99,29 @@ export default function MySchedulePage() {
 
 function MyScheduleContent() {
   const { t } = useTranslation();
-  const { profile, loading: profileLoading } = useProfile();
+  const { loading: profileLoading } = useProfile();
   const { isAdmin, isTeacher, isStudent } = usePermissions();
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
-  const [classes, setClasses] = useState<ClassInfo[]>([]);
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentWeek, setCurrentWeek] = useState(new Date());
   const [error, setError] = useState<string | null>(null);
 
-  const fetchMySchedule = async () => {
-    setLoading(true);
-    setError(null);
+  const loadScheduleData = async (week: Date) => {
     try {
-      const weekStartStr = formatDateISO(getStartOfWeek(currentWeek));
-
+      const weekStartStr = formatDateISO(getStartOfWeek(week));
       const response = await apiFetch(`/api/timetable/my?week_start_date=${weekStartStr}`);
       const data = await response.json();
 
       if (!data.success) {
         setError(data.error || 'Không thể tải lịch học');
       } else {
+        setError(null);
         setSlots(data.slots || []);
-        setClasses(data.classes || []);
       }
 
-      const year = currentWeek.getFullYear();
-      const month = currentWeek.getMonth() + 1;
-      const eventsRes = await apiFetch(`/api/calendar?year=${year}&month=${month}`);
-      const eventsData = await eventsRes.json();
-      if (eventsData.events) {
-        setEvents(eventsData.events);
-      }
+      const year = week.getFullYear();
+      const month = week.getMonth() + 1;
+      await apiFetch(`/api/calendar?year=${year}&month=${month}`);
     } catch (err) {
       console.error('Failed to fetch schedule:', err);
       setError(t('common.error'));
@@ -158,9 +130,24 @@ function MyScheduleContent() {
     }
   };
 
+  const fetchMySchedule = async () => {
+    setLoading(true);
+    setError(null);
+    await loadScheduleData(currentWeek);
+  };
+
   useEffect(() => {
     if (profileLoading) return;
-    fetchMySchedule();
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadScheduleData(currentWeek);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileLoading, isAdmin, currentWeek]);
 
   const weekDates = useMemo(() => getWeekDates(currentWeek), [currentWeek]);
@@ -249,11 +236,6 @@ function MyScheduleContent() {
     next.setDate(next.getDate() + 7);
     setCurrentWeek(next);
   };
-
-  const swipeHandlers = useSwipe({
-    onSwipedRight: handlePreviousWeek,
-    onSwipedLeft: handleNextWeek,
-  });
 
   if (profileLoading) return <LoadingState message={t('common.loading')} />;
 

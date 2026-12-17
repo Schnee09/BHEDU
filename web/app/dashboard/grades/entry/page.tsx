@@ -33,7 +33,6 @@ import { validateGrade } from '@/lib/grades/validation';
 import PageGuard from '@/components/PageGuard';
 import BulkGradeImport from '@/components/grades/BulkGradeImport';
 import { Icons } from '@/components/ui/Icons';
-import { Badge } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 // Types
@@ -86,12 +85,7 @@ function GradeEntryPageContent() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
   const [showExcelImport, setShowExcelImport] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importPreview, setImportPreview] = useState<
-    { name: string; midterm: number | null; final: number | null }[]
-  >([]);
 
   // Helper: Handle grade input change
   const handleGradeChange = React.useCallback(
@@ -176,23 +170,23 @@ function GradeEntryPageContent() {
   // Load subjects when class changes
   useEffect(() => {
     if (!selectedClassId) {
-      setClassSubjects([]);
-      setSelectedSubjectId(null);
       return;
     }
 
+    let cancelled = false;
     const loadSubjects = async () => {
       try {
         const res = await apiFetch(`/api/classes/${selectedClassId}/subjects`).then((r) =>
           r.json()
         );
+        if (cancelled) return;
         const subjects = res.data?.subjects || [];
         setClassSubjects(subjects);
         if (subjects.length > 0) {
           // If previous subject exists in new list, keep it, otherwise take first
-          if (!subjects.some((s: any) => s.id === selectedSubjectId)) {
-            setSelectedSubjectId(subjects[0].id);
-          }
+          setSelectedSubjectId((prev) =>
+            prev && subjects.some((s: any) => s.id === prev) ? prev : subjects[0].id
+          );
         } else {
           setSelectedSubjectId(null);
         }
@@ -201,20 +195,20 @@ function GradeEntryPageContent() {
       }
     };
 
-    loadSubjects();
+    void loadSubjects();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedClassId]);
 
   // Load students when class changes
   useEffect(() => {
     if (!selectedClassId) {
-      setStudents([]);
-      setGrades({});
-      setErrors({});
       return;
     }
 
+    let cancelled = false;
     const loadStudents = async () => {
-      setLoading(true);
       try {
         console.log(`🔄 Loading students for class ${selectedClassId}...`);
 
@@ -231,6 +225,7 @@ function GradeEntryPageContent() {
             : Promise.resolve({ data: [] }),
         ]);
 
+        if (cancelled) return;
         // Students might be raw array (from my client.ts)
         const studentList = studentsData
           .map((s: any) => ({
@@ -271,14 +266,21 @@ function GradeEntryPageContent() {
         setErrors({});
       } catch (error) {
         console.error('❌ Students error:', error);
-        toast.error('Không thể tải danh sách học sinh');
-        setStudents([]);
+        if (!cancelled) {
+          toast.error('Không thể tải danh sách học sinh');
+          setStudents([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    loadStudents();
+    void loadStudents();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedClassId, selectedSemester, selectedSubjectId]);
 
@@ -376,9 +378,6 @@ function GradeEntryPageContent() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    setImportError(null);
-    setImportPreview([]);
-
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
@@ -386,7 +385,7 @@ function GradeEntryPageContent() {
         const lines = text.split('\n').filter((line) => line.trim());
 
         if (lines.length < 2) {
-          setImportError('File phải có ít nhất 1 dòng dữ liệu');
+          toast.error('File phải có ít nhất 1 dòng dữ liệu');
           return;
         }
 
@@ -428,13 +427,11 @@ function GradeEntryPageContent() {
           preview.push({ name: name ?? '', midterm, final });
         }
 
-        setImportPreview(preview);
         setGrades(newGrades);
         toast.success(`Đã import ${preview.length} dòng dữ liệu`);
-        setShowImportModal(false);
       } catch (err) {
         console.error('Import error:', err);
-        setImportError('Không thể đọc file. Vui lòng kiểm tra định dạng CSV.');
+        toast.error('Không thể đọc file. Vui lòng kiểm tra định dạng CSV.');
       }
     };
     reader.readAsText(file, 'UTF-8');
@@ -857,13 +854,11 @@ const GradeInput = React.memo(function GradeInput({
   colIndex: number;
   isMobile?: boolean;
 }) {
-  const [localValue, setLocalValue] = useState(value);
-
-  useEffect(() => {
-    setLocalValue(value);
-  }, [value]);
+  const [draftValue, setDraftValue] = useState<string | number | null>(null);
+  const localValue = draftValue ?? value;
 
   const handleBlur = () => {
+    setDraftValue(null);
     if (localValue !== value) {
       onBlur(String(localValue));
     }
@@ -947,7 +942,7 @@ const GradeInput = React.memo(function GradeInput({
         max="10"
         step="0.1"
         value={localValue}
-        onChange={(e) => setLocalValue(e.target.value)}
+        onChange={(e) => setDraftValue(e.target.value)}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         placeholder="0.0"

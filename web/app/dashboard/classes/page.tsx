@@ -68,7 +68,7 @@ function ClassesContent() {
   const toast = useToast();
   const { error: toastError } = toast;
   const router = useRouter();
-  const { can, isStudent, isExactTeacher, loading: permissionsLoading, role } = usePermissions();
+  const { can, isStudent, isExactTeacher, loading: permissionsLoading } = usePermissions();
 
   useEffect(() => {
     if (!permissionsLoading && isExactTeacher) {

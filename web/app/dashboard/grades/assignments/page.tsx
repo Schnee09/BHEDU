@@ -48,18 +48,6 @@ function AssignmentManagementPage() {
     published: true,
   });
 
-  useEffect(() => {
-    loadClasses();
-  }, []);
-
-  useEffect(() => {
-    if (selectedClass) {
-      loadCategories();
-      loadAssignments();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedClass]);
-
   const loadClasses = async () => {
     try {
       const response = await apiFetch('/api/classes/my-classes');
@@ -92,11 +80,11 @@ function AssignmentManagementPage() {
     }
   };
 
-  const loadCategories = async () => {
-    if (!selectedClass) return;
+  const loadCategories = async (classId = selectedClass) => {
+    if (!classId) return;
 
     try {
-      const response = await apiFetch(`/api/grades/categories?classId=${selectedClass}`);
+      const response = await apiFetch(`/api/grades/categories?classId=${classId}`);
       const safeParseJson = async (r: Response) => {
         try {
           return await r.json();
@@ -119,11 +107,11 @@ function AssignmentManagementPage() {
     }
   };
 
-  const loadAssignments = async () => {
-    if (!selectedClass) return;
+  const loadAssignments = async (classId = selectedClass) => {
+    if (!classId) return;
 
     try {
-      const response = await apiFetch(`/api/grades/assignments?classId=${selectedClass}`);
+      const response = await apiFetch(`/api/grades/assignments?classId=${classId}`);
       const safeParseJson = async (r: Response) => {
         try {
           return await r.json();
@@ -145,6 +133,32 @@ function AssignmentManagementPage() {
       console.error('Failed to load assignments:', error);
     }
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadClasses();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedClass) return;
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await Promise.all([loadCategories(selectedClass), loadAssignments(selectedClass)]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedClass]);
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();

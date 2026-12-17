@@ -9,16 +9,11 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SkipToMainContent } from '@/lib/a11y';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import { ReactNode, useState } from 'react';
-import { useSwipe } from '@/hooks/useSwipe';
 
 function DashboardContent({ children }: { children: ReactNode }) {
   const { profile, loading } = useProfileContext();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-
-  const swipeHandlers = useSwipe({
-    onSwipedRight: () => setIsMobileMenuOpen(true),
-  });
 
   if (loading) return <LoadingScreen />;
   if (!profile) return null;

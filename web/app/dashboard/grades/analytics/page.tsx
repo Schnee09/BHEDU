@@ -1,22 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api/client';
 import { percentageToLetterGrade, getLetterGradeColor } from '@/lib/gradeService';
+import { ExclamationTriangleIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import {
-  ExclamationTriangleIcon,
-  SparklesIcon,
-  ChartBarSquareIcon,
-} from '@heroicons/react/24/outline';
-import {
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -110,23 +103,13 @@ function GradeAnalyticsContent() {
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [grades, setGrades] = useState<StudentGrade[]>([]);
   const [loading, setLoading] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
-  useEffect(() => {
-    setMounted(true);
-    loadClasses();
-  }, []);
-
-  useEffect(() => {
-    if (selectedClass) {
-      loadGrades();
-    } else {
-      setGrades([]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedClass]);
-
-  const loadClasses = async () => {
+  const loadClasses = useCallback(async () => {
     try {
       const response = await apiFetch('/api/classes/my-classes');
 
@@ -141,12 +124,11 @@ function GradeAnalyticsContent() {
     } catch (error) {
       console.error('Failed to load classes:', error);
     }
-  };
+  }, []);
 
-  const loadGrades = async () => {
+  const loadGradesData = useCallback(async (classId: string) => {
     try {
-      setLoading(true);
-      const response = await apiFetch(`/api/grades/student-overview?classId=${selectedClass}`);
+      const response = await apiFetch(`/api/grades/student-overview?classId=${classId}`);
 
       if (!response.ok) {
         const err = await safeParseJson(response);
@@ -159,10 +141,38 @@ function GradeAnalyticsContent() {
       setGrades(data.data || data.student_grades || data.grades || data);
     } catch (error) {
       console.error('Failed to load grades:', error);
+      setGrades([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadClasses();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadClasses]);
+
+  useEffect(() => {
+    if (!selectedClass) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadGradesData(selectedClass);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClass, loadGradesData]);
 
   // Calculate class statistics
   const getClassStats = () => {

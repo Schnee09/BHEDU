@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api/client';
 import { getBrowserSupabase } from '@/lib/supabase/browser';
@@ -148,22 +148,7 @@ function SettingsPageContent() {
 
   const [settingsForm, setSettingsForm] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    fetchAllData();
-  }, []);
-
-  const fetchAllData = async () => {
-    setLoading(true);
-    await Promise.allSettled([
-      fetchSettings(),
-      fetchAcademicYears(),
-      fetchSecurityData(),
-      fetchNotificationSettings(),
-    ]);
-    setLoading(false);
-  };
-
-  const fetchAcademicYears = async () => {
+  const fetchAcademicYears = useCallback(async () => {
     try {
       const response = await apiFetch('/api/admin/academic-years');
       if (response.ok) {
@@ -173,7 +158,79 @@ function SettingsPageContent() {
     } catch (e) {
       console.error('[Settings] Academic years fetch error:', e);
     }
-  };
+  }, []);
+
+  const fetchSecurityData = useCallback(async () => {
+    try {
+      const response = await apiFetch('/api/auth/sessions');
+      if (response.ok) {
+        const data = await response.json();
+        setSessionsData(data.data?.sessions || []);
+        setLogsData(data.data?.logs || []);
+      }
+    } catch (error) {
+      console.error('[Settings] Security Data Error:', error);
+    }
+  }, []);
+
+  const fetchNotificationSettings = useCallback(async () => {
+    try {
+      const response = await apiFetch('/api/admin/notifications/settings');
+      if (response.ok) {
+        const json = await response.json();
+        if (json.data) {
+          if (json.data.channels) setChannels(json.data.channels);
+          if (json.data.events) setEvents(json.data.events);
+          if (json.data.templates) setNotificationTemplates(json.data.templates);
+        }
+      }
+    } catch (e) {
+      console.error('[Settings] Notification settings fetch error:', e);
+    }
+  }, []);
+
+  const fetchSettings = useCallback(async () => {
+    try {
+      const response = await apiFetch('/api/settings');
+      if (response.ok) {
+        const data = await response.json();
+        const settingsList = data.data || [];
+        setSettings(settingsList);
+
+        const formValues: Record<string, string> = {};
+        settingsList.forEach((s: Setting) => {
+          formValues[s.key] = s.value;
+        });
+        setSettingsForm(formValues);
+      }
+    } catch (error) {
+      console.error('[Settings] Fetch Error:', error);
+      toast.error('Lỗi', 'Không thể tải cấu hình');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const fetchAllData = useCallback(async () => {
+    await Promise.allSettled([
+      fetchSettings(),
+      fetchAcademicYears(),
+      fetchSecurityData(),
+      fetchNotificationSettings(),
+    ]);
+    setLoading(false);
+  }, [fetchAcademicYears, fetchNotificationSettings, fetchSecurityData, fetchSettings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchAllData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAllData]);
 
   const handleSaveAcademicYear = async (yearData: Partial<AcademicYear>) => {
     try {
@@ -227,35 +284,6 @@ function SettingsPageContent() {
     }
   };
 
-  const fetchSecurityData = async () => {
-    try {
-      const response = await apiFetch('/api/auth/sessions');
-      if (response.ok) {
-        const data = await response.json();
-        setSessionsData(data.data?.sessions || []);
-        setLogsData(data.data?.logs || []);
-      }
-    } catch (error) {
-      console.error('[Settings] Security Data Error:', error);
-    }
-  };
-
-  const fetchNotificationSettings = async () => {
-    try {
-      const response = await apiFetch('/api/admin/notifications/settings');
-      if (response.ok) {
-        const json = await response.json();
-        if (json.data) {
-          if (json.data.channels) setChannels(json.data.channels);
-          if (json.data.events) setEvents(json.data.events);
-          if (json.data.templates) setNotificationTemplates(json.data.templates);
-        }
-      }
-    } catch (e) {
-      console.error('[Settings] Notification settings fetch error:', e);
-    }
-  };
-
   const handleSaveNotificationConfig = async () => {
     setSavingNotificationConfig(true);
     try {
@@ -274,26 +302,6 @@ function SettingsPageContent() {
       toast.error('Lỗi', 'Không thể lưu cấu hình thông báo');
     } finally {
       setSavingNotificationConfig(false);
-    }
-  };
-
-  const fetchSettings = async () => {
-    try {
-      const response = await apiFetch('/api/settings');
-      if (response.ok) {
-        const data = await response.json();
-        const settingsList = data.data || [];
-        setSettings(settingsList);
-
-        const formValues: Record<string, string> = {};
-        settingsList.forEach((s: Setting) => {
-          formValues[s.key] = s.value;
-        });
-        setSettingsForm(formValues);
-      }
-    } catch (error) {
-      console.error('[Settings] Fetch Error:', error);
-      toast.error('Lỗi', 'Không thể tải cấu hình');
     }
   };
 

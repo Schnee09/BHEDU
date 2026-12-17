@@ -114,14 +114,6 @@ export default function GradesPageModern() {
 
   const canSeeStats = can('grades.analytics');
 
-  useEffect(() => {
-    if (canSeeStats) {
-      fetchStats();
-    } else {
-      setLoadingStats(false);
-    }
-  }, [canSeeStats]);
-
   const fetchStats = async () => {
     try {
       // Fetch grade statistics
@@ -177,6 +169,21 @@ export default function GradesPageModern() {
       setLoadingStats(false);
     }
   };
+
+  useEffect(() => {
+    if (!canSeeStats) return;
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchStats();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canSeeStats]);
+
+  void loadingStats;
 
   if (profileLoading) {
     return <LoadingState message="Đang tải..." />;
