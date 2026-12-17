@@ -13,44 +13,22 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useFetch, useMutation, usePagination, useDebounce, useToast, useUser } from '@/hooks';
 import { apiFetch, bulkArchiveStudents, deleteStudent } from '@/lib/api/client';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
-import {
-  Button,
-  Card,
-  CardHeader,
-  Badge,
-  EmptyState,
-  Input,
-  Table,
-  SkeletonStatCard,
-  SkeletonTable,
-  Modal,
-} from '@/components/ui';
+import { Button, Card, EmptyState, Table, SkeletonStatCard, SkeletonTable } from '@/components/ui';
 import { PermissionGuard, usePermissions } from '@/hooks/usePermissions';
 import PageGuard from '@/components/PageGuard';
 import { StatCard } from '@/components/ui/Card';
 import { Icons } from '@/components/ui/Icons';
-import { PageHeader } from '@/components/Breadcrumb';
 import { ToastContainer } from '@/components/ui/Toast';
 import { logger } from '@/lib/logger';
 import { createAuditLog, AuditActions } from '@/lib/audit';
 import { routes } from '@/lib/routes';
-import {
-  Copy,
-  Check,
-  ChevronDown,
-  Plus,
-  LayoutGrid,
-  List,
-  MessageSquare,
-  Award,
-  Phone,
-} from 'lucide-react';
+import { Copy, ChevronDown, Plus, LayoutGrid, List, Award, Phone } from 'lucide-react';
 import MobileStudentList from '@/components/students/MobileStudentList';
 import StudentGridView from '@/components/students/StudentGridView';
 import StudentQuickActions from '@/components/students/StudentQuickActions';
@@ -126,7 +104,8 @@ export default function StudentsPageGuarded() {
 
 function StudentsPage() {
   const toast = useToast();
-  const { user, isTeacher: _isTeacher } = useUser();
+  const { error: toastError } = toast;
+  const { user } = useUser();
   const { can } = usePermissions();
   const canEditStudents = can('students.edit');
   const canDeleteStudents = can('students.delete');
@@ -189,7 +168,6 @@ function StudentsPage() {
   const { setTotalItems } = pagination;
   useEffect(() => {
     if (data) {
-      const studentsData = data.students || (data as any).data || [];
       const totalCount =
         data.total !== undefined ? data.total : (data as any).pagination?.total || 0;
 
@@ -207,10 +185,10 @@ function StudentsPage() {
   // Handle errors
   useEffect(() => {
     if (error) {
-      toast.error('Không thể tải danh sách học sinh', error);
+      toastError('Không thể tải danh sách học sinh', error);
       logger.error('Error loading students', new Error(error));
     }
-  }, [error]);
+  }, [error, toastError]);
 
   // Bulk archive mutation (admin/staff only)
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -422,7 +400,7 @@ function StudentsPage() {
       showToast.success(`Đã cập nhật khối lớp cho ${ids.length} học sinh thành công!`);
       setSelectedIds(new Set());
       refetch();
-    } catch (err) {
+    } catch {
       showToast.dismiss(toastId);
       showToast.error('Không thể cập nhật khối lớp của một số học sinh');
     }
@@ -1317,7 +1295,6 @@ function StudentsPage() {
           isOpen={showDrawer}
           onClose={() => {
             setShowDrawer(false);
-            setSelectedStudentForDrawer(null);
           }}
           onEdit={(student) => {
             setEditingStudent(student);
@@ -1356,26 +1333,26 @@ interface StudentDrawerProps {
   onArchive: (student: Student) => void;
 }
 
+const emptySubscribe = () => () => {};
+
 function StudentDrawer({
   student,
   isOpen,
   onClose,
   onEdit,
   handleToggleStatus,
-  onArchive,
 }: StudentDrawerProps) {
-  const [activeStudent, setActiveStudent] = useState<Student | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (student) {
-      setActiveStudent(student);
-    }
-  }, [student]);
+  const [statusOverride, setStatusOverride] = useState<{ id: string; status: string } | null>(null);
+  const activeStudent = student
+    ? statusOverride?.id === student.id
+      ? { ...student, status: statusOverride.status }
+      : student
+    : null;
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1626,12 +1603,9 @@ function StudentDrawer({
               variant="outline"
               size="sm"
               onClick={async () => {
+                const nextStatus = activeStudent.status === 'active' ? 'inactive' : 'active';
                 await handleToggleStatus(activeStudent);
-                setActiveStudent((prev) =>
-                  prev
-                    ? { ...prev, status: prev.status === 'active' ? 'inactive' : 'active' }
-                    : null
-                );
+                setStatusOverride({ id: activeStudent.id, status: nextStatus });
               }}
               className="rounded-xl h-8.5 text-xs font-medium border-stone-200 dark:border-stone-800 text-rose-600 hover:bg-rose-50"
               leftIcon={

@@ -51,6 +51,7 @@ export default function TutorsPage() {
 
 function TutorsContent() {
   const toast = useToast();
+  const { error: toastError } = toast;
   const { can } = usePermissions();
   const [tutors, setTutors] = useState<Tutor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,8 +65,7 @@ function TutorsContent() {
   const canEdit = can('users.edit');
   const canDelete = can('users.delete');
 
-  const fetchTutors = useCallback(async (showFullSpinner = false) => {
-    if (showFullSpinner) setLoading(true);
+  const loadTutorsData = useCallback(async () => {
     try {
       const response = await apiFetch('/api/tutors');
       const data = await response.json();
@@ -74,15 +74,31 @@ function TutorsContent() {
       }
     } catch (error) {
       console.error('Failed to fetch tutors:', error);
-      toast.error('Lỗi', 'Không thể tải danh sách gia sư');
+      toastError('Lỗi', 'Không thể tải danh sách gia sư');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toastError]);
+
+  const fetchTutors = useCallback(
+    async (showFullSpinner = false) => {
+      if (showFullSpinner) setLoading(true);
+      await loadTutorsData();
+    },
+    [loadTutorsData]
+  );
 
   useEffect(() => {
-    fetchTutors(true);
-  }, [fetchTutors]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadTutorsData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadTutorsData]);
 
   const openCreateModal = () => {
     if (!canCreate) return;

@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui';
-import { Icons } from '@/components/ui/Icons';
 import { logger } from '@/lib/logger';
-import { AlertCircle, RefreshCw, Home, Copy, Check, ShieldAlert } from 'lucide-react';
+import { AlertCircle, RefreshCw, Home, Copy, Check } from 'lucide-react';
 import Link from 'next/link';
 
 export default function GlobalError({
@@ -15,7 +13,9 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const errorId = error.digest || `ERR-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
+  const [errorId] = useState(
+    () => error.digest || `ERR-${Math.random().toString(36).substring(2, 9).toUpperCase()}`
+  );
 
   useEffect(() => {
     // Log the error

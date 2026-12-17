@@ -1,11 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { logger } from '@/lib/logger';
 import PageGuard from '@/components/PageGuard';
 import { useToast } from '@/hooks/useToast';
-import type { UserRole } from '@/lib/auth/core';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 // Modular User Subcomponents
@@ -30,6 +29,7 @@ export default function UserManagementPage() {
 
 function UserManagementContent() {
   const toast = useToast();
+  const { error: toastError } = toast;
 
   // Data states
   const [users, setUsers] = useState<UserItem[]>([]);
@@ -60,8 +60,7 @@ function UserManagementContent() {
   const [bulkProcessing, setBulkProcessing] = useState(false);
 
   // 1. Fetch Users
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
+  const fetchUsersData = useCallback(async () => {
     try {
       const params = new URLSearchParams({
         page: String(page),
@@ -94,15 +93,19 @@ function UserManagementContent() {
       }
     } catch (err: any) {
       logger.error('Error fetching users:', err);
-      toast.error('Lỗi', err.message || 'Không thể tải danh sách người dùng.');
+      toastError('Lỗi', err.message || 'Không thể tải danh sách người dùng.');
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, roleTab, activeFilter, searchQuery]);
+  }, [page, pageSize, roleTab, activeFilter, searchQuery, toastError]);
+
+  const fetchUsers = useCallback(async () => {
+    setLoading(true);
+    await fetchUsersData();
+  }, [fetchUsersData]);
 
   // 2. Fetch Stats separately if needed
-  const fetchStats = useCallback(async () => {
-    setStatsLoading(true);
+  const fetchStatsData = useCallback(async () => {
     try {
       const res = await apiFetch('/api/admin/users/stats');
       if (res.ok) {
@@ -119,20 +122,53 @@ function UserManagementContent() {
     }
   }, []);
 
+  const fetchStats = useCallback(async () => {
+    setStatsLoading(true);
+    await fetchStatsData();
+  }, [fetchStatsData]);
+
   // Initial & Dependency Triggers
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchUsersData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchUsersData]);
 
   useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchStatsData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchStatsData]);
 
-  // Clear selections when role or filter changes
-  useEffect(() => {
+  const handleRoleTabChange = (tab: string) => {
+    setRoleTab(tab);
     setSelectedIds(new Set());
     setPage(1);
-  }, [roleTab, activeFilter, searchQuery]);
+  };
+
+  const handleActiveFilterChange = (filter: string) => {
+    setActiveFilter(filter);
+    setSelectedIds(new Set());
+    setPage(1);
+  };
+
+  const handleSearchChange = (q: string) => {
+    setSearchQuery(q);
+    setSelectedIds(new Set());
+    setPage(1);
+  };
 
   // 3. Selection Handlers
   const handleToggleSelect = (id: string) => {
@@ -301,14 +337,14 @@ function UserManagementContent() {
       <UserStatsHero stats={stats} loading={statsLoading} />
 
       {/* 2. Segmented Role Tabs */}
-      <UserRoleTabs activeTab={roleTab} onTabChange={(tab) => setRoleTab(tab)} stats={stats} />
+      <UserRoleTabs activeTab={roleTab} onTabChange={handleRoleTabChange} stats={stats} />
 
       {/* 3. Command Bar (Search & Quick Actions) */}
       <UserCommandBar
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={handleSearchChange}
         activeFilter={activeFilter}
-        onActiveFilterChange={setActiveFilter}
+        onActiveFilterChange={handleActiveFilterChange}
         onOpenCreateModal={() => setShowCreateModal(true)}
         onOpenImportModal={() => setShowImportModal(true)}
         onExport={handleExportCSV}

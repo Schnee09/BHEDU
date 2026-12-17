@@ -68,49 +68,16 @@ function TranscriptPage({ params }: { params: Promise<{ id: string }> }) {
   const [showPreview, setShowPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function fetchStudent() {
-    try {
-      const res = await apiFetch(`/api/students/${resolvedParams.id}`);
-      const data = await res.json();
-      if (data.success) {
-        setStudent(data.data || data.student);
-      }
-    } catch (error) {
-      console.error('Error fetching student:', error);
-      setError('Không thể tải thông tin học sinh');
-    }
-  }
-
-  async function fetchAcademicYears() {
-    try {
-      const res = await apiFetch('/api/admin/academic-years');
-      const data = await res.json();
-      if (data.success) {
-        setAcademicYears(data.data || []);
-        const currentYear = data.data?.find((y: AcademicYear) => y.is_current);
-        if (currentYear) {
-          setSelectedYear(currentYear.id);
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching academic years:', error);
-    }
-  }
-
-  async function fetchTranscriptData() {
-    if (!selectedYear || !selectedSemester) return;
-
-    setLoading(true);
-    setError(null);
-
+  const fetchTranscriptSnapshot = async (studentId: string, yearId: string, semester: string) => {
     try {
       const res = await apiFetch(
-        `/api/students/${resolvedParams.id}/transcript?academic_year_id=${selectedYear}&semester=${selectedSemester}`
+        `/api/students/${studentId}/transcript?academic_year_id=${yearId}&semester=${semester}`
       );
       const data = await res.json();
 
       if (data.success && data.data) {
         setTranscriptData(data.data);
+        setError(null);
       } else {
         setError(data.error || 'Không có dữ liệu kết quả học tập');
       }
@@ -120,22 +87,57 @@ function TranscriptPage({ params }: { params: Promise<{ id: string }> }) {
     } finally {
       setLoading(false);
     }
-  }
+  };
 
   // Fetch student info
   useEffect(() => {
-    fetchStudent();
-    fetchAcademicYears();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [studentRes, ayRes] = await Promise.all([
+          apiFetch(`/api/students/${resolvedParams.id}`),
+          apiFetch('/api/admin/academic-years'),
+        ]);
+        if (cancelled) return;
+
+        const studentData = await studentRes.json();
+        if (studentData.success) {
+          setStudent(studentData.data || studentData.student);
+        }
+
+        const ayData = await ayRes.json();
+        if (ayData.success) {
+          setAcademicYears(ayData.data || []);
+          const currentYear = ayData.data?.find((y: AcademicYear) => y.is_current);
+          if (currentYear) {
+            setSelectedYear(currentYear.id);
+          }
+        }
+      } catch (error) {
+        console.error('Error initializing transcript page:', error);
+        if (!cancelled) {
+          setError('Không thể tải thông tin học sinh');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedParams.id]);
 
   // Fetch transcript data when selections change
   useEffect(() => {
-    if (selectedYear && selectedSemester) {
-      fetchTranscriptData();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedYear, selectedSemester]);
+    if (!selectedYear || !selectedSemester) return;
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchTranscriptSnapshot(resolvedParams.id, selectedYear, selectedSemester);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedParams.id, selectedYear, selectedSemester]);
 
   if (!student) {
     return (

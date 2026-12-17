@@ -13,7 +13,6 @@ import {
   EnvelopeIcon,
   PhoneIcon,
   CalendarDaysIcon,
-  MapPinIcon,
   AcademicCapIcon,
   IdentificationIcon,
   KeyIcon,
@@ -53,8 +52,8 @@ export default function EditStudentPageGuarded({ params }: { params: Promise<{ i
 
 function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
+  const studentId = resolvedParams.id;
   const router = useRouter();
-  const [studentId, setStudentId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FieldError[]>([]);
@@ -75,43 +74,50 @@ function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
   });
 
   useEffect(() => {
-    setStudentId(resolvedParams.id);
-    loadStudent(resolvedParams.id);
-  }, [resolvedParams.id]);
-
-  const loadStudent = async (id: string) => {
-    try {
-      setLoading(true);
-      const response = await apiFetch(`/api/students/${id}`);
-      if (response.ok) {
-        const result = await response.json();
-        const student = result.data;
-        setFormData({
-          first_name: student.first_name || '',
-          last_name: student.last_name || '',
-          email: student.email || '',
-          phone: student.phone || '',
-          address: student.address || '',
-          date_of_birth: student.date_of_birth || '',
-          gender: student.gender || 'male',
-          student_id: student.student_id || '',
-          student_code: student.student_code || '',
-          grade_level: student.grade_level || 'Lớp 10',
-          enrollment_date: student.enrollment_date || '',
-          status: student.status || 'active',
-          notes: student.notes || '',
-        });
-      } else {
-        showToast.error('Không thể tải dữ liệu học sinh');
-        router.push('/dashboard/students');
+    let cancelled = false;
+    const loadStudent = async (id: string) => {
+      try {
+        const response = await apiFetch(`/api/students/${id}`);
+        if (cancelled) return;
+        if (response.ok) {
+          const result = await response.json();
+          const student = result.data;
+          setFormData({
+            first_name: student.first_name || '',
+            last_name: student.last_name || '',
+            email: student.email || '',
+            phone: student.phone || '',
+            address: student.address || '',
+            date_of_birth: student.date_of_birth || '',
+            gender: student.gender || 'male',
+            student_id: student.student_id || '',
+            student_code: student.student_code || '',
+            grade_level: student.grade_level || 'Lớp 10',
+            enrollment_date: student.enrollment_date || '',
+            status: student.status || 'active',
+            notes: student.notes || '',
+          });
+        } else {
+          showToast.error('Không thể tải dữ liệu học sinh');
+          router.push('/dashboard/students');
+        }
+      } catch (error) {
+        console.error('Failed to load student:', error);
+        if (!cancelled) {
+          showToast.error('Lỗi khi tải dữ liệu học sinh');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      console.error('Failed to load student:', error);
-      showToast.error('Lỗi khi tải dữ liệu học sinh');
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+
+    void loadStudent(studentId);
+    return () => {
+      cancelled = true;
+    };
+  }, [router, studentId]);
 
   const validateForm = (): boolean => {
     const newErrors: FieldError[] = [];

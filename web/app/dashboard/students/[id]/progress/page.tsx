@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useState, useMemo } from 'react';
+import { use, useEffect, useState, useMemo, useCallback, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api/client';
 import { routes } from '@/lib/routes';
@@ -22,7 +22,6 @@ import {
   Pie,
   Cell,
 } from 'recharts';
-import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
 import { Icons } from '@/components/ui/Icons';
 import { cn } from '@/lib/utils';
@@ -72,26 +71,22 @@ export default function StudentProgressPageGuarded({
   );
 }
 
+const emptySubscribe = () => () => {};
+
 function StudentProgressPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const router = useRouter();
   const [progress, setProgress] = useState<StudentProgress | null>(null);
   const [grades, setGrades] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    fetchProgress();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvedParams.id]);
-
-  const fetchProgress = async () => {
+  const loadProgressData = useCallback(async () => {
     try {
-      setLoading(true);
       const [progressRes, gradesRes] = await Promise.all([
         apiFetch(`/api/students/${resolvedParams.id}/progress`),
         apiFetch(`/api/grades?student_id=${resolvedParams.id}`),
@@ -113,7 +108,19 @@ function StudentProgressPage({ params }: { params: Promise<{ id: string }> }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [resolvedParams.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadProgressData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadProgressData]);
 
   const getGradeClassification = (
     grade: number | null | undefined

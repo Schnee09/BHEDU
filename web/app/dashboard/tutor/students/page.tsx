@@ -18,58 +18,7 @@ interface TutoringStudent {
   days: string[]; // day names
 }
 
-// Timetable slot shape from API
-interface TimetableSlot {
-  student_id: string;
-  day_of_week: number;
-  student: {
-    id: string;
-    first_name: string;
-    last_name: string;
-    full_name: string;
-    email: string;
-    student_profiles?: { student_code: string }[];
-  };
-}
-
 const DAY_NAMES = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-function aggregateStudents(slots: any[]): TutoringStudent[] {
-  const jsDay = new Date().getDay();
-  const todayIdx = jsDay === 0 ? 6 : jsDay - 1;
-
-  const map = new Map<string, TutoringStudent>();
-  for (const slot of slots) {
-    if (!slot.student_id || !slot.student) continue;
-    const s = slot.student;
-    const id = slot.student_id;
-    const code = s.student_code || s.student_profiles?.[0]?.student_code || null;
-
-    if (!map.has(id)) {
-      map.set(id, {
-        student_id: id,
-        first_name: s.first_name,
-        last_name: s.last_name,
-        full_name: s.full_name ?? `${s.last_name || ''} ${s.first_name || ''}`.trim(),
-        email: s.email,
-        student_code: code,
-        sessions_today: 0,
-        sessions_total: 0,
-        days: [],
-      });
-    }
-    const entry = map.get(id)!;
-    entry.sessions_total += 1;
-    if (slot.day_of_week === todayIdx) entry.sessions_today += 1;
-    const dayLabel = DAY_NAMES[slot.day_of_week];
-    if (dayLabel && !entry.days.includes(dayLabel)) entry.days.push(dayLabel);
-  }
-  // Sort days
-  for (const [, v] of map) {
-    v.days.sort((a, b) => DAY_NAMES.indexOf(a) - DAY_NAMES.indexOf(b));
-  }
-  return Array.from(map.values()).sort((a, b) => a.full_name.localeCompare(b.full_name));
-}
 
 function StudentCard({ s, index }: { s: TutoringStudent; index: number }) {
   const initials = (s.full_name ?? '?')

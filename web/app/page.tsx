@@ -5,18 +5,7 @@ import Image from 'next/image';
 import Button from '@/components/ui/Button';
 import PublicHeader from '@/components/PublicHeader';
 import NoticeBoard from '@/components/NoticeBoard';
-import {
-  CheckCircle2,
-  BarChart3,
-  Users,
-  ArrowRight,
-  Phone,
-  Mail,
-  MapPin,
-  Calendar,
-  Bell,
-  HelpCircle,
-} from 'lucide-react';
+import { ArrowRight, Phone, Mail, MapPin, Calendar, Bell, HelpCircle } from 'lucide-react';
 
 export default function LandingPage() {
   return (
@@ -158,7 +147,9 @@ export default function LandingPage() {
                       <p className="font-semibold text-gray-900 dark:text-white">
                         Địa chỉ trung tâm
                       </p>
-                      <p className="text-sm text-gray-500">76 Ngô Quyền, TP. Thủ Đức, TP. Hồ Chí Minh</p>
+                      <p className="text-sm text-gray-500">
+                        76 Ngô Quyền, TP. Thủ Đức, TP. Hồ Chí Minh
+                      </p>
                     </div>
                   </div>
 

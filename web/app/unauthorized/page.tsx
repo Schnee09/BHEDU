@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert, Home, ArrowLeft, LogOut } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import Image from 'next/image';
 
 export default function UnauthorizedPage() {
   const router = useRouter();

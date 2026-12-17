@@ -4,22 +4,14 @@ import { getDataClient } from '@/lib/auth/dataClient';
 import Tabs from '@/components/ui/tabs';
 import Badge from '@/components/ui/badge';
 import Empty from '@/components/ui/empty';
-import { Card } from '@/components/ui';
 import { Icons } from '@/components/ui/Icons';
 import {
-  CakeIcon,
   PhoneIcon,
   EnvelopeIcon,
-  MapPinIcon,
-  IdentificationIcon,
-  KeyIcon,
-  CalendarDaysIcon,
   ArrowLeftIcon,
   ChartBarIcon,
   AcademicCapIcon,
   BanknotesIcon,
-  ClockIcon,
-  UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import StudentActions from '@/components/StudentActions';
 import GuardianManagement from '@/components/GuardianManagement';
@@ -183,7 +175,6 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   if (!profile) return notFound();
 
   const studentId = profile.id;
-  const hasAdminAccess = ['admin', 'super_admin', 'owner', 'staff'].includes(viewerRole || '');
   const showFinance = canViewFinance;
 
   type StudentAccount = {
@@ -217,7 +208,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
 
   const accountInfo = account as StudentAccount;
   const invoiceRows = (invoices || []) as InvoiceRow[];
-  const paymentRows = (payments || []) as PaymentRow[];
+  void (payments as PaymentRow[]);
 
   // Calculate statistics
   const attendanceStats = {
@@ -632,7 +623,6 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               </div>
               <div className="divide-y divide-stone-100 dark:divide-white/5 text-xs">
                 {invoiceRows.map((inv) => {
-                  const balance = inv.total_amount - (inv.paid_amount || 0);
                   return (
                     <div
                       key={inv.id}
