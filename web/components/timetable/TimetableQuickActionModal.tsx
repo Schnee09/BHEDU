@@ -7,7 +7,6 @@ import {
   Clock,
   MapPin,
   Users,
-  BookOpen,
   ClipboardCheck,
   ExternalLink,
   Edit3,
@@ -24,7 +23,10 @@ interface TimetableQuickActionModalProps {
   onClose: () => void;
   onEdit?: (slot: TimetableSlot) => void;
   onDelete?: (slotId: string) => void;
-  onUpdateStatus?: (slotId: string, status: 'scheduled' | 'completed' | 'cancelled' | 'makeup') => void;
+  onUpdateStatus?: (
+    slotId: string,
+    status: 'scheduled' | 'completed' | 'cancelled' | 'makeup'
+  ) => void;
   canEdit?: boolean;
 }
 
@@ -111,9 +113,7 @@ export default function TimetableQuickActionModal({
           {/* Subject & Teacher */}
           <div className="p-4 rounded-2xl bg-stone-50 dark:bg-stone-800/50 border border-stone-100 dark:border-white/5 space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-stone-500 dark:text-stone-400">
-                Môn học:
-              </span>
+              <span className="font-bold text-stone-500 dark:text-stone-400">Môn học:</span>
               <span className="font-black text-stone-900 dark:text-stone-100">{subjectName}</span>
             </div>
 
@@ -174,8 +174,12 @@ export default function TimetableQuickActionModal({
           {/* Notes */}
           {(slot.notes || slot.weekly_note) && (
             <div className="p-3 rounded-2xl bg-amber-500/5 border border-amber-500/20 text-xs">
-              <span className="font-bold text-amber-600 dark:text-amber-400 block mb-1">Ghi chú:</span>
-              <p className="text-stone-600 dark:text-stone-300 italic">{slot.weekly_note || slot.notes}</p>
+              <span className="font-bold text-amber-600 dark:text-amber-400 block mb-1">
+                Ghi chú:
+              </span>
+              <p className="text-stone-600 dark:text-stone-300 italic">
+                {slot.weekly_note || slot.notes}
+              </p>
             </div>
           )}
 

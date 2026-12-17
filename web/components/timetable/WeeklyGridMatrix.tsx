@@ -1,20 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  Plus,
-  Clock,
-  MapPin,
-  Users,
-  GraduationCap,
-  Sparkles,
-  ClipboardList,
-  Edit3,
-  Trash2,
-  CheckCircle2,
-  Calendar,
-  Layers,
-} from 'lucide-react';
+import { Plus, Clock, MapPin, ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getDisplayName } from '@/lib/utils/names';
 import { TimetableSlot } from '@/lib/timetable/types';
@@ -59,10 +46,8 @@ export default function WeeklyGridMatrix({
   weekDates,
   sessions = ALL_SESSIONS,
   onEditSlot,
-  onDeleteSlot,
   onCreateSlot,
   onMoveSlot,
-  onUpdateStatus,
   canEdit = true,
   selectedCampus,
   selectedClass,
@@ -181,13 +166,7 @@ export default function WeeklyGridMatrix({
     const currentSlot = slots.find((s) => s.id === slotId);
     if (!currentSlot) return;
 
-    onMoveSlot(
-      slotId,
-      dayIndex,
-      session.start,
-      session.end,
-      currentSlot.room || ''
-    );
+    onMoveSlot(slotId, dayIndex, session.start, session.end, currentSlot.room || '');
     setDraggedSlotId(null);
   };
 
@@ -227,7 +206,9 @@ export default function WeeklyGridMatrix({
                       <span
                         className={cn(
                           'text-sm font-black uppercase tracking-tight',
-                          isToday ? 'text-amber-600 dark:text-amber-400' : 'text-stone-800 dark:text-stone-100'
+                          isToday
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-stone-800 dark:text-stone-100'
                         )}
                       >
                         {dayName}
@@ -295,7 +276,9 @@ export default function WeeklyGridMatrix({
                       className={cn(
                         'p-2.5 border-b border-r border-stone-200/70 dark:border-white/5 min-h-[110px] h-auto align-top transition-all relative',
                         isToday && 'bg-amber-500/[0.02] dark:bg-amber-500/[0.04]',
-                        !isAvailable ? 'bg-stone-500/5 dark:bg-white/[0.02] opacity-35' : 'hover:bg-stone-500/[0.03]'
+                        !isAvailable
+                          ? 'bg-stone-500/5 dark:bg-white/[0.02] opacity-35'
+                          : 'hover:bg-stone-500/[0.03]'
                       )}
                     >
                       {!isAvailable ? (
@@ -307,7 +290,8 @@ export default function WeeklyGridMatrix({
                       ) : cellSlots.length > 0 ? (
                         <div className="space-y-2">
                           {cellSlots.map((slot) => {
-                            const isTutoring = !slot.room || slot.room === 'Linh hoạt' || !!slot.student_id;
+                            const isTutoring =
+                              !slot.room || slot.room === 'Linh hoạt' || !!slot.student_id;
                             const colors = getSubjectColor(slot.subject?.name, isTutoring);
                             const isLive = isLiveSlot(dayIndex, slot.start_time, slot.end_time);
 
@@ -375,7 +359,10 @@ export default function WeeklyGridMatrix({
                                   </div>
 
                                   {(slot.weekly_note || slot.notes) && (
-                                    <span title={slot.weekly_note || slot.notes || ''} className="inline-flex shrink-0 ml-1">
+                                    <span
+                                      title={slot.weekly_note || slot.notes || ''}
+                                      className="inline-flex shrink-0 ml-1"
+                                    >
                                       <ClipboardList className="w-3 h-3 text-amber-500" />
                                     </span>
                                   )}
@@ -394,21 +381,19 @@ export default function WeeklyGridMatrix({
                             </button>
                           )}
                         </div>
+                      ) : /* Empty Slot Interaction */
+                      canEdit ? (
+                        <div
+                          onClick={() => onCreateSlot(dayIndex, session)}
+                          className="h-full min-h-[85px] rounded-2xl border-2 border-dashed border-stone-200/70 dark:border-white/5 hover:border-amber-500/50 hover:bg-amber-500/[0.06] cursor-pointer flex flex-col items-center justify-center gap-1 transition-all group/empty"
+                        >
+                          <Plus className="w-4 h-4 text-stone-300 dark:text-stone-600 group-hover/empty:text-amber-500 group-hover/empty:scale-110 transition-all" />
+                          <span className="text-[10px] font-black text-stone-400 group-hover/empty:text-amber-600 dark:group-hover/empty:text-amber-400 opacity-0 group-hover/empty:opacity-100 transition-opacity uppercase tracking-wider">
+                            + Xếp lịch
+                          </span>
+                        </div>
                       ) : (
-                        /* Empty Slot Interaction */
-                        canEdit ? (
-                          <div
-                            onClick={() => onCreateSlot(dayIndex, session)}
-                            className="h-full min-h-[85px] rounded-2xl border-2 border-dashed border-stone-200/70 dark:border-white/5 hover:border-amber-500/50 hover:bg-amber-500/[0.06] cursor-pointer flex flex-col items-center justify-center gap-1 transition-all group/empty"
-                          >
-                            <Plus className="w-4 h-4 text-stone-300 dark:text-stone-600 group-hover/empty:text-amber-500 group-hover/empty:scale-110 transition-all" />
-                            <span className="text-[10px] font-black text-stone-400 group-hover/empty:text-amber-600 dark:group-hover/empty:text-amber-400 opacity-0 group-hover/empty:opacity-100 transition-opacity uppercase tracking-wider">
-                              + Xếp lịch
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="h-full min-h-[85px] rounded-2xl border border-dashed border-stone-200/40 dark:border-white/5" />
-                        )
+                        <div className="h-full min-h-[85px] rounded-2xl border border-dashed border-stone-200/40 dark:border-white/5" />
                       )}
                     </td>
                   );

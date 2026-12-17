@@ -42,12 +42,6 @@ export default function ClassGridView({
   onDeleteSlot,
   onCreateSlot,
   onMoveSlot,
-  draggingSlotId,
-  draggingTeacherId,
-  draggingClassId,
-  setDraggingSlotId,
-  setDraggingTeacherId,
-  setDraggingClassId,
 }: ClassGridViewProps) {
   if (!selectedClass) {
     return (

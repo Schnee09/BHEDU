@@ -42,12 +42,6 @@ export default function TeacherGridView({
   onDeleteSlot,
   onCreateSlot,
   onMoveSlot,
-  draggingSlotId,
-  draggingTeacherId,
-  draggingClassId,
-  setDraggingSlotId,
-  setDraggingTeacherId,
-  setDraggingClassId,
 }: TeacherGridViewProps) {
   if (!selectedTeacher) {
     return (

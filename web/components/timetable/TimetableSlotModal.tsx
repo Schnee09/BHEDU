@@ -5,10 +5,8 @@ import { Modal, Button } from '@/components/ui';
 import {
   Plus,
   Edit3,
-  MapPin,
   Trash2,
   GraduationCap,
-  ClipboardList,
   Search,
   ChevronDown,
   Check,
@@ -238,7 +236,123 @@ interface TimetableSlotModalProps {
   mode?: 'tutoring' | 'class' | 'all';
 }
 
+function getInitialSlotState(
+  editingSlot: TimetableSlot | null,
+  initialData: Partial<TimetableSlot> | undefined,
+  mode: 'tutoring' | 'class' | 'all'
+) {
+  if (editingSlot) {
+    const isTutoring =
+      mode === 'tutoring' ||
+      !editingSlot.room ||
+      editingSlot.room === 'Linh hoạt' ||
+      !!editingSlot.student_id;
+    const startTime = editingSlot.start_time?.substring(0, 5) || '17:00';
+    const endTime = editingSlot.end_time?.substring(0, 5) || '18:30';
+    return {
+      slotMode: (isTutoring ? 'tutoring' : 'class') as 'class' | 'tutoring',
+      selectedStudentIds: editingSlot.student_id ? [editingSlot.student_id] : [],
+      tutoringSessions: [
+        { id: 'session-1', day_of_week: 0, start_time: '17:00', end_time: '18:30' },
+      ] as TutoringSessionSchedule[],
+      formData: {
+        class_id: editingSlot.class_id || '',
+        student_id: editingSlot.student_id || '',
+        subject_id: editingSlot.subject?.id || '',
+        teacher_id: editingSlot.teacher?.id || '',
+        day_of_week: editingSlot.day_of_week ?? 0,
+        start_time: startTime,
+        end_time: endTime,
+        room: editingSlot.room || (isTutoring ? 'Linh hoạt' : ''),
+        notes: editingSlot.notes || '',
+        weekly_note: editingSlot.weekly_note || '',
+        status: (editingSlot.status || 'scheduled') as
+          | 'scheduled'
+          | 'completed'
+          | 'cancelled'
+          | 'makeup',
+      },
+    };
+  }
+
+  if (initialData) {
+    const isTutoring =
+      mode === 'tutoring' || initialData.room === 'Linh hoạt' || !!initialData.student_id;
+    const startTime = initialData.start_time?.substring(0, 5) || '17:00';
+    const endTime = initialData.end_time?.substring(0, 5) || '18:30';
+    const dayOfWeek = initialData.day_of_week ?? 0;
+    const teacherId = (initialData as any).teacher_id || initialData.teacher?.id || '';
+    const subjectId = (initialData as any).subject_id || initialData.subject?.id || '';
+    return {
+      slotMode: (isTutoring ? 'tutoring' : 'class') as 'class' | 'tutoring',
+      selectedStudentIds: initialData.student_id ? [initialData.student_id] : [],
+      tutoringSessions: [
+        { id: 'session-1', day_of_week: dayOfWeek, start_time: startTime, end_time: endTime },
+      ] as TutoringSessionSchedule[],
+      formData: {
+        class_id: initialData.class_id || '',
+        student_id: initialData.student_id || '',
+        subject_id: subjectId,
+        teacher_id: teacherId,
+        day_of_week: dayOfWeek,
+        start_time: startTime,
+        end_time: endTime,
+        room: initialData.room || (isTutoring ? 'Linh hoạt' : ''),
+        notes: '',
+        weekly_note: '',
+        status: 'scheduled' as 'scheduled' | 'completed' | 'cancelled' | 'makeup',
+      },
+    };
+  }
+
+  return {
+    slotMode: (mode === 'class' ? 'class' : 'tutoring') as 'class' | 'tutoring',
+    selectedStudentIds: [] as string[],
+    tutoringSessions: [
+      { id: 'session-1', day_of_week: 0, start_time: '17:00', end_time: '18:30' },
+    ] as TutoringSessionSchedule[],
+    formData: {
+      class_id: '',
+      student_id: '',
+      subject_id: '',
+      teacher_id: '',
+      day_of_week: 0,
+      start_time: '17:00',
+      end_time: '18:30',
+      room: '',
+      notes: '',
+      weekly_note: '',
+      status: 'scheduled' as 'scheduled' | 'completed' | 'cancelled' | 'makeup',
+    },
+  };
+}
+
 export default function TimetableSlotModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  editingSlot,
+  initialData,
+  currentWeekStart,
+  mode = 'tutoring',
+}: TimetableSlotModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <TimetableSlotModalContent
+      key={`${editingSlot?.id ?? 'new'}-${initialData?.day_of_week ?? 'none'}-${initialData?.room ?? ''}-${mode}`}
+      isOpen={isOpen}
+      onClose={onClose}
+      onSuccess={onSuccess}
+      editingSlot={editingSlot}
+      initialData={initialData}
+      currentWeekStart={currentWeekStart}
+      mode={mode}
+    />
+  );
+}
+
+function TimetableSlotModalContent({
   isOpen,
   onClose,
   onSuccess,
@@ -251,122 +365,66 @@ export default function TimetableSlotModal({
   const toast = useToast();
   const canEdit = can('timetable.edit');
 
+  const [initialCachedOptions] = useState<OptionsCacheData | null>(() =>
+    optionsCache && Date.now() - optionsCache.timestamp < CACHE_TTL ? optionsCache : null
+  );
   const [saving, setSaving] = useState(false);
-  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [loadingOptions, setLoadingOptions] = useState(() => canEdit && !initialCachedOptions);
+
+  const initialSlotState = useMemo(
+    () => getInitialSlotState(editingSlot, initialData, mode),
+    [editingSlot, initialData, mode]
+  );
 
   // Slot mode: 'class' (Lớp tập trung) vs 'tutoring' (Học kèm 1-on-1 hoặc nhóm 2-3 em)
-  const [slotMode, setSlotMode] = useState<'class' | 'tutoring'>(
-    mode === 'class' ? 'class' : 'tutoring'
-  );
+  const [slotMode, setSlotMode] = useState<'class' | 'tutoring'>(() => initialSlotState.slotMode);
 
   // Custom Time Toggle (for class mode / single slot edit)
   const [useCustomTime, setUseCustomTime] = useState(false);
 
   // Multi-session state for tutoring creation (Buổi 1, Buổi 2...)
-  const [tutoringSessions, setTutoringSessions] = useState<TutoringSessionSchedule[]>([
-    { id: 'session-1', day_of_week: 0, start_time: '17:00', end_time: '18:30' },
-  ]);
+  const [tutoringSessions, setTutoringSessions] = useState<TutoringSessionSchedule[]>(
+    () => initialSlotState.tutoringSessions
+  );
 
   // Multi-student selection for micro-group tutoring (kèm nhóm 2-3 em)
-  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(
+    () => initialSlotState.selectedStudentIds
+  );
 
   // Options
-  const [classes, setClasses] = useState<ClassOption[]>([]);
-  const [subjects, setSubjects] = useState<SubjectOption[]>([]);
-  const [teachers, setTeachers] = useState<TeacherOption[]>([]);
-  const [tutors, setTutors] = useState<TeacherOption[]>([]);
-  const [students, setStudents] = useState<StudentOption[]>([]);
+  const [classes, setClasses] = useState<ClassOption[]>(() =>
+    initialCachedOptions ? initialCachedOptions.classes : []
+  );
+  const [subjects, setSubjects] = useState<SubjectOption[]>(() =>
+    initialCachedOptions ? initialCachedOptions.subjects : []
+  );
+  const [teachers, setTeachers] = useState<TeacherOption[]>(() =>
+    initialCachedOptions ? initialCachedOptions.teachers : []
+  );
+  const [tutors, setTutors] = useState<TeacherOption[]>(() =>
+    initialCachedOptions ? initialCachedOptions.tutors : []
+  );
+  const [students, setStudents] = useState<StudentOption[]>(() =>
+    initialCachedOptions ? initialCachedOptions.students : []
+  );
 
   // Dynamic settings from API
-  const [dynamicRooms, setDynamicRooms] = useState<string[]>([]);
-  const [dynamicSchedules, setDynamicSchedules] = useState<string[]>([]);
+  const [dynamicRooms, setDynamicRooms] = useState<string[]>(() =>
+    initialCachedOptions ? initialCachedOptions.dynamicRooms : []
+  );
+  const [dynamicSchedules, setDynamicSchedules] = useState<string[]>(() =>
+    initialCachedOptions ? initialCachedOptions.dynamicSchedules : []
+  );
 
   // Form State
-  const [formData, setFormData] = useState({
-    class_id: '',
-    student_id: '',
-    subject_id: '',
-    teacher_id: '',
-    day_of_week: 0,
-    start_time: '17:00',
-    end_time: '18:30',
-    room: '',
-    notes: '',
-    weekly_note: '',
-    status: 'scheduled' as 'scheduled' | 'completed' | 'cancelled' | 'makeup',
-  });
+  const [formData, setFormData] = useState(() => initialSlotState.formData);
 
   // Conflict Checking State
-  const [conflictMessage, setConflictMessage] = useState<string | null>(null);
-  const [checkingConflict, setCheckingConflict] = useState(false);
-
-  // Sync form state when modal opens or editingSlot/initialData changes
-  useEffect(() => {
-    if (isOpen) {
-      if (editingSlot) {
-        const isTutoring =
-          mode === 'tutoring' ||
-          !editingSlot.room ||
-          editingSlot.room === 'Linh hoạt' ||
-          !!editingSlot.student_id;
-        setSlotMode(isTutoring ? 'tutoring' : 'class');
-        setSelectedStudentIds(editingSlot.student_id ? [editingSlot.student_id] : []);
-
-        const startTime = editingSlot.start_time?.substring(0, 5) || '17:00';
-        const endTime = editingSlot.end_time?.substring(0, 5) || '18:30';
-
-        setFormData({
-          class_id: editingSlot.class_id || '',
-          student_id: editingSlot.student_id || '',
-          subject_id: editingSlot.subject?.id || '',
-          teacher_id: editingSlot.teacher?.id || '',
-          day_of_week: editingSlot.day_of_week ?? 0,
-          start_time: startTime,
-          end_time: endTime,
-          room: editingSlot.room || (isTutoring ? 'Linh hoạt' : ''),
-          notes: editingSlot.notes || '',
-          weekly_note: editingSlot.weekly_note || '',
-          status: editingSlot.status || 'scheduled',
-        });
-      } else if (initialData) {
-        const isTutoring =
-          mode === 'tutoring' || initialData.room === 'Linh hoạt' || !!initialData.student_id;
-        setSlotMode(isTutoring ? 'tutoring' : 'class');
-        setSelectedStudentIds(initialData.student_id ? [initialData.student_id] : []);
-
-        const startTime = initialData.start_time?.substring(0, 5) || '17:00';
-        const endTime = initialData.end_time?.substring(0, 5) || '18:30';
-        const dayOfWeek = initialData.day_of_week ?? 0;
-
-        const teacherId = (initialData as any).teacher_id || initialData.teacher?.id || '';
-        const subjectId = (initialData as any).subject_id || initialData.subject?.id || '';
-
-        setFormData({
-          class_id: initialData.class_id || '',
-          student_id: initialData.student_id || '',
-          subject_id: subjectId,
-          teacher_id: teacherId,
-          day_of_week: dayOfWeek,
-          start_time: startTime,
-          end_time: endTime,
-          room: initialData.room || (isTutoring ? 'Linh hoạt' : ''),
-          notes: '',
-          weekly_note: '',
-          status: 'scheduled',
-        });
-
-        setTutoringSessions([
-          { id: 'session-1', day_of_week: dayOfWeek, start_time: startTime, end_time: endTime },
-        ]);
-      } else {
-        setSlotMode(mode === 'class' ? 'class' : 'tutoring');
-        setSelectedStudentIds([]);
-        setTutoringSessions([
-          { id: 'session-1', day_of_week: 0, start_time: '17:00', end_time: '18:30' },
-        ]);
-      }
-    }
-  }, [isOpen, editingSlot, initialData, mode]);
+  const [conflictState, setConflictState] = useState<{ key: string; message: string | null }>({
+    key: '',
+    message: null,
+  });
 
   // Handle Mode Switch (Class vs Tutoring)
   const handleModeSwitch = (newMode: 'class' | 'tutoring') => {
@@ -414,9 +472,38 @@ export default function TimetableSlotModal({
     setTutoringSessions((prev) => prev.map((s) => (s.id === id ? { ...s, ...updates } : s)));
   };
 
+  const conflictStudentIdsKey =
+    selectedStudentIds.length > 0
+      ? selectedStudentIds.join(',')
+      : formData.student_id
+        ? formData.student_id
+        : '';
+
+  const isMultiTutoringConflictCheck = slotMode === 'tutoring' && !editingSlot;
+  const shouldCheckConflict =
+    isOpen &&
+    canEdit &&
+    (isMultiTutoringConflictCheck
+      ? Boolean(conflictStudentIdsKey || formData.teacher_id)
+      : !(
+          (!formData.teacher_id && (!formData.room || formData.room === 'Linh hoạt')) ||
+          !formData.start_time ||
+          !formData.end_time ||
+          formData.day_of_week === undefined
+        ));
+
+  const conflictKey = shouldCheckConflict
+    ? isMultiTutoringConflictCheck
+      ? `multi|${formData.teacher_id}|${conflictStudentIdsKey}|${JSON.stringify(tutoringSessions)}`
+      : `single|${editingSlot?.id || 'new'}|${slotMode}|${formData.teacher_id}|${formData.student_id}|${selectedStudentIds[0] || ''}|${formData.room}|${formData.day_of_week}|${formData.start_time}|${formData.end_time}`
+    : '';
+
+  const conflictMessage =
+    conflictKey && conflictState.key === conflictKey ? conflictState.message : null;
+
   // Conflict Checking Effect with 2-way student conflict checking
   useEffect(() => {
-    if (!isOpen || !canEdit) return;
+    if (!conflictKey) return;
 
     const studentIds =
       selectedStudentIds.length > 0
@@ -425,15 +512,11 @@ export default function TimetableSlotModal({
           ? [formData.student_id]
           : [];
 
-    // Multi-session conflict checking for tutoring mode
-    if (slotMode === 'tutoring' && !editingSlot) {
-      if (studentIds.length === 0 && !formData.teacher_id) {
-        setConflictMessage(null);
-        return;
-      }
+    let cancelled = false;
 
+    // Multi-session conflict checking for tutoring mode
+    if (isMultiTutoringConflictCheck) {
       const checkMultiConflict = async () => {
-        setCheckingConflict(true);
         const conflictList: string[] = [];
 
         try {
@@ -512,35 +595,25 @@ export default function TimetableSlotModal({
             }
           }
 
-          if (conflictList.length > 0) {
+          if (!cancelled) {
             const unique = Array.from(new Set(conflictList));
-            setConflictMessage(unique.join(' | '));
-          } else {
-            setConflictMessage(null);
+            setConflictState({
+              key: conflictKey,
+              message: unique.length > 0 ? unique.join(' | ') : null,
+            });
           }
         } catch (err) {
           console.error('Failed to check multi-slot conflicts:', err);
-        } finally {
-          setCheckingConflict(false);
         }
       };
 
       const timer = setTimeout(checkMultiConflict, 600);
-      return () => clearTimeout(timer);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
     } else {
-      // Single slot check for edit mode or regular class mode
-      if (
-        (!formData.teacher_id && (!formData.room || formData.room === 'Linh hoạt')) ||
-        !formData.start_time ||
-        !formData.end_time ||
-        formData.day_of_week === undefined
-      ) {
-        setConflictMessage(null);
-        return;
-      }
-
       const checkSingleConflict = async () => {
-        setCheckingConflict(true);
         try {
           const res = await apiFetch('/api/timetable/check-conflict', {
             method: 'POST',
@@ -559,25 +632,27 @@ export default function TimetableSlotModal({
             }),
           });
 
-          if (res.ok) {
+          if (res.ok && !cancelled) {
             const json = await res.json();
-            if (json.has_conflict) {
-              setConflictMessage(json.conflict_reason);
-            } else {
-              setConflictMessage(null);
-            }
+            setConflictState({
+              key: conflictKey,
+              message: json.has_conflict ? json.conflict_reason : null,
+            });
           }
         } catch (err) {
           console.error('Failed to check timetable conflict:', err);
-        } finally {
-          setCheckingConflict(false);
         }
       };
 
       const timer = setTimeout(checkSingleConflict, 600);
-      return () => clearTimeout(timer);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
     }
   }, [
+    conflictKey,
+    isMultiTutoringConflictCheck,
     formData.teacher_id,
     formData.student_id,
     selectedStudentIds,
@@ -587,123 +662,124 @@ export default function TimetableSlotModal({
     formData.start_time,
     formData.end_time,
     tutoringSessions,
-    isOpen,
     editingSlot?.id,
+    students,
   ]);
 
   // Fetch Options with caching to avoid heavy network re-fetches
   useEffect(() => {
-    if (isOpen && canEdit) {
-      fetchOptions();
-    }
-  }, [isOpen, canEdit]);
-
-  const fetchOptions = async () => {
+    if (!isOpen || !canEdit) return;
     const now = Date.now();
     if (optionsCache && now - optionsCache.timestamp < CACHE_TTL) {
-      setClasses(optionsCache.classes);
-      setSubjects(optionsCache.subjects);
-      setTeachers(optionsCache.teachers);
-      setTutors(optionsCache.tutors);
-      setStudents(optionsCache.students);
-      setDynamicRooms(optionsCache.dynamicRooms);
-      setDynamicSchedules(optionsCache.dynamicSchedules);
       return;
     }
 
-    setLoadingOptions(true);
-    try {
-      const [classRes, subRes, teacherRes, tutorRes, studentRes, roomsRes, schedulesRes] =
-        await Promise.all([
-          apiFetch('/api/classes'),
-          apiFetch('/api/subjects'),
-          apiFetch('/api/admin/users?role=instructors&limit=1000'),
-          apiFetch('/api/tutors?limit=1000'),
-          apiFetch('/api/admin/users?role=student&limit=1000'),
-          apiFetch('/api/settings?key=center_rooms'),
-          apiFetch('/api/settings?key=center_schedules'),
-        ]);
+    let cancelled = false;
+    const fetchOptions = async () => {
+      try {
+        const [classRes, subRes, teacherRes, tutorRes, studentRes, roomsRes, schedulesRes] =
+          await Promise.all([
+            apiFetch('/api/classes'),
+            apiFetch('/api/subjects'),
+            apiFetch('/api/admin/users?role=instructors&limit=1000'),
+            apiFetch('/api/tutors?limit=1000'),
+            apiFetch('/api/admin/users?role=student&limit=1000'),
+            apiFetch('/api/settings?key=center_rooms'),
+            apiFetch('/api/settings?key=center_schedules'),
+          ]);
 
-      const classData = await classRes.json();
-      const subData = await subRes.json();
-      const teacherData = await teacherRes.json();
-      const tutorData = await tutorRes.json();
-      const studentData = await studentRes.json();
+        const classData = await classRes.json();
+        const subData = await subRes.json();
+        const teacherData = await teacherRes.json();
+        const tutorData = await tutorRes.json();
+        const studentData = await studentRes.json();
 
-      const classRaw = classData.data?.data || classData.data || classData.classes;
-      const fetchedClasses: ClassOption[] = Array.isArray(classRaw) ? classRaw : [];
+        const classRaw = classData.data?.data || classData.data || classData.classes;
+        const fetchedClasses: ClassOption[] = Array.isArray(classRaw) ? classRaw : [];
 
-      const subRaw = subData.data || subData.subjects;
-      const fetchedSubjects: SubjectOption[] = Array.isArray(subRaw) ? subRaw : [];
+        const subRaw = subData.data || subData.subjects;
+        const fetchedSubjects: SubjectOption[] = Array.isArray(subRaw) ? subRaw : [];
 
-      const teacherRaw =
-        teacherData.data?.teachers ||
-        teacherData.teachers ||
-        teacherData.data?.data ||
-        teacherData.data ||
-        teacherData.users;
-      const fetchedTeachers: TeacherOption[] = Array.isArray(teacherRaw) ? teacherRaw : [];
+        const teacherRaw =
+          teacherData.data?.teachers ||
+          teacherData.teachers ||
+          teacherData.data?.data ||
+          teacherData.data ||
+          teacherData.users;
+        const fetchedTeachers: TeacherOption[] = Array.isArray(teacherRaw) ? teacherRaw : [];
 
-      const tutorRaw =
-        tutorData.data?.tutors ||
-        tutorData.tutors ||
-        tutorData.data?.data ||
-        (Array.isArray(tutorData.data) ? tutorData.data : []);
-      const fetchedTutors: TeacherOption[] = Array.isArray(tutorRaw) ? tutorRaw : [];
+        const tutorRaw =
+          tutorData.data?.tutors ||
+          tutorData.tutors ||
+          tutorData.data?.data ||
+          (Array.isArray(tutorData.data) ? tutorData.data : []);
+        const fetchedTutors: TeacherOption[] = Array.isArray(tutorRaw) ? tutorRaw : [];
 
-      const studentRaw = studentData.data?.data || studentData.data || studentData.users;
-      const fetchedStudents: StudentOption[] = Array.isArray(studentRaw) ? studentRaw : [];
+        const studentRaw = studentData.data?.data || studentData.data || studentData.users;
+        const fetchedStudents: StudentOption[] = Array.isArray(studentRaw) ? studentRaw : [];
 
-      let fetchedRooms: string[] = [];
-      if (roomsRes.ok) {
-        const roomsJson = await roomsRes.json();
-        if (roomsJson.setting?.value_json) {
-          const rawRooms = roomsJson.setting.value_json;
-          if (rawRooms && typeof rawRooms === 'object' && !Array.isArray(rawRooms)) {
-            for (const [branch, rms] of Object.entries(rawRooms)) {
-              if (Array.isArray(rms)) {
-                rms.forEach((r) => fetchedRooms.push(`${branch} - ${r}`));
+        let fetchedRooms: string[] = [];
+        if (roomsRes.ok) {
+          const roomsJson = await roomsRes.json();
+          if (roomsJson.setting?.value_json) {
+            const rawRooms = roomsJson.setting.value_json;
+            if (rawRooms && typeof rawRooms === 'object' && !Array.isArray(rawRooms)) {
+              for (const [branch, rms] of Object.entries(rawRooms)) {
+                if (Array.isArray(rms)) {
+                  rms.forEach((r) => fetchedRooms.push(`${branch} - ${r}`));
+                }
               }
+            } else if (Array.isArray(rawRooms)) {
+              fetchedRooms = rawRooms;
             }
-          } else if (Array.isArray(rawRooms)) {
-            fetchedRooms = rawRooms;
           }
         }
-      }
 
-      let fetchedSchedules: string[] = [];
-      if (schedulesRes.ok) {
-        const schedulesJson = await schedulesRes.json();
-        if (schedulesJson.setting?.value_json && Array.isArray(schedulesJson.setting.value_json)) {
-          fetchedSchedules = schedulesJson.setting.value_json;
+        let fetchedSchedules: string[] = [];
+        if (schedulesRes.ok) {
+          const schedulesJson = await schedulesRes.json();
+          if (
+            schedulesJson.setting?.value_json &&
+            Array.isArray(schedulesJson.setting.value_json)
+          ) {
+            fetchedSchedules = schedulesJson.setting.value_json;
+          }
+        }
+
+        optionsCache = {
+          classes: fetchedClasses,
+          subjects: fetchedSubjects,
+          teachers: fetchedTeachers,
+          tutors: fetchedTutors,
+          students: fetchedStudents,
+          dynamicRooms: fetchedRooms,
+          dynamicSchedules: fetchedSchedules,
+          timestamp: now,
+        };
+
+        if (!cancelled) {
+          setClasses(fetchedClasses);
+          setSubjects(fetchedSubjects);
+          setTeachers(fetchedTeachers);
+          setTutors(fetchedTutors);
+          setStudents(fetchedStudents);
+          setDynamicRooms(fetchedRooms);
+          setDynamicSchedules(fetchedSchedules);
+        }
+      } catch (e) {
+        console.error('Failed to fetch modal options:', e);
+      } finally {
+        if (!cancelled) {
+          setLoadingOptions(false);
         }
       }
+    };
 
-      setClasses(fetchedClasses);
-      setSubjects(fetchedSubjects);
-      setTeachers(fetchedTeachers);
-      setTutors(fetchedTutors);
-      setStudents(fetchedStudents);
-      setDynamicRooms(fetchedRooms);
-      setDynamicSchedules(fetchedSchedules);
-
-      // Save to cache
-      optionsCache = {
-        classes: fetchedClasses,
-        subjects: fetchedSubjects,
-        teachers: fetchedTeachers,
-        tutors: fetchedTutors,
-        students: fetchedStudents,
-        dynamicRooms: fetchedRooms,
-        dynamicSchedules: fetchedSchedules,
-        timestamp: now,
-      };
-    } catch (e) {
-      console.error('Failed to fetch modal options:', e);
-    } finally {
-      setLoadingOptions(false);
-    }
-  };
+    void fetchOptions();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, canEdit]);
 
   const sessionsFromSchedules = React.useMemo(() => {
     if (dynamicSchedules.length === 0) {
@@ -897,8 +973,6 @@ export default function TimetableSlotModal({
       setSaving(false);
     }
   };
-
-  if (!isOpen) return null;
 
   return (
     <Modal

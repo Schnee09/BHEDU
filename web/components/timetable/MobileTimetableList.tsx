@@ -3,7 +3,7 @@
 import { useRef, useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
-import { Edit3, MapPin, Users, BookOpen, Clock, CalendarDays, Plus, Phone } from 'lucide-react';
+import { Edit3, MapPin, Users, Clock, Plus, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getDisplayName } from '@/lib/utils/names';
 
@@ -109,7 +109,7 @@ export default function MobileTimetableList({
     });
   }
 
-  const getSlotStyles = (slot: any) => {
+  const getSlotStyles = () => {
     if (viewMode === 'tutoring')
       return 'border-l-emerald-500 bg-emerald-500/5 dark:bg-emerald-500/10';
     if (viewMode === 'teacher')
@@ -254,7 +254,7 @@ export default function MobileTimetableList({
                           onClick={() => onEditSlot(slot)}
                           className={cn(
                             'relative overflow-hidden rounded-[28px] p-5 border-l-[6px] shadow-sm glass-premium transition-all active:scale-[0.97]',
-                            getSlotStyles(slot)
+                            getSlotStyles()
                           )}
                         >
                           <div className="flex justify-between items-start gap-4">

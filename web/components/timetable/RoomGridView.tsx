@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Plus, Trash2, Users, MapPin, ClipboardList } from 'lucide-react';
+import { Plus, Trash2, ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getDisplayName } from '@/lib/utils/names';
 import { TimetableSlot } from '@/lib/timetable/types';

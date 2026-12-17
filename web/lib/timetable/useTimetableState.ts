@@ -166,104 +166,149 @@ export function useTimetableState() {
     }
   };
 
-  // Fetch Filter Dropdowns & Real Resource Settings
-  const fetchFilterOptions = useCallback(async () => {
-    try {
-      const endpoints = getTimetableFilterEndpoints({ canViewClasses, canViewUsers });
-      const [classRes, teacherRes, tutorRes, resourceRes] = await Promise.all([
-        endpoints.classes ? apiFetch(endpoints.classes) : Promise.resolve(null),
-        endpoints.teachers ? apiFetch(endpoints.teachers) : Promise.resolve(null),
-        endpoints.tutors ? apiFetch(endpoints.tutors) : Promise.resolve(null),
-        apiFetch(endpoints.resources),
-      ]);
-      const classData = classRes ? await classRes.json() : {};
-      const teacherData = teacherRes ? await teacherRes.json() : {};
-      const tutorData = tutorRes ? await tutorRes.json() : {};
+  const loadFilterOptions = useCallback(async () => {
+    const endpoints = getTimetableFilterEndpoints({ canViewClasses, canViewUsers });
+    const [classRes, teacherRes, tutorRes, resourceRes] = await Promise.all([
+      endpoints.classes ? apiFetch(endpoints.classes) : Promise.resolve(null),
+      endpoints.teachers ? apiFetch(endpoints.teachers) : Promise.resolve(null),
+      endpoints.tutors ? apiFetch(endpoints.tutors) : Promise.resolve(null),
+      apiFetch(endpoints.resources),
+    ]);
+    const classData = classRes ? await classRes.json() : {};
+    const teacherData = teacherRes ? await teacherRes.json() : {};
+    const tutorData = tutorRes ? await tutorRes.json() : {};
 
-      const classList = classData.data?.data || classData.data || classData.classes;
-      setClasses(Array.isArray(classList) ? classList : []);
+    const classList = classData.data?.data || classData.data || classData.classes;
+    const teacherList =
+      teacherData.data?.teachers ||
+      teacherData.teachers ||
+      teacherData.data?.data ||
+      teacherData.data ||
+      teacherData.users;
+    const tutorList =
+      tutorData.data?.tutors ||
+      tutorData.tutors ||
+      tutorData.data?.data ||
+      (Array.isArray(tutorData.data) ? tutorData.data : []);
 
-      const teacherList =
-        teacherData.data?.teachers ||
-        teacherData.teachers ||
-        teacherData.data?.data ||
-        teacherData.data ||
-        teacherData.users;
-      setTeachers(Array.isArray(teacherList) ? teacherList : []);
+    let nextBranches: string[] | null = null;
+    let nextBranchRooms: Record<string, string[]> | null = null;
+    let nextDynamicRooms: string[] | null = null;
+    let nextDynamicSchedules: string[] | null = null;
 
-      const tutorList =
-        tutorData.data?.tutors ||
-        tutorData.tutors ||
-        tutorData.data?.data ||
-        (Array.isArray(tutorData.data) ? tutorData.data : []);
-      setTutors(Array.isArray(tutorList) ? tutorList : []);
+    if (resourceRes.ok) {
+      const resourceJson = await resourceRes.json();
+      const settings = resourceJson.settings || {};
 
-      if (resourceRes.ok) {
-        const resourceJson = await resourceRes.json();
-        const settings = resourceJson.settings || {};
+      if (
+        settings.center_branches?.value_json &&
+        Array.isArray(settings.center_branches.value_json)
+      ) {
+        nextBranches = settings.center_branches.value_json;
+      }
 
-        // Real Branches
-        if (
-          settings.center_branches?.value_json &&
-          Array.isArray(settings.center_branches.value_json)
-        ) {
-          setBranches(settings.center_branches.value_json);
-        }
-
-        // Real Rooms per Branch
-        if (settings.center_rooms?.value_json) {
-          const rawRooms = settings.center_rooms.value_json;
-          if (rawRooms && typeof rawRooms === 'object' && !Array.isArray(rawRooms)) {
-            setBranchRooms(rawRooms);
-            const flatRooms: string[] = [];
-            for (const [branch, rms] of Object.entries(rawRooms)) {
-              if (Array.isArray(rms)) {
-                rms.forEach((r) => flatRooms.push(`${branch} - ${r}`));
-              }
+      if (settings.center_rooms?.value_json) {
+        const rawRooms = settings.center_rooms.value_json;
+        if (rawRooms && typeof rawRooms === 'object' && !Array.isArray(rawRooms)) {
+          nextBranchRooms = rawRooms;
+          const flatRooms: string[] = [];
+          for (const [branch, rms] of Object.entries(rawRooms)) {
+            if (Array.isArray(rms)) {
+              rms.forEach((r) => flatRooms.push(`${branch} - ${r}`));
             }
-            setDynamicRooms(flatRooms);
-          } else if (Array.isArray(rawRooms)) {
-            setDynamicRooms(rawRooms);
-            setBranchRooms({ 'Cơ sở chính': rawRooms });
           }
-        }
-
-        // Real Center Schedules / Shifts
-        if (
-          settings.center_schedules?.value_json &&
-          Array.isArray(settings.center_schedules.value_json)
-        ) {
-          setDynamicSchedules(settings.center_schedules.value_json);
+          nextDynamicRooms = flatRooms;
+        } else if (Array.isArray(rawRooms)) {
+          nextDynamicRooms = rawRooms;
+          nextBranchRooms = { 'Cơ sở chính': rawRooms };
         }
       }
-    } catch (error) {
-      console.error('Failed to fetch filter options:', error);
+
+      if (
+        settings.center_schedules?.value_json &&
+        Array.isArray(settings.center_schedules.value_json)
+      ) {
+        nextDynamicSchedules = settings.center_schedules.value_json;
+      }
     }
+
+    return {
+      classes: Array.isArray(classList) ? classList : [],
+      teachers: Array.isArray(teacherList) ? teacherList : [],
+      tutors: Array.isArray(tutorList) ? tutorList : [],
+      nextBranches,
+      nextBranchRooms,
+      nextDynamicRooms,
+      nextDynamicSchedules,
+    };
   }, [canViewClasses, canViewUsers]);
+
+  const loadSlotsData = useCallback(async () => {
+    const endpoint = getTimetableSlotsEndpoint({ selectedClass, currentWeekStart, canViewAll });
+    const res = await apiFetch(endpoint);
+    const data = await res.json();
+    return data.data?.slots || data.slots || [];
+  }, [canViewAll, currentWeekStart, selectedClass]);
 
   // Fetch Main Timetable Slots (Direct center-wide query)
   const fetchSlots = useCallback(async () => {
     setLoading(true);
     try {
-      const endpoint = getTimetableSlotsEndpoint({ selectedClass, currentWeekStart, canViewAll });
-      const res = await apiFetch(endpoint);
-      const data = await res.json();
-      setSlots(data.data?.slots || data.slots || []);
+      const nextSlots = await loadSlotsData();
+      setSlots(nextSlots);
     } catch (error) {
       console.error('Failed to fetch timetable slots:', error);
       setSlots([]);
     } finally {
       setLoading(false);
     }
-  }, [canViewAll, currentWeekStart, selectedClass]);
+  }, [loadSlotsData]);
 
   useEffect(() => {
-    fetchFilterOptions();
-  }, [fetchFilterOptions]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await loadFilterOptions();
+        if (cancelled) return;
+        setClasses(result.classes);
+        setTeachers(result.teachers);
+        setTutors(result.tutors);
+        if (result.nextBranches) setBranches(result.nextBranches);
+        if (result.nextBranchRooms) setBranchRooms(result.nextBranchRooms);
+        if (result.nextDynamicRooms) setDynamicRooms(result.nextDynamicRooms);
+        if (result.nextDynamicSchedules) setDynamicSchedules(result.nextDynamicSchedules);
+      } catch (error) {
+        console.error('Failed to fetch filter options:', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadFilterOptions]);
 
   useEffect(() => {
-    fetchSlots();
-  }, [fetchSlots]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const nextSlots = await loadSlotsData();
+        if (!cancelled) {
+          setSlots(nextSlots);
+        }
+      } catch (error) {
+        console.error('Failed to fetch timetable slots:', error);
+        if (!cancelled) {
+          setSlots([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadSlotsData]);
 
   // Actions
   const openCreateModal = (

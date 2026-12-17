@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo } from 'react';
 import { format } from 'date-fns';
-import { vi } from 'date-fns/locale';
 import { Clock, MapPin, Users, Edit3, Trash2, Plus, Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getDisplayName } from '@/lib/utils/names';
@@ -47,7 +46,6 @@ export default function ContinuousTimelineView({
   onDeleteSlot,
   onCreateSlot,
   viewMode,
-  isLoading,
   searchQuery,
   selectedCampus,
   selectedClass,

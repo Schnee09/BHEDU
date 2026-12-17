@@ -1,25 +1,20 @@
-"use client";
+'use client';
 
-import React, { useState } from "react";
-import { Modal } from "@/components/ui";
-import { useToast } from "@/hooks";
-import { apiFetch } from "@/lib/api/client";
-import { useRouter } from "next/navigation";
+import React, { useState } from 'react';
+import { Modal } from '@/components/ui';
+import { useToast } from '@/hooks';
+import { apiFetch } from '@/lib/api/client';
+import { useRouter } from 'next/navigation';
 import {
-  GraduationCap,
-  BookOpen,
   MapPin,
   User,
-  Clock,
-  Calendar,
   Trash2,
   ExternalLink,
   ClipboardCheck,
-  CheckCircle2,
   AlertTriangle,
   Save,
-} from "lucide-react";
-import { getDisplayName } from "@/lib/utils/names";
+} from 'lucide-react';
+import { getDisplayName } from '@/lib/utils/names';
 
 interface SlotActionModalProps {
   isOpen: boolean;
@@ -31,15 +26,7 @@ interface SlotActionModalProps {
   canEdit: boolean;
 }
 
-const DAY_NAMES = [
-  "Thứ 2",
-  "Thứ 3",
-  "Thứ 4",
-  "Thứ 5",
-  "Thứ 6",
-  "Thứ 7",
-  "Chủ Nhật",
-];
+const DAY_NAMES = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
 
 export default function SlotActionModal({
   isOpen,
@@ -50,28 +37,45 @@ export default function SlotActionModal({
   dynamicRooms,
   canEdit,
 }: SlotActionModalProps) {
+  if (!slot) return null;
+
+  return (
+    <SlotActionModalContent
+      key={`${slot.id}-${isOpen ? 'open' : 'closed'}`}
+      isOpen={isOpen}
+      onClose={onClose}
+      onSuccess={onSuccess}
+      slot={slot}
+      teachers={teachers}
+      dynamicRooms={dynamicRooms}
+      canEdit={canEdit}
+    />
+  );
+}
+
+function SlotActionModalContent({
+  isOpen,
+  onClose,
+  onSuccess,
+  slot,
+  teachers,
+  dynamicRooms,
+  canEdit,
+}: SlotActionModalProps & { slot: any }) {
   const toast = useToast();
   const router = useRouter();
 
-  const [targetRoom, setTargetRoom] = useState<string>("");
-  const [targetTeacherId, setTargetTeacherId] = useState<string>("");
+  const [targetRoom, setTargetRoom] = useState<string>(() => slot.room || '');
+  const [targetTeacherId, setTargetTeacherId] = useState<string>(
+    () => slot.teacher_id || slot.teacher?.id || ''
+  );
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
-  React.useEffect(() => {
-    if (slot) {
-      setTargetRoom(slot.room || "");
-      setTargetTeacherId(slot.teacher_id || slot.teacher?.id || "");
-      setShowConfirmDelete(false);
-    }
-  }, [slot]);
-
-  if (!slot) return null;
-
-  const className = slot.class?.name || "Lớp học";
-  const subjectName = slot.subject?.name || "Môn học";
-  const teacherName = getDisplayName(slot.teacher) || "Chưa gán giáo viên";
+  const className = slot.class?.name || 'Lớp học';
+  const subjectName = slot.subject?.name || 'Môn học';
+  const teacherName = getDisplayName(slot.teacher) || 'Chưa gán giáo viên';
   const timeRange = `${slot.start_time?.substring(0, 5)} - ${slot.end_time?.substring(0, 5)}`;
   const dayName = DAY_NAMES[slot.day_of_week] || `Thứ ${slot.day_of_week + 2}`;
 
@@ -79,7 +83,7 @@ export default function SlotActionModal({
     setSaving(true);
     try {
       const res = await apiFetch(`/api/timetable/${slot.id}`, {
-        method: "PATCH",
+        method: 'PATCH',
         body: JSON.stringify({
           room: targetRoom || null,
           teacher_id: targetTeacherId || null,
@@ -88,14 +92,14 @@ export default function SlotActionModal({
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Không thể cập nhật tiết học");
+        throw new Error(err.error || 'Không thể cập nhật tiết học');
       }
 
-      toast.success("Cập nhật thành công", "Thông tin tiết học đã được lưu!");
+      toast.success('Cập nhật thành công', 'Thông tin tiết học đã được lưu!');
       onSuccess();
       onClose();
     } catch (err: any) {
-      toast.error("Lỗi", err.message || "Cập nhật thất bại");
+      toast.error('Lỗi', err.message || 'Cập nhật thất bại');
     } finally {
       setSaving(false);
     }
@@ -105,36 +109,31 @@ export default function SlotActionModal({
     setDeleting(true);
     try {
       const res = await apiFetch(`/api/timetable/${slot.id}`, {
-        method: "DELETE",
+        method: 'DELETE',
       });
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Không thể xóa tiết học");
+        throw new Error(err.error || 'Không thể xóa tiết học');
       }
 
-      toast.success("Đã xóa tiết học", "Tiết học đã được gỡ khỏi Thời Khóa Biểu!");
+      toast.success('Đã xóa tiết học', 'Tiết học đã được gỡ khỏi Thời Khóa Biểu!');
       onSuccess();
       onClose();
     } catch (err: any) {
-      toast.error("Lỗi", err.message || "Xóa thất bại");
+      toast.error('Lỗi', err.message || 'Xóa thất bại');
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Chi Tiết Tiết Học"
-      size="lg"
-    >
+    <Modal isOpen={isOpen} onClose={onClose} title="Chi Tiết Tiết Học" size="lg">
       <div className="space-y-6">
         {/* Class Identity Card */}
         <div className="p-5 bg-gradient-to-br from-stone-900 to-stone-800 text-white rounded-3xl shadow-lg relative overflow-hidden">
           <div className="absolute right-0 top-0 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
-          
+
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-2">
@@ -155,7 +154,7 @@ export default function SlotActionModal({
             <div className="p-3 bg-white/10 rounded-2xl backdrop-blur-md text-center min-w-[90px]">
               <span className="text-[10px] font-black text-stone-300 block uppercase">Phòng</span>
               <span className="text-sm font-black text-amber-400 block mt-0.5">
-                {slot.room || "Chưa gán"}
+                {slot.room || 'Chưa gán'}
               </span>
             </div>
           </div>
@@ -285,7 +284,11 @@ export default function SlotActionModal({
                 <div className="flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs">
                   <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-500" />
                   <p>
-                    Bạn có chắc muốn xóa tiết học <strong>{className}</strong> vào <strong>{dayName} ({timeRange})</strong> khỏi TKB không? Lớp học và danh sách học sinh vẫn được giữ nguyên.
+                    Bạn có chắc muốn xóa tiết học <strong>{className}</strong> vào{' '}
+                    <strong>
+                      {dayName} ({timeRange})
+                    </strong>{' '}
+                    khỏi TKB không? Lớp học và danh sách học sinh vẫn được giữ nguyên.
                   </p>
                 </div>
                 <div className="flex items-center justify-end gap-2">
@@ -302,7 +305,7 @@ export default function SlotActionModal({
                     disabled={deleting}
                     className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase rounded-xl transition-all flex items-center gap-1 shadow-sm disabled:opacity-50"
                   >
-                    {deleting ? "Đang xóa..." : "Xác nhận xóa"}
+                    {deleting ? 'Đang xóa...' : 'Xác nhận xóa'}
                   </button>
                 </div>
               </div>
