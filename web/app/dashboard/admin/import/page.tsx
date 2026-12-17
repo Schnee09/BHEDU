@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ArrowRight, BookOpen, Calendar, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, FileSpreadsheet, Users } from 'lucide-react';
 import PageGuard from '@/components/PageGuard';
 
 const workflows = [
@@ -29,6 +29,15 @@ const workflows = [
     icon: Calendar,
     accent: 'emerald',
   },
+  {
+    title: 'Import thử Tong_Hop_HP',
+    description:
+      'Xem trước ánh xạ lớp, lịch học, học sinh, phụ huynh và ghi danh theo tập lớp nhỏ, hỗ trợ rollback theo batch.',
+    action: 'Mở màn hình xem trước',
+    href: '/dashboard/admin/import/tong-hop',
+    icon: FileSpreadsheet,
+    accent: 'slate',
+  },
 ] as const;
 
 const accentClasses = {
@@ -49,6 +58,12 @@ const accentClasses = {
     icon: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
     action: 'text-emerald-700 dark:text-emerald-300',
     ring: 'focus-visible:ring-emerald-500',
+  },
+  slate: {
+    card: 'hover:border-teal-500 dark:hover:border-teal-400',
+    icon: 'bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-300',
+    action: 'text-teal-700 dark:text-teal-300',
+    ring: 'focus-visible:ring-teal-500',
   },
 } as const;
 
@@ -83,7 +98,7 @@ function ImportHub() {
           <h2 id="import-workflows-heading" className="sr-only">
             Các quy trình nhập dữ liệu
           </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {workflows.map((workflow) => {
               const Icon = workflow.icon;
               const colors = accentClasses[workflow.accent];

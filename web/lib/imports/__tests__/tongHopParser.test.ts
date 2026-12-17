@@ -1,0 +1,337 @@
+import ExcelJS from 'exceljs';
+import {
+  buildSafeGoogleSheetExportUrl,
+  normalizePhoneVN,
+  normalizeStudentCode,
+  normalizeSubjectName,
+  normalizeTeacherLookupKey,
+  normalizeTongHopDate,
+  normalizeTongHopTime,
+  parseScheduleDays,
+  parseTongHopWorkbook,
+} from '@/lib/imports/tongHopParser';
+
+async function buildSampleWorkbookBuffer(): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+
+  const dml = wb.addWorksheet('DANH MỤC LỚP');
+  dml.addRow(['DANH MỤC LỚP']);
+  dml.addRow(['Note']);
+  dml.addRow(['Note 2']);
+  dml.addRow([
+    'Mã lớp',
+    'Khóa hệ thống',
+    'Năm học',
+    'Môn',
+    'Khối',
+    'Giáo viên',
+    'Tên hiện tại',
+    'Tên hiển thị đề xuất',
+    'Lịch / nhận diện',
+    'Tình trạng mapping',
+    'Sheet nguồn',
+    'Ghi chú',
+    'File ID giáo viên',
+    'Tự tạo tháng',
+    'Ngày tạo trước',
+    'Ghi chú chuyển đổi / lịch sử TEST',
+    'Thứ học',
+    'Giờ bắt đầu',
+    'Giờ kết thúc',
+    'Trạng thái lớp',
+  ]);
+  dml.addRow([
+    '12L1',
+    '2627-12L01',
+    '2026-2027',
+    'Vật lý',
+    12,
+    'Cô Nguyệt',
+    '12 (3-5 17h)',
+    '12L1 — T3-5 17:00-18:30 — Cô Nguyệt',
+    'T3-5 17:00-18:30',
+    'Đã chốt',
+    '',
+    '',
+    '',
+    'Có',
+    null,
+    '',
+    'T3-5',
+    new Date('1899-12-30T17:00:00.000Z'),
+    new Date('1899-12-30T18:30:00.000Z'),
+    'Đang hoạt động',
+  ]);
+  dml.addRow([
+    '10H1',
+    '2627-10H01',
+    '2026-2027',
+    'Hóa',
+    10,
+    'Cô Trúc',
+    '10 Hóa',
+    '10H1 — T7-CN 08:00-09:30 — Cô Trúc',
+    'T7-CN 08:00-09:30',
+    'Đã chốt',
+    '',
+    '',
+    '',
+    'Có',
+    null,
+    '',
+    'T7-CN',
+    '08:00',
+    '09:30',
+    'Đang hoạt động',
+  ]);
+
+  const hs = wb.addWorksheet('HỌC SINH');
+  hs.addRow(['HỒ SƠ HỌC SINH']);
+  hs.addRow(['Note']);
+  hs.addRow([]);
+  hs.addRow([
+    'Mã HS',
+    'Họ và tên',
+    'SĐT PH',
+    'Zalo PH',
+    'Mã định danh',
+    'Địa chỉ',
+    'Cảnh báo',
+    'Nguồn',
+    'Trường',
+  ]);
+  hs.addRow([
+    'HS260001',
+    'Nguyễn Bảo Nam',
+    '0987 743 138',
+    'Phụ huynh Nam',
+    '0792090001',
+    'Thủ Đức',
+    '',
+    '',
+    'THPT A',
+  ]);
+  hs.addRow([
+    'HS260002',
+    'Nguyễn Minh Khang',
+    918975975,
+    'Phụ huynh Nam',
+    '',
+    'Quận 9',
+    '',
+    '',
+    'THPT A',
+  ]);
+  hs.addRow(['HS260003', 'Nguyễn Minh Khang', '04935175734', '', '', '', '', '', '']);
+
+  const dk = wb.addWorksheet('ĐĂNG KÝ HỌC');
+  dk.addRow(['ĐĂNG KÝ HỌC']);
+  dk.addRow(['Note']);
+  dk.addRow(['Note']);
+  dk.addRow([
+    'Mã HS',
+    'Họ và tên',
+    'Mã lớp',
+    'Giáo viên',
+    'Nhập học',
+    'Kết thúc',
+    'Trạng thái',
+    'Ghi chú',
+  ]);
+  dk.addRow([
+    'HS260001',
+    'Nguyễn Bảo Nam',
+    '12L1',
+    'Cô Nguyệt',
+    '01/06/2026',
+    null,
+    'Đang học',
+    '',
+  ]);
+  dk.addRow([
+    'HS260002',
+    'Nguyễn Minh Khang',
+    '12L1',
+    'Cô Nguyệt',
+    new Date('2026-06-02T00:00:00.000Z'),
+    '15/06/2026',
+    'Đã nghỉ',
+    'Nghỉ hè',
+  ]);
+  dk.addRow([
+    'HS260003',
+    'Nguyễn Minh Khang',
+    '10H1',
+    'Cô Trúc',
+    '2026-06-03',
+    null,
+    'Đang học',
+    '',
+  ]);
+
+  const lp = wb.addWorksheet('PROD LẬP HỌC PHÍ');
+  lp.addRow(['LẬP HỌC PHÍ']);
+  lp.addRow([]);
+  lp.addRow([]);
+  lp.addRow([
+    'Tháng',
+    'Mã HS',
+    'Họ và tên',
+    'Lớp',
+    'Giáo viên',
+    'Phải thu đã duyệt',
+    'Gợi ý',
+    'Ghi chú',
+    'Duyệt học phí',
+    'Mã khoản',
+  ]);
+  lp.addRow([
+    '10/2026',
+    'HS260001',
+    'Nguyễn Bảo Nam',
+    '12L1',
+    'Cô Nguyệt',
+    1000000,
+    1000000,
+    '',
+    'Chốt',
+    'HP-202610-HS260001-12L1',
+  ]);
+  lp.addRow([
+    '10/2026',
+    'HS260003',
+    'Nguyễn Minh Khang',
+    '10H1',
+    'Cô Trúc',
+    800000,
+    800000,
+    '',
+    'Chốt',
+    'HP-202610-HS260003-10H1',
+  ]);
+
+  const tt = wb.addWorksheet('PROD THU TIỀN');
+  tt.addRow(['THU TIỀN']);
+  tt.addRow([]);
+  tt.addRow([]);
+  tt.addRow([
+    'Mã giao dịch',
+    'Ngày thu',
+    'Học sinh',
+    'Mã khoản',
+    'Mã HS',
+    'Họ và tên',
+    'Số tiền nhận',
+    'Phương thức',
+    'Mã KT',
+    'Người thu',
+    'Ghi chú',
+    'Trạng thái',
+  ]);
+  tt.addRow([
+    'PT-1',
+    '2026-10-05',
+    'Nam | 12L1',
+    'HP-202610-HS260001-12L1',
+    'HS260001',
+    'Nguyễn Bảo Nam',
+    600000,
+    'Chuyển khoản',
+    '',
+    '',
+    '',
+    'Đã chốt',
+  ]);
+
+  const arr = await wb.xlsx.writeBuffer();
+  return Buffer.from(arr);
+}
+
+describe('tongHopParser', () => {
+  it('normalizes Vietnamese phone numbers, codes, dates, times, and weekdays', () => {
+    expect(normalizePhoneVN('0987 743 138')).toMatchObject({
+      normalized: '0987743138',
+      status: 'valid',
+    });
+    expect(normalizePhoneVN(918975975)).toMatchObject({
+      normalized: '0918975975',
+      status: 'valid',
+    });
+    expect(normalizePhoneVN('+84 908 600 189')).toMatchObject({
+      normalized: '0908600189',
+      status: 'valid',
+    });
+    expect(normalizePhoneVN('04935175734').status).toBe('invalid');
+
+    expect(normalizeStudentCode('hs260001')).toMatchObject({
+      normalized: 'HS20260001',
+      legacyShort: 'HS260001',
+      valid: true,
+    });
+
+    expect(normalizeTongHopDate('02/06/2026')).toMatchObject({ iso: '2026-06-02', valid: true });
+    expect(normalizeTongHopDate(new Date('2026-06-01T00:00:00.000Z'))).toMatchObject({
+      iso: '2026-06-01',
+      valid: true,
+    });
+
+    expect(normalizeTongHopTime(new Date('1899-12-30T17:00:00.000Z'))).toBe('17:00');
+    expect(normalizeTongHopTime('18h30')).toBe('18:30');
+    expect(parseScheduleDays('T3-5')).toEqual([1, 3]);
+    expect(parseScheduleDays('T7-CN')).toEqual([5, 6]);
+    expect(normalizeSubjectName('Hóa')).toBe('Hóa học');
+    expect(normalizeTeacherLookupKey('20. Thầy_Khang (Toán)')).toBe('khang');
+  });
+
+  it('validates Google Sheet URLs against SSRF hosts', () => {
+    expect(
+      buildSafeGoogleSheetExportUrl(
+        'https://docs.google.com/spreadsheets/d/1TEAUm7A5avS70SC_V_7spyZu_GtwM5w1adpXuu40qNs/edit'
+      )
+    ).toBe(
+      'https://docs.google.com/spreadsheets/d/1TEAUm7A5avS70SC_V_7spyZu_GtwM5w1adpXuu40qNs/export?format=xlsx'
+    );
+    expect(() => buildSafeGoogleSheetExportUrl('http://127.0.0.1:8080/secret')).toThrow();
+    expect(() =>
+      buildSafeGoogleSheetExportUrl('https://evil.example.com/spreadsheets/d/abc')
+    ).toThrow();
+  });
+
+  it('parses and filters pilot classCodes cleanly with read-only finance preview and warnings', async () => {
+    const buffer = await buildSampleWorkbookBuffer();
+    const parsed = await parseTongHopWorkbook(buffer, { classCodes: ['12L1'] });
+
+    expect(parsed.availableClasses).toHaveLength(2);
+    expect(parsed.classes).toHaveLength(1);
+    expect(parsed.classes[0]!.classCode).toBe('12L1');
+    expect(parsed.classes[0]!.daysOfWeek).toEqual([1, 3]);
+    expect(parsed.classes[0]!.startTime).toBe('17:00');
+
+    expect(parsed.students).toHaveLength(2);
+    expect(parsed.students.map((s) => s.studentCode)).toEqual(['HS20260001', 'HS20260002']);
+    expect(parsed.students[1]!.phone).toBe('0918975975');
+
+    expect(parsed.enrollments).toHaveLength(2);
+    expect(parsed.enrollments[1]!.mappedStatus).toBe('withdrawn');
+    expect(parsed.enrollments[1]!.endDate).toBe('2026-06-15');
+
+    // Read-only finance preview scoped to 12L1 only
+    expect(parsed.financePreview).toMatchObject({
+      hasFinanceSheets: true,
+      approvedInvoiceCount: 1,
+      totalApprovedTuition: 1000000,
+      confirmedPaymentCount: 1,
+      totalConfirmedCollected: 600000,
+      estimatedOutstanding: 400000,
+    });
+  });
+
+  it('flags invalid phone numbers and duplicate names when scanning unfiltered workbook', async () => {
+    const buffer = await buildSampleWorkbookBuffer();
+    const parsed = await parseTongHopWorkbook(buffer);
+
+    expect(parsed.issues.some((i) => i.code === 'INVALID_PHONE' && i.row === 7)).toBe(true);
+    expect(parsed.inFileDuplicateGroups).toHaveLength(1);
+    expect(parsed.inFileDuplicateGroups[0]!.fullName).toBe('Nguyễn Minh Khang');
+  });
+});
