@@ -54,4 +54,50 @@ describe('Supabase migrations', () => {
       'GRANT EXECUTE ON FUNCTION public.refund_payment_atomic(UUID, NUMERIC, TEXT, UUID, TEXT)'
     );
   });
+
+  it('restricts analytics and parent-lookup SECURITY DEFINER RPCs to service_role and hardens finance RLS', () => {
+    const migration = fs.readFileSync(
+      path.join(migrationsDirectory, '20261217100000_harden_rls_and_security_definer_rpcs.sql'),
+      'utf8'
+    );
+
+    expect(migration).toContain('DROP FUNCTION IF EXISTS public.get_grade_distribution();');
+    expect(migration).toContain('DROP FUNCTION IF EXISTS public.get_weekly_attendance();');
+    expect(migration).toContain("'get_school_metrics'");
+    expect(migration).toContain("'get_student_rankings'");
+    expect(migration).toContain("'get_class_averages'");
+    expect(migration).toContain("'get_linked_students'");
+    expect(migration).toContain("'can_parent_access_student'");
+    expect(migration).toContain('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated');
+    expect(migration).toContain(
+      'DROP POLICY IF EXISTS "Anyone can view fee assignments" ON public.fee_assignments;'
+    );
+    expect(migration).toContain('REVOKE ALL ON TABLE public.%I FROM PUBLIC, anon, authenticated');
+  });
+
+  it('ensures no client component calls Supabase .rpc() directly', () => {
+    const webRoot = process.cwd();
+    const clientDirs = ['app', 'components', 'hooks'];
+    const rpcCallers: string[] = [];
+
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name === 'api' || entry.name === '__tests__' || entry.name === 'node_modules') {
+            continue;
+          }
+          walk(fullPath);
+        } else if (/\.(ts|tsx)$/.test(entry.name)) {
+          const content = fs.readFileSync(fullPath, 'utf8');
+          if (/['"]use client['"]/.test(content) && /\.rpc\s*\(/.test(content)) {
+            rpcCallers.push(path.relative(webRoot, fullPath));
+          }
+        }
+      }
+    };
+
+    clientDirs.forEach((dir) => walk(path.join(webRoot, dir)));
+    expect(rpcCallers).toEqual([]);
+  });
 });
