@@ -13,7 +13,6 @@ import {
   Trash2,
   X,
   ArrowRight,
-  Filter,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -98,14 +97,13 @@ export function NotificationsPanel({
 
   if (!isOpen) return null;
 
-  const filteredNotifications = notifications.filter((n) => (filter === 'unread' ? !n.is_read : true));
+  const filteredNotifications = notifications.filter((n) =>
+    filter === 'unread' ? !n.is_read : true
+  );
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-[100] bg-black/60 md:bg-transparent"
-        onClick={onClose}
-      />
+      <div className="fixed inset-0 z-[100] bg-black/60 md:bg-transparent" onClick={onClose} />
       <div
         className={cn(
           'fixed inset-x-4 bottom-4 z-[110] md:absolute md:inset-auto md:right-0 md:top-full md:mt-3 md:w-[420px] md:max-h-[600px]',
@@ -188,7 +186,9 @@ export function NotificationsPanel({
               <p className="font-bold text-xs text-stone-900 dark:text-white">
                 {filter === 'unread' ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo nào'}
               </p>
-              <p className="text-[11px] text-stone-400">Bạn đã cập nhật hết mọi tin tức từ trung tâm.</p>
+              <p className="text-[11px] text-stone-400">
+                Bạn đã cập nhật hết mọi tin tức từ trung tâm.
+              </p>
             </div>
           ) : (
             <div>

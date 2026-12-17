@@ -24,7 +24,7 @@ import {
   type RateLimitConfig,
   rateLimitConfigs,
 } from '@/lib/auth/rateLimit';
-import { adminAuth, teacherAuth } from '@/lib/auth/adminAuth';
+import { adminAuth } from '@/lib/auth/adminAuth';
 import { getAuthContext } from '@/lib/auth/guard';
 import { logAuditEvent } from '@/lib/auth/auditLog';
 

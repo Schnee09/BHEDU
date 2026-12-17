@@ -6,7 +6,6 @@ import {
   emailSchema,
   phoneSchema,
   notesSchema,
-  booleanStringSchema,
 } from '../common';
 
 /**

@@ -13,8 +13,6 @@ import {
   ChevronRight,
   Shield,
   Eye,
-  CheckCircle2,
-  XCircle,
   Clock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -75,7 +73,6 @@ export function UserTable({
   page,
   totalPages,
   totalCount,
-  pageSize,
   onPageChange,
   loading,
 }: UserTableProps) {

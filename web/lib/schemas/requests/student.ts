@@ -9,11 +9,7 @@ import {
   dateStringSchema,
   emailSchema,
   genderSchema,
-  gradeLevelSchema,
-  optionalDateStringSchema,
-  optionalPhoneSchema,
   paginationSchema,
-  phoneSchema,
   studentStatusSchema,
   uuidSchema,
 } from '../common';

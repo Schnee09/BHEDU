@@ -52,15 +52,11 @@ export function UserMenu({
 }: UserMenuProps) {
   const { can } = usePermissions();
   const { theme, setTheme } = useCustomization();
-  const [imgError, setImgError] = useState(false);
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null);
 
   const avatarSrc = getUserAvatarSrc(profile);
+  const imgError = Boolean(avatarSrc && failedAvatarSrc === avatarSrc);
   const avatarGradient = getRoleAvatarGradient(profile?.role);
-
-  // Reset img error if avatarSrc changes
-  useEffect(() => {
-    setImgError(false);
-  }, [avatarSrc]);
 
   const roleLabel =
     profile?.role === 'super_admin'
@@ -135,7 +131,7 @@ export function UserMenu({
                 width={32}
                 height={32}
                 unoptimized
-                onError={() => setImgError(true)}
+                onError={() => setFailedAvatarSrc(avatarSrc ?? null)}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover rounded-xl"
               />
@@ -200,7 +196,7 @@ export function UserMenu({
                       width={40}
                       height={40}
                       unoptimized
-                      onError={() => setImgError(true)}
+                      onError={() => setFailedAvatarSrc(avatarSrc ?? null)}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover rounded-2xl"
                     />

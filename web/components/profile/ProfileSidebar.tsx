@@ -52,14 +52,9 @@ export default function ProfileSidebar({ profile, refreshProfile }: ProfileSideb
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [imgError, setImgError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const { copied, copy } = useCopyField();
-
-  React.useEffect(() => {
-    setImgError(false);
-    setPreviewUrl(null);
-  }, [profile?.photo_url, profile?.avatar_url]);
 
   // 3-D tilt
   const mx = useMotionValue(0);
@@ -94,7 +89,7 @@ export default function ProfileSidebar({ profile, refreshProfile }: ProfileSideb
     // Instant local preview
     const objectUrl = URL.createObjectURL(file);
     setPreviewUrl(objectUrl);
-    setImgError(false);
+    setFailedSrc(null);
     setUploading(true);
 
     try {
@@ -121,6 +116,7 @@ export default function ProfileSidebar({ profile, refreshProfile }: ProfileSideb
       }
 
       await refreshProfile();
+      setPreviewUrl(null);
       toast.success('Thành công', 'Đã cập nhật ảnh đại diện vào hệ thống.');
     } catch (err: any) {
       setPreviewUrl(null);
@@ -312,6 +308,9 @@ export default function ProfileSidebar({ profile, refreshProfile }: ProfileSideb
   const completenessColor =
     completeness === 100 ? 'bg-emerald-500' : completeness >= 60 ? 'bg-amber-400' : 'bg-red-400';
 
+  const activeAvatarSrc = previewUrl || avatarSrc || '';
+  const imgError = Boolean(activeAvatarSrc && failedSrc === activeAvatarSrc);
+
   return (
     <aside className="w-full lg:w-[270px] xl:w-[300px] flex-shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 lg:min-h-screen">
       <input
@@ -332,14 +331,14 @@ export default function ProfileSidebar({ profile, refreshProfile }: ProfileSideb
           className="relative cursor-pointer group"
         >
           <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-md ring-2 ring-white dark:ring-stone-800 ring-offset-1 ring-offset-stone-50 dark:ring-offset-stone-950">
-            {(previewUrl || avatarSrc) && !imgError ? (
+            {activeAvatarSrc && !imgError ? (
               <Image
-                src={previewUrl || avatarSrc || ''}
+                src={activeAvatarSrc}
                 alt={profile?.full_name || 'Ảnh đại diện'}
                 width={80}
                 height={80}
                 unoptimized
-                onError={() => setImgError(true)}
+                onError={() => setFailedSrc(activeAvatarSrc)}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />

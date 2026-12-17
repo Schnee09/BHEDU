@@ -390,6 +390,7 @@ export class ClassService {
    * @deprecated Legacy functionality
    */
   async getClassAssignments(_classId: string) {
+    void _classId;
     return [];
   }
 

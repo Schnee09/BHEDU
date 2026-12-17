@@ -46,18 +46,15 @@ export default function MobileBottomNav() {
     pendingParentLinks?: number;
     classes?: number;
   }>({});
-  const [imgError, setImgError] = useState(false);
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null);
   const { theme, setTheme } = useCustomization();
-  const { can, isAdmin, isOwner } = usePermissions();
+  const { can } = usePermissions();
 
   const role = profile?.role as string;
   const avatarSrc = getUserAvatarSrc(profile);
+  const imgError = Boolean(avatarSrc && failedAvatarSrc === avatarSrc);
   const initials = getUserInitials(profile);
   const avatarGradient = getRoleAvatarGradient(profile?.role);
-
-  useEffect(() => {
-    setImgError(false);
-  }, [avatarSrc]);
 
   // Auto-hide bottom nav when user is typing in form inputs or focused on input fields
   useEffect(() => {
@@ -297,7 +294,7 @@ export default function MobileBottomNav() {
                   width={44}
                   height={44}
                   unoptimized
-                  onError={() => setImgError(true)}
+                  onError={() => setFailedAvatarSrc(avatarSrc ?? null)}
                   className="w-full h-full object-cover rounded-2xl"
                 />
               ) : (

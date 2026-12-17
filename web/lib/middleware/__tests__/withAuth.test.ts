@@ -5,13 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  withMiddleware,
-  withRateLimit,
-  withAuth,
-  type Handler,
-  type MiddlewareContext,
-} from '../withAuth';
+import { withMiddleware, withRateLimit, withAuth, type Handler } from '../withAuth';
 
 // Mock the auth modules
 jest.mock('@/lib/auth/adminAuth', () => ({
@@ -37,7 +31,6 @@ jest.mock('@/lib/auth/auditLog', () => ({
   logAuditEvent: jest.fn(),
 }));
 
-import { teacherAuth } from '@/lib/auth/adminAuth';
 import { getAuthContext } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/auth/rateLimit';
 
