@@ -72,7 +72,7 @@ export default function StudentProgressChart({ studentId }: StudentProgressChart
         } else {
           setError('Không thể tải dữ liệu');
         }
-      } catch (err) {
+      } catch {
         setError('Lỗi khi tải dữ liệu');
       } finally {
         setLoading(false);
@@ -104,7 +104,6 @@ export default function StudentProgressChart({ studentId }: StudentProgressChart
   }
 
   const { summary, trendData, subjectData } = data;
-  const maxScore = Math.max(...trendData.map((d) => d.average), 10);
 
   return (
     <div className="space-y-6">

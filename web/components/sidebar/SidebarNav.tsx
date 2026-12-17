@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useEffect, memo } from 'react';
+import { useCallback, useState, useEffect, memo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -23,13 +23,16 @@ export const SidebarNav = memo(function SidebarNav({
 }: SidebarNavProps) {
   const pathname = usePathname();
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-  const isLinkActive = (linkHref: string) => {
-    if (!pathname) return false;
-    if (linkHref === '/dashboard' || linkHref === '/') {
-      return pathname === linkHref;
-    }
-    return pathname === linkHref || pathname.startsWith(`${linkHref}/`);
-  };
+  const isLinkActive = useCallback(
+    (linkHref: string) => {
+      if (!pathname) return false;
+      if (linkHref === '/dashboard' || linkHref === '/') {
+        return pathname === linkHref;
+      }
+      return pathname === linkHref || pathname.startsWith(`${linkHref}/`);
+    },
+    [pathname]
+  );
 
   // Auto-expand groups that contain active links
   useEffect(() => {
@@ -49,7 +52,7 @@ export const SidebarNav = memo(function SidebarNav({
         return next;
       });
     }
-  }, [pathname, navSections]);
+  }, [isLinkActive, navSections]);
 
   const toggleGroup = (groupLabel: string) => {
     setExpandedGroups((prev) => {

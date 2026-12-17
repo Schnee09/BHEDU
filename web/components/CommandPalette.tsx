@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
@@ -14,7 +14,6 @@ import {
   Settings,
   FileText,
   ArrowRight,
-  Command,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 
@@ -80,21 +79,38 @@ const quickActions: SearchResult[] = [
   },
 ];
 
+const emptySubscribe = () => () => {};
+
 export default function CommandPalette() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [remoteSearch, setRemoteSearch] = useState<{ query: string; items: SearchResult[] }>({
+    query: '',
+    items: [],
+  });
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const results = !query.trim()
+    ? quickActions
+    : remoteSearch.query === query
+      ? remoteSearch.items
+      : quickActions.filter((action) => action.title.toLowerCase().includes(query.toLowerCase()));
 
   // Open/close with Ctrl+K
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
-        setIsOpen((prev) => !prev);
+        setIsOpen((prev) => {
+          if (!prev) {
+            setQuery('');
+            setSelectedIndex(0);
+          }
+          return !prev;
+        });
       }
       if (e.key === 'Escape') {
         setIsOpen(false);
@@ -107,22 +123,20 @@ export default function CommandPalette() {
 
   // Focus input when opened
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-      setQuery('');
-      setResults(quickActions);
-      setSelectedIndex(0);
-    }
+    if (!isOpen) return;
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 100);
+    return () => clearTimeout(focusTimer);
   }, [isOpen]);
 
   // Search when query changes
   useEffect(() => {
     if (!query.trim()) {
-      setResults(quickActions);
       return;
     }
 
+    let cancelled = false;
     const searchTimeout = setTimeout(async () => {
+      if (cancelled) return;
       setLoading(true);
       try {
         // Filter quick actions
@@ -168,16 +182,28 @@ export default function CommandPalette() {
             });
         }
 
-        setResults([...filteredActions, ...apiResults]);
+        if (!cancelled) {
+          setRemoteSearch({ query, items: [...filteredActions, ...apiResults] });
+        }
       } catch (error) {
         console.error('Search error:', error);
-        setResults(quickActions.filter((a) => a.title.toLowerCase().includes(query.toLowerCase())));
+        if (!cancelled) {
+          setRemoteSearch({
+            query,
+            items: quickActions.filter((a) => a.title.toLowerCase().includes(query.toLowerCase())),
+          });
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }, 300);
 
-    return () => clearTimeout(searchTimeout);
+    return () => {
+      cancelled = true;
+      clearTimeout(searchTimeout);
+    };
   }, [query]);
 
   // Keyboard navigation
@@ -215,11 +241,11 @@ export default function CommandPalette() {
     setIsOpen(false);
   };
 
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   if (!isOpen || !mounted) return null;
 

@@ -5,13 +5,11 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { Icons } from '@/components/ui/Icons';
-import { Card, Badge } from '@/components/ui';
+import { Card } from '@/components/ui';
 import Button from '@/components/ui/Button';
-import Empty from '@/components/ui/empty';
-import { cn } from '@/lib/utils';
 
 interface Document {
   id: string;
@@ -34,17 +32,19 @@ export default function StudentDocuments({ studentId }: StudentDocumentsProps) {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
 
-  useEffect(() => {
-    loadDocuments();
+  const fetchDocumentsData = useCallback(async () => {
+    const response = await apiFetch(`/api/students/${studentId}/documents`);
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.documents || [];
   }, [studentId]);
 
   const loadDocuments = async () => {
     try {
       setLoading(true);
-      const response = await apiFetch(`/api/students/${studentId}/documents`);
-      if (response.ok) {
-        const data = await response.json();
-        setDocuments(data.documents || []);
+      const nextDocs = await fetchDocumentsData();
+      if (nextDocs !== null) {
+        setDocuments(nextDocs);
       }
     } catch (err) {
       console.error('Failed to load documents:', err);
@@ -52,6 +52,27 @@ export default function StudentDocuments({ studentId }: StudentDocumentsProps) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const nextDocs = await fetchDocumentsData();
+        if (!cancelled && nextDocs !== null) {
+          setDocuments(nextDocs);
+        }
+      } catch (err) {
+        console.error('Failed to load documents:', err);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchDocumentsData]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

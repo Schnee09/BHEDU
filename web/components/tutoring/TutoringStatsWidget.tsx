@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { BookOpen, Users, GraduationCap, CheckCircle2, Clock, TrendingUp } from 'lucide-react';
+import { BookOpen, Users, GraduationCap, CheckCircle2 } from 'lucide-react';
 import { TimetableSlot, TeacherOption } from '@/lib/timetable/types';
 
 interface TutoringStatsWidgetProps {

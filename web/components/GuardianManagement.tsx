@@ -10,7 +10,6 @@ import { apiFetch } from '@/lib/api/client';
 import { showToast } from '@/components/ToastProvider';
 import { Icons } from '@/components/ui/Icons';
 import { Badge, Button, Card } from '@/components/ui';
-import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
 
 interface Guardian {
@@ -80,8 +79,31 @@ export default function GuardianManagement({ studentId }: { studentId: string })
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
   useEffect(() => {
-    loadGuardians();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await apiFetch(`/api/admin/students/${studentId}/guardians`);
+        if (cancelled) return;
+        if (response.ok) {
+          const result = await response.json();
+          setGuardians(result.data || []);
+        } else {
+          showToast.error('Không thể tải danh sách người giám hộ');
+        }
+      } catch (error) {
+        console.error('Failed to load guardians:', error);
+        if (!cancelled) {
+          showToast.error('Lỗi hệ thống khi tải danh sách người giám hộ');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [studentId]);
 
   const loadGuardians = async () => {

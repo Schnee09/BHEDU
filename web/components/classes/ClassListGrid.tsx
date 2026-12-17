@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GraduationCap, Users, MapPin, Calendar, Edit3, Clock, User } from 'lucide-react';
+import { Users, MapPin, Calendar, Edit3, Clock, User } from 'lucide-react';
 import { PermissionGuard } from '@/hooks/usePermissions';
 import { Icons } from '@/components/ui/Icons';
 import { routes } from '@/lib/routes';

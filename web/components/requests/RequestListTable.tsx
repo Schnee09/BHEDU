@@ -2,11 +2,7 @@
 
 import React, { useState } from 'react';
 import { Search, Check, X, Loader2 } from 'lucide-react';
-import {
-  StudentRequest,
-  RequestType,
-  RequestStatus,
-} from '@/lib/repositories/StudentRequestRepository';
+import { StudentRequest } from '@/lib/repositories/StudentRequestRepository';
 import { RequestTypeBadge, RequestStatusBadge } from './RequestStatusBadge';
 import { apiFetch } from '@/lib/api/client';
 

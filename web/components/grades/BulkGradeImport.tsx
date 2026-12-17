@@ -52,25 +52,7 @@ export default function BulkGradeImport({
     errors: string[];
   } | null>(null);
 
-  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      if (!selectedFile.name.toLowerCase().endsWith('.xlsx')) {
-        alert('Chỉ hỗ trợ file Excel định dạng .xlsx');
-        e.target.value = '';
-        return;
-      }
-      if (selectedFile.size > MAX_EXCEL_FILE_SIZE) {
-        alert('File Excel không được vượt quá 5 MB');
-        e.target.value = '';
-        return;
-      }
-      setFile(selectedFile);
-      void parseExcelFile(selectedFile);
-    }
-  }, []);
-
-  const parseExcelFile = async (file: File) => {
+  const parseExcelFile = useCallback(async (file: File) => {
     try {
       const rows = await readFirstWorksheet(file);
 
@@ -129,7 +111,28 @@ export default function BulkGradeImport({
       setFile(null);
       alert(error instanceof Error ? error.message : 'Không thể đọc file Excel.');
     }
-  };
+  }, []);
+
+  const handleFileChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const selectedFile = e.target.files?.[0];
+      if (selectedFile) {
+        if (!selectedFile.name.toLowerCase().endsWith('.xlsx')) {
+          alert('Chỉ hỗ trợ file Excel định dạng .xlsx');
+          e.target.value = '';
+          return;
+        }
+        if (selectedFile.size > MAX_EXCEL_FILE_SIZE) {
+          alert('File Excel không được vượt quá 5 MB');
+          e.target.value = '';
+          return;
+        }
+        setFile(selectedFile);
+        void parseExcelFile(selectedFile);
+      }
+    },
+    [parseExcelFile]
+  );
 
   const handleImport = async () => {
     const validGrades = parsedData.filter((g) => g.isValid);

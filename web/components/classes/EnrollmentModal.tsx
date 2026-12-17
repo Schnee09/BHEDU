@@ -5,8 +5,7 @@ import { apiFetch, enrollStudent } from '@/lib/api/client';
 import { Modal, Button } from '@/components/ui';
 import { useToast } from '@/hooks';
 import { getDisplayName } from '@/lib/utils/names';
-import { GraduationCap, Users, UserPlus, AlertCircle, Search } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { GraduationCap, UserPlus, AlertCircle, Search } from 'lucide-react';
 
 interface ClassData {
   id: string;
@@ -29,7 +28,26 @@ export default function EnrollmentModal({
   onClose,
   onSuccess,
 }: EnrollmentModalProps) {
-  const toast = useToast();
+  if (!isOpen || !classData) return null;
+
+  return (
+    <EnrollmentModalContent
+      key={classData.id}
+      classData={classData}
+      isOpen={isOpen}
+      onClose={onClose}
+      onSuccess={onSuccess}
+    />
+  );
+}
+
+function EnrollmentModalContent({
+  classData,
+  isOpen,
+  onClose,
+  onSuccess,
+}: EnrollmentModalProps & { classData: ClassData }) {
+  const { error: toastError, warning: toastWarning, success: toastSuccess } = useToast();
   const [availableStudents, setAvailableStudents] = useState<
     { id: string; full_name: string; email: string; student_code?: string }[]
   >([]);
@@ -39,17 +57,14 @@ export default function EnrollmentModal({
   const [enrolling, setEnrolling] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !classData) return;
-    setSelectedStudentId('');
-    setSearchQuery('');
-    setLoadingStudents(true);
+    let cancelled = false;
 
     async function fetchAvailableStudents() {
       try {
         // Fetch active students and existing class students in parallel
         const [studentsRes, classStudentsRes] = await Promise.allSettled([
           apiFetch('/api/students?limit=100'),
-          apiFetch(`/api/classes/${classData!.id}/students`),
+          apiFetch(`/api/classes/${classData.id}/students`),
         ]);
 
         let studentsList: any[] = [];
@@ -78,32 +93,41 @@ export default function EnrollmentModal({
           });
         }
 
-        const available = studentsList.filter((s: any) => s && s.id && !enrolledIds.has(s.id));
-        setAvailableStudents(available);
+        if (!cancelled) {
+          const available = studentsList.filter((s: any) => s && s.id && !enrolledIds.has(s.id));
+          setAvailableStudents(available);
+        }
       } catch (err) {
         console.error('[EnrollmentModal] Error loading students:', err);
-        toast.error('Lỗi', 'Không thể tải danh sách học sinh');
+        if (!cancelled) {
+          toastError('Lỗi', 'Không thể tải danh sách học sinh');
+        }
       } finally {
-        setLoadingStudents(false);
+        if (!cancelled) {
+          setLoadingStudents(false);
+        }
       }
     }
 
-    fetchAvailableStudents();
-  }, [isOpen, classData?.id]);
+    void fetchAvailableStudents();
+    return () => {
+      cancelled = true;
+    };
+  }, [classData.id, toastError]);
 
   const handleEnroll = async () => {
     if (!classData || !selectedStudentId) {
-      toast.warning('Cần chọn', 'Vui lòng chọn học sinh để ghi danh');
+      toastWarning('Cần chọn', 'Vui lòng chọn học sinh để ghi danh');
       return;
     }
     setEnrolling(true);
     try {
       await enrollStudent(selectedStudentId, classData.id);
-      toast.success('Thành công', 'Đã ghi danh học sinh vào lớp');
+      toastSuccess('Thành công', 'Đã ghi danh học sinh vào lớp');
       onClose();
       onSuccess();
     } catch (err) {
-      toast.error('Lỗi', err instanceof Error ? err.message : 'Ghi danh thất bại');
+      toastError('Lỗi', err instanceof Error ? err.message : 'Ghi danh thất bại');
     } finally {
       setEnrolling(false);
     }

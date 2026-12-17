@@ -35,11 +35,20 @@ interface SearchItem {
 }
 
 export function SearchModal({ isOpen, onClose }: SearchModalProps) {
+  if (!isOpen) return null;
+
+  return <SearchModalContent key="open" onClose={onClose} />;
+}
+
+function SearchModalContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<SearchItem[]>([]);
+  const [dbSearchState, setDbSearchState] = useState<{ query: string; items: SearchItem[] }>({
+    query: '',
+    items: [],
+  });
   const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
@@ -216,47 +225,48 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     []
   );
 
-  // Synchronous recommendation reset when modal opens or query is cleared
-  useEffect(() => {
-    if (!isOpen) {
-      setSearchQuery('');
-      setSearchResults([]);
-      setSelectedIndex(0);
-      return;
-    }
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) {
-      setSearchResults(appFeatures.slice(0, 8));
-      setSelectedIndex(0);
-      setIsSearching(false);
-      return;
-    }
-
-    // Immediate local match for features
-    const localMatches = appFeatures.filter(
+  const localMatches = useMemo(() => {
+    if (!normalizedQuery) return appFeatures.slice(0, 8);
+    return appFeatures.filter(
       (f) =>
-        f.name.toLowerCase().includes(q) ||
-        f.category.toLowerCase().includes(q) ||
-        (f.sub && f.sub.toLowerCase().includes(q))
+        f.name.toLowerCase().includes(normalizedQuery) ||
+        f.category.toLowerCase().includes(normalizedQuery) ||
+        (f.sub && f.sub.toLowerCase().includes(normalizedQuery))
     );
-    setSearchResults(localMatches);
-    setSelectedIndex(0);
+  }, [appFeatures, normalizedQuery]);
 
-    // Asynchronous database query for deep entity search
-    if (q.length < 2) return;
+  const searchResults =
+    normalizedQuery.length >= 2 && dbSearchState.query === normalizedQuery
+      ? dbSearchState.items
+      : localMatches;
 
-    setIsSearching(true);
+  // Asynchronous database query for deep entity search
+  useEffect(() => {
+    if (normalizedQuery.length < 2) return;
+
+    let cancelled = false;
     const timer = setTimeout(async () => {
+      if (cancelled) return;
+      setIsSearching(true);
       try {
         const [profilesRes, classesRes, coursesRes] = await Promise.all([
           supabase
             .from('profiles')
             .select('id, full_name, email, role')
-            .ilike('full_name', `%${q}%`)
+            .ilike('full_name', `%${normalizedQuery}%`)
             .limit(5),
-          supabase.from('classes').select('id, name').ilike('name', `%${q}%`).limit(3),
-          supabase.from('courses').select('id, name').ilike('name', `%${q}%`).limit(2),
+          supabase
+            .from('classes')
+            .select('id, name')
+            .ilike('name', `%${normalizedQuery}%`)
+            .limit(3),
+          supabase
+            .from('courses')
+            .select('id, name')
+            .ilike('name', `%${normalizedQuery}%`)
+            .limit(2),
         ]);
 
         const dbResults: SearchItem[] = [];
@@ -316,33 +326,38 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
           })
         );
 
-        setSearchResults((prev) => {
+        if (!cancelled) {
           const combined = [...localMatches, ...dbResults];
-          // Deduplicate by href + name
           const seen = new Set<string>();
-          return combined
-            .filter((item) => {
-              const key = item.href + item.name;
-              if (seen.has(key)) return false;
-              seen.add(key);
-              return true;
-            })
-            .slice(0, 10);
-        });
+          setDbSearchState({
+            query: normalizedQuery,
+            items: combined
+              .filter((item) => {
+                const key = item.href + item.name;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              })
+              .slice(0, 10),
+          });
+        }
       } catch (e) {
         console.error('Search preview error:', e);
       } finally {
-        setIsSearching(false);
+        if (!cancelled) {
+          setIsSearching(false);
+        }
       }
     }, 200);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery, appFeatures, supabase, isOpen]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [localMatches, normalizedQuery, supabase]);
 
   // Handle keyboard navigation for search results
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!isOpen) return;
-
     if (e.key === 'Escape') {
       e.preventDefault();
       onClose();
@@ -366,8 +381,6 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       }
     }
   };
-
-  if (!isOpen) return null;
 
   return (
     <>

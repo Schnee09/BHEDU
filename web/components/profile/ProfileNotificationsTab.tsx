@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Bell, CheckCheck, Loader2, BellOff, Inbox, Trash2, ExternalLink } from 'lucide-react';
+import { CheckCheck, Loader2, Inbox, Trash2, ExternalLink } from 'lucide-react';
 import { useToast } from '@/hooks/useToast';
 
 interface NotificationItem {
@@ -43,7 +43,7 @@ function formatRelativeTime(dateStr: string): string {
 
 export default function ProfileNotificationsTab() {
   const router = useRouter();
-  const toast = useToast();
+  const { error: toastError, success: toastSuccess } = useToast();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [markingAll, setMarkingAll] = useState(false);
@@ -52,30 +52,59 @@ export default function ProfileNotificationsTab() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const PAGE_SIZE = 12;
 
+  const fetchNotificationsData = useCallback(async (p: number, f: 'all' | 'unread') => {
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE), page: String(p) });
+    if (f === 'unread') params.set('is_read', 'false');
+    const res = await fetch(`/api/notifications?${params}`);
+    if (!res.ok) throw new Error();
+    const json = await res.json();
+    return {
+      notifications: (json.notifications ?? []) as NotificationItem[],
+      total: (json.pagination?.total ?? 0) as number,
+    };
+  }, []);
+
   const load = useCallback(
     async (p = 1, f = filter) => {
       setLoading(true);
       try {
-        const params = new URLSearchParams({ limit: String(PAGE_SIZE), page: String(p) });
-        if (f === 'unread') params.set('is_read', 'false');
-        const res = await fetch(`/api/notifications?${params}`);
-        if (!res.ok) throw new Error();
-        const json = await res.json();
-        setItems(json.notifications ?? []);
-        setTotal(json.pagination?.total ?? 0);
+        const result = await fetchNotificationsData(p, f);
+        setItems(result.notifications);
+        setTotal(result.total);
         setPage(p);
       } catch {
-        toast.error('Không thể tải', 'Danh sách thông báo tạm thời không khả dụng.');
+        toastError('Không thể tải', 'Danh sách thông báo tạm thời không khả dụng.');
       } finally {
         setLoading(false);
       }
     },
-    [filter]
+    [fetchNotificationsData, filter, toastError]
   );
 
   useEffect(() => {
-    load(1, filter);
-  }, [filter]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await fetchNotificationsData(1, filter);
+        if (!cancelled) {
+          setItems(result.notifications);
+          setTotal(result.total);
+          setPage(1);
+        }
+      } catch {
+        if (!cancelled) {
+          toastError('Không thể tải', 'Danh sách thông báo tạm thời không khả dụng.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchNotificationsData, filter, toastError]);
 
   const markAll = async () => {
     setMarkingAll(true);
@@ -83,9 +112,9 @@ export default function ProfileNotificationsTab() {
       const res = await fetch('/api/notifications', { method: 'PATCH' });
       if (!res.ok) throw new Error();
       setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
-      toast.success('Đã đánh dấu', 'Tất cả thông báo đã được đọc.');
+      toastSuccess('Đã đánh dấu', 'Tất cả thông báo đã được đọc.');
     } catch {
-      toast.error('Thất bại', 'Không thể đánh dấu đã đọc.');
+      toastError('Thất bại', 'Không thể đánh dấu đã đọc.');
     } finally {
       setMarkingAll(false);
     }
@@ -112,9 +141,9 @@ export default function ProfileNotificationsTab() {
       if (!res.ok) throw new Error();
       setItems((prev) => prev.filter((n) => n.id !== id));
       setTotal((prev) => Math.max(0, prev - 1));
-      toast.success('Đã xóa', 'Đã xóa thông báo khỏi danh sách.');
+      toastSuccess('Đã xóa', 'Đã xóa thông báo khỏi danh sách.');
     } catch {
-      toast.error('Lỗi', 'Không thể xóa thông báo.');
+      toastError('Lỗi', 'Không thể xóa thông báo.');
     }
   };
 

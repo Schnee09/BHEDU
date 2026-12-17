@@ -3,88 +3,91 @@
  * Refactored with premium stone/amber theme and Vietnamese localization
  */
 
-'use client'
+'use client';
 
-import { useMemo, useState } from 'react'
-import { apiFetch } from '@/lib/api/client'
-import { showToast } from '@/components/ToastProvider'
-import { Icons } from '@/components/ui/Icons'
-import { Badge, Button } from '@/components/ui'
-import { cn } from '@/lib/utils'
+import { useMemo, useState } from 'react';
+import { apiFetch } from '@/lib/api/client';
+import { showToast } from '@/components/ToastProvider';
+import { Icons } from '@/components/ui/Icons';
+import { Badge, Button } from '@/components/ui';
 
-type StudentStatus = 'active' | 'inactive' | 'graduated' | 'suspended'
+type StudentStatus = 'active' | 'inactive' | 'graduated' | 'suspended';
 
-const statusConfig: Record<StudentStatus, { label: string; variant: 'success' | 'danger' | 'info' | 'warning'; description: string }> = {
+const statusConfig: Record<
+  StudentStatus,
+  { label: string; variant: 'success' | 'danger' | 'info' | 'warning'; description: string }
+> = {
   active: {
     label: 'Kích hoạt',
     variant: 'success',
-    description: 'Học sinh đang theo học chính thức, có quyền tham gia lớp và nhận điểm.'
+    description: 'Học sinh đang theo học chính thức, có quyền tham gia lớp và nhận điểm.',
   },
   inactive: {
     label: 'Ngưng học',
     variant: 'danger',
-    description: 'Hồ sơ đã được lưu trữ hoặc học sinh đã thôi học. Không xuất hiện trong danh sách hoạt động.'
+    description:
+      'Hồ sơ đã được lưu trữ hoặc học sinh đã thôi học. Không xuất hiện trong danh sách hoạt động.',
   },
   graduated: {
     label: 'Tốt nghiệp',
     variant: 'info',
-    description: 'Học sinh đã hoàn thành chương trình. Hồ sơ được bảo toàn ở trạng thái chỉ đọc.'
+    description: 'Học sinh đã hoàn thành chương trình. Hồ sơ được bảo toàn ở trạng thái chỉ đọc.',
   },
   suspended: {
     label: 'Đình chỉ',
     variant: 'warning',
-    description: 'Học sinh tạm thời bị đình chỉ học tập do vi phạm nội quy hoặc chính sách.'
+    description: 'Học sinh tạm thời bị đình chỉ học tập do vi phạm nội quy hoặc chính sách.',
   },
-}
+};
 
 export default function StudentStatusPanel({
   studentId,
   currentStatus,
-  isAdmin
+  isAdmin,
 }: {
-  studentId: string
-  currentStatus: StudentStatus
-  isAdmin: boolean
+  studentId: string;
+  currentStatus: StudentStatus;
+  isAdmin: boolean;
 }) {
-  const [status, setStatus] = useState<StudentStatus>(currentStatus)
-  const [saving, setSaving] = useState(false)
-  const [reason, setReason] = useState('')
+  const [status, setStatus] = useState<StudentStatus>(currentStatus);
+  const [saving, setSaving] = useState(false);
+  const [reason, setReason] = useState('');
 
-  const changed = useMemo(() => status !== currentStatus, [status, currentStatus])
+  const changed = useMemo(() => status !== currentStatus, [status, currentStatus]);
 
   const handleSave = async () => {
-    if (!isAdmin) return
+    if (!isAdmin) return;
 
-    setSaving(true)
-    const toastId = showToast.loading('Đang cập nhật trạng thái...')
+    setSaving(true);
+    const toastId = showToast.loading('Đang cập nhật trạng thái...');
 
     try {
       const res = await apiFetch(`/api/admin/students/${studentId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, reason: reason.trim() || undefined })
-      })
+        body: JSON.stringify({ status, reason: reason.trim() || undefined }),
+      });
 
-      const json = await res.json()
-      showToast.dismiss(toastId)
+      const json = await res.json();
+      showToast.dismiss(toastId);
 
       if (!res.ok) {
-        showToast.error(json?.error || 'Không thể cập nhật trạng thái')
-        return
+        showToast.error(json?.error || 'Không thể cập nhật trạng thái');
+        return;
       }
 
-      showToast.success('Đã cập nhật trạng thái thành công')
-      setReason('')
+      showToast.success('Đã cập nhật trạng thái thành công');
+      setReason('');
     } catch (err) {
-      showToast.dismiss(toastId)
-      console.error(err)
-      showToast.error('Lỗi hệ thống khi cập nhật trạng thái')
+      showToast.dismiss(toastId);
+      console.error(err);
+      showToast.error('Lỗi hệ thống khi cập nhật trạng thái');
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
-  }
+  };
 
-  const cfg = statusConfig[status]
+  const cfg = statusConfig[status];
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -97,7 +100,10 @@ export default function StudentStatusPanel({
             Thay đổi hồ sơ học sinh sang các trạng thái lưu trữ, đình chỉ hoặc tốt nghiệp.
           </p>
         </div>
-        <Badge variant={cfg.variant} className="font-black text-[10px] uppercase tracking-widest h-8 px-4 shadow-sm">
+        <Badge
+          variant={cfg.variant}
+          className="font-black text-[10px] uppercase tracking-widest h-8 px-4 shadow-sm"
+        >
           {cfg.label}
         </Badge>
       </div>
@@ -174,14 +180,25 @@ export default function StudentStatusPanel({
         </h3>
         <ul className="space-y-3">
           {[
-            { tag: 'Ngưng học', note: 'Thường được dùng cho học sinh đã nghỉ học hoặc bị xóa tạm. Hồ sơ sẽ bị ẩn khỏi danh sách lớp.' },
-            { tag: 'Đình chỉ', note: 'Áp dụng cho các trường hợp vi phạm chính sách của trung tâm. Quyền truy cập có thể bị hạn chế.' },
-            { tag: 'Tốt nghiệp', note: 'Lưu giữ hồ sơ học tập trọn đời sau khi học sinh hoàn thành chương trình tại trung tâm.' }
+            {
+              tag: 'Ngưng học',
+              note: 'Thường được dùng cho học sinh đã nghỉ học hoặc bị xóa tạm. Hồ sơ sẽ bị ẩn khỏi danh sách lớp.',
+            },
+            {
+              tag: 'Đình chỉ',
+              note: 'Áp dụng cho các trường hợp vi phạm chính sách của trung tâm. Quyền truy cập có thể bị hạn chế.',
+            },
+            {
+              tag: 'Tốt nghiệp',
+              note: 'Lưu giữ hồ sơ học tập trọn đời sau khi học sinh hoàn thành chương trình tại trung tâm.',
+            },
           ].map((item, idx) => (
             <li key={idx} className="flex items-start gap-4 text-[11px] leading-relaxed group">
               <span className="w-1.5 h-1.5 rounded-full bg-stone-300 group-hover:bg-amber-500 mt-1.5 transition-colors" />
               <div className="space-x-2">
-                <span className="font-black text-stone-900 dark:text-stone-200 uppercase tracking-widest">{item.tag}:</span>
+                <span className="font-black text-stone-900 dark:text-stone-200 uppercase tracking-widest">
+                  {item.tag}:
+                </span>
                 <span className="text-stone-500 dark:text-stone-400 font-medium">{item.note}</span>
               </div>
             </li>
@@ -189,5 +206,5 @@ export default function StudentStatusPanel({
         </ul>
       </div>
     </div>
-  )
+  );
 }

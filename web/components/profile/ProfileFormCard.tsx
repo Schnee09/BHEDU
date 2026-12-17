@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { CheckCircle2, Loader2, Pencil } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -38,15 +38,14 @@ const FieldRow: React.FC<FieldRowProps> = ({
   onSave,
 }) => {
   const [editing, setEditing] = useState(false);
-  const [val, setVal] = useState(value);
+  const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
-    setVal(value);
-  }, [value]);
+  const val = draft ?? value;
+
   useEffect(() => {
     if (editing) {
       setTimeout(() => {
@@ -56,28 +55,32 @@ const FieldRow: React.FC<FieldRowProps> = ({
     }
   }, [editing]);
 
+  const startEditing = () => {
+    setDraft(value);
+    setEditing(true);
+  };
+
   const commit = async () => {
     if (val.trim() === value) {
       setEditing(false);
+      setDraft(null);
       return;
     }
     setSaving(true);
     const ok = await onSave(val.trim());
     setSaving(false);
+    setDraft(null);
+    setEditing(false);
     if (ok) {
       setSaved(true);
-      setEditing(false);
       setTimeout(() => setSaved(false), 2000);
-    } else {
-      setVal(value);
-      setEditing(false);
     }
   };
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !isTextarea) commit();
     if (e.key === 'Escape') {
-      setVal(value);
+      setDraft(null);
       setEditing(false);
     }
   };
@@ -94,7 +97,7 @@ const FieldRow: React.FC<FieldRowProps> = ({
             <textarea
               ref={taRef}
               value={val}
-              onChange={(e) => setVal(e.target.value)}
+              onChange={(e) => setDraft(e.target.value)}
               onBlur={commit}
               onKeyDown={onKey}
               disabled={saving}
@@ -106,7 +109,7 @@ const FieldRow: React.FC<FieldRowProps> = ({
               ref={inputRef}
               type={type}
               value={val}
-              onChange={(e) => setVal(e.target.value)}
+              onChange={(e) => setDraft(e.target.value)}
               onBlur={commit}
               onKeyDown={onKey}
               disabled={saving}
@@ -117,11 +120,11 @@ const FieldRow: React.FC<FieldRowProps> = ({
           <p
             role="button"
             tabIndex={0}
-            onClick={() => setEditing(true)}
+            onClick={startEditing}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                setEditing(true);
+                startEditing();
               }
             }}
             aria-label={`Chỉnh sửa ${label}`}
@@ -145,7 +148,7 @@ const FieldRow: React.FC<FieldRowProps> = ({
         ) : (
           !editing && (
             <button
-              onClick={() => setEditing(true)}
+              onClick={startEditing}
               aria-label={`Chỉnh sửa ${label}`}
               className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800"
             >

@@ -8,7 +8,7 @@
  * Uses lazy-loaded chart components for better performance.
  */
 
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,46 @@ import {
   ReferenceLine,
   Area,
 } from 'recharts';
+
+const emptySubscribe = () => () => {};
+
+function getGPAColor(gpa: number) {
+  if (gpa >= 8.0) return '#10b981';
+  if (gpa >= 6.5) return '#3b82f6';
+  if (gpa >= 5.0) return '#f59e0b';
+  return '#ef4444';
+}
+
+function CustomTooltip({ active, payload, label }: any) {
+  if (!active || !payload || !payload.length) return null;
+
+  const data = payload[0].payload;
+  return (
+    <div className="bg-surface border border-border rounded-lg shadow-lg p-3">
+      <p className="font-medium text-sm text-foreground mb-2">{label}</p>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-xs text-muted-foreground">Điểm TB:</span>
+          <span className="text-sm font-semibold" style={{ color: getGPAColor(data.gpa) }}>
+            {data.gpa.toFixed(2)}
+          </span>
+        </div>
+        {data.classAverage && (
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs text-muted-foreground">TB lớp:</span>
+            <span className="text-sm">{data.classAverage.toFixed(2)}</span>
+          </div>
+        )}
+        {data.rank && (
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs text-muted-foreground">Xếp hạng:</span>
+            <span className="text-sm">#{data.rank}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // Lazy load AreaChart
 const LazyAreaChart = dynamic(() => import('recharts').then((mod) => mod.AreaChart), {
@@ -93,49 +133,11 @@ export default function PerformanceTimeline({
     return { highest, lowest, current, average, trend };
   }, [semesters]);
 
-  const getGPAColor = (gpa: number) => {
-    if (gpa >= 8.0) return '#10b981';
-    if (gpa >= 6.5) return '#3b82f6';
-    if (gpa >= 5.0) return '#f59e0b';
-    return '#ef4444';
-  };
-
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (!active || !payload || !payload.length) return null;
-
-    const data = payload[0].payload;
-    return (
-      <div className="bg-surface border border-border rounded-lg shadow-lg p-3">
-        <p className="font-medium text-sm text-foreground mb-2">{label}</p>
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-xs text-muted-foreground">Điểm TB:</span>
-            <span className="text-sm font-semibold" style={{ color: getGPAColor(data.gpa) }}>
-              {data.gpa.toFixed(2)}
-            </span>
-          </div>
-          {data.classAverage && (
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs text-muted-foreground">TB lớp:</span>
-              <span className="text-sm">{data.classAverage.toFixed(2)}</span>
-            </div>
-          )}
-          {data.rank && (
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs text-muted-foreground">Xếp hạng:</span>
-              <span className="text-sm">#{data.rank}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   return (
     <Card>

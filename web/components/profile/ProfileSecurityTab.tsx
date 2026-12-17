@@ -25,7 +25,7 @@ export default function ProfileSecurityTab() {
     supabase.auth
       .getUser()
       .then(({ data: { user } }: { data: { user: User | null } }) => setAuthUser(user));
-  }, []);
+  }, [supabase.auth]);
 
   const pwdMismatch = pwd.confirm.length > 0 && pwd.new !== pwd.confirm;
   const pwdTooShort = pwd.new.length > 0 && pwd.new.length < 6;
