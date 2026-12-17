@@ -157,9 +157,8 @@ function AttendanceMarkingPageContent() {
     }
   }, []);
 
-  const loadAttendance = useCallback(async () => {
+  const fetchAttendanceData = useCallback(async () => {
     const requestId = ++attendanceRequestIdRef.current;
-    setLoading(true);
     try {
       const attendance = await getClassAttendance(selectedClass, date);
       if (requestId !== attendanceRequestIdRef.current) return;
@@ -189,13 +188,35 @@ function AttendanceMarkingPageContent() {
     }
   }, [selectedClass, date, t]);
 
+  const loadAttendance = useCallback(async () => {
+    setLoading(true);
+    await fetchAttendanceData();
+  }, [fetchAttendanceData]);
+
   useEffect(() => {
-    void loadClasses();
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadClasses();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadClasses]);
 
   useEffect(() => {
-    if (selectedClass && date) void loadAttendance();
-  }, [selectedClass, date, loadAttendance]);
+    if (!selectedClass || !date) return;
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchAttendanceData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClass, date, fetchAttendanceData]);
 
   const confirmLeaveScope = () =>
     canLeaveAttendanceScope(hasUnsavedChanges, () =>

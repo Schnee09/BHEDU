@@ -86,13 +86,10 @@ function AttendancePage() {
 
   const dateLocale = locale === 'vi' ? vi : enUS;
 
-  const fetchAttendance = useCallback(
+  const loadAttendanceData = useCallback(
     async (signal?: AbortSignal) => {
       const requestId = ++requestIdRef.current;
       try {
-        setLoading(true);
-        setError(null);
-
         const params: any = {};
         if (filters.startDate) params.startDate = filters.startDate;
         if (filters.endDate) params.endDate = filters.endDate;
@@ -103,6 +100,7 @@ function AttendancePage() {
         const recordsData = res.data || [];
 
         setAttendanceRecords(recordsData);
+        setError(null);
 
         const totalDays = res.summary?.total ?? recordsData.length;
         const presentDays =
@@ -129,10 +127,9 @@ function AttendancePage() {
     [filters, t]
   );
 
-  const loadTeacherContext = useCallback(async (signal?: AbortSignal) => {
+  const loadTeacherContextData = useCallback(async (signal?: AbortSignal) => {
     const requestId = ++requestIdRef.current;
     try {
-      setLoading(true);
       const res = await apiFetch('/api/classes/my-classes', { signal });
       if (res.ok) {
         const data = await res.json();
@@ -157,14 +154,16 @@ function AttendancePage() {
     if (!profile) return;
 
     const controller = new AbortController();
-    if (isStudent) {
-      void fetchAttendance(controller.signal);
-    } else if (canMark || canViewReports) {
-      void loadTeacherContext(controller.signal);
-    }
+    void (async () => {
+      if (isStudent) {
+        await loadAttendanceData(controller.signal);
+      } else if (canMark || canViewReports) {
+        await loadTeacherContextData(controller.signal);
+      }
+    })();
 
     return () => controller.abort();
-  }, [isStudent, canMark, canViewReports, profile, fetchAttendance, loadTeacherContext]);
+  }, [isStudent, canMark, canViewReports, profile, loadAttendanceData, loadTeacherContextData]);
 
   if (isProfileLoading || (isStudent && loading)) {
     return (

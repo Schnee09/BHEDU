@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { useToast } from '@/hooks/useToast';
 import { AcademicBackground } from '@/components/Academic/AcademicBackground';
@@ -46,6 +46,7 @@ export default function GradingScalesPage() {
 
 function GradingScalesContent() {
   const toast = useToast();
+  const { error: toastError } = toast;
   const { can } = usePermissions();
   const canManage = can('grades.manage');
   const [scales, setScales] = useState<GradingScale[]>([]);
@@ -62,23 +63,35 @@ function GradingScalesContent() {
     scale: DEFAULT_SCALE,
   });
 
-  useEffect(() => {
-    fetchScales();
-  }, []);
-
-  async function fetchScales() {
+  const loadScalesData = useCallback(async () => {
     try {
-      setLoading(true);
       const response = await apiFetch('/api/admin/grading-scales');
       const data = await response.json();
       setScales(Array.isArray(data) ? data : data.data || []);
     } catch (error) {
       console.error('Error fetching grading scales:', error);
-      toast.error('Lỗi', 'Không thể tải danh sách thang điểm');
+      toastError('Lỗi', 'Không thể tải danh sách thang điểm');
     } finally {
       setLoading(false);
     }
-  }
+  }, [toastError]);
+
+  const fetchScales = useCallback(async () => {
+    setLoading(true);
+    await loadScalesData();
+  }, [loadScalesData]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadScalesData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadScalesData]);
 
   const handleOpenAdd = () => {
     if (!canManage) return;

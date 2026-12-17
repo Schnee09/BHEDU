@@ -79,37 +79,45 @@ function AuditLogsContent() {
   const pageSize = 20;
   const latestRequestId = useRef(0);
 
-  // Fetch logs
+  const loadAuditLogsData = useCallback(
+    async (requestId: number) => {
+      try {
+        const params = new URLSearchParams({
+          limit: String(pageSize),
+          offset: String((page - 1) * pageSize),
+        });
+        if (actionFilter) params.set('action', actionFilter);
+        if (resourceFilter) params.set('resource_type', resourceFilter);
+
+        const response = await apiFetch(`/api/admin/audit-logs?${params}`);
+        const result = await response.json();
+
+        if (requestId === latestRequestId.current && result.success && result.data) {
+          setLogs(result.data);
+          setTotalCount(result.pagination?.total || result.data.length);
+        }
+      } catch (error) {
+        console.error('Failed to fetch audit logs:', error);
+      } finally {
+        if (requestId === latestRequestId.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [actionFilter, page, resourceFilter]
+  );
+
+  // Fetch logs (manual refresh / retry)
   const fetchLogs = useCallback(async () => {
     const requestId = ++latestRequestId.current;
     setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        limit: String(pageSize),
-        offset: String((page - 1) * pageSize),
-      });
-      if (actionFilter) params.set('action', actionFilter);
-      if (resourceFilter) params.set('resource_type', resourceFilter);
-
-      const response = await apiFetch(`/api/admin/audit-logs?${params}`);
-      const result = await response.json();
-
-      if (requestId === latestRequestId.current && result.success && result.data) {
-        setLogs(result.data);
-        setTotalCount(result.pagination?.total || result.data.length);
-      }
-    } catch (error) {
-      console.error('Failed to fetch audit logs:', error);
-    } finally {
-      if (requestId === latestRequestId.current) {
-        setLoading(false);
-      }
-    }
-  }, [actionFilter, page, resourceFilter]);
+    await loadAuditLogsData(requestId);
+  }, [loadAuditLogsData]);
 
   useEffect(() => {
-    void fetchLogs();
-  }, [fetchLogs]);
+    const requestId = ++latestRequestId.current;
+    void loadAuditLogsData(requestId);
+  }, [loadAuditLogsData]);
 
   const handleExport = () => {
     const exportData = logs.map((log) => ({

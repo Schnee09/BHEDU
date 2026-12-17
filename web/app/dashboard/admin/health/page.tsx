@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -13,12 +13,8 @@ import {
   ShieldCheck,
   Zap,
   HardDrive,
-  Check,
   Radio,
-  ArrowUpRight,
   AlertOctagon,
-  Bug,
-  ShieldAlert,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { apiFetch } from '@/lib/api/client';
@@ -71,9 +67,7 @@ function SystemHealthContent() {
   >({});
   const [incidents, setIncidents] = useState<SystemIncident[]>([]);
 
-  const fetchHealth = async () => {
-    setLoading(true);
-    setError(null);
+  const loadHealthSnapshot = useCallback(async () => {
     try {
       const [healthRes, incidentsRes] = await Promise.allSettled([
         apiFetch('/api/health'),
@@ -83,6 +77,7 @@ function SystemHealthContent() {
       if (healthRes.status === 'fulfilled' && healthRes.value.ok) {
         const json = await healthRes.value.json();
         setData(json);
+        setError(null);
         setLastRefreshed(new Date());
       } else if (healthRes.status === 'fulfilled') {
         setError('Dịch vụ giám sát trả về mã lỗi: ' + healthRes.value.status);
@@ -99,19 +94,33 @@ function SystemHealthContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  const fetchHealth = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    await loadHealthSnapshot();
+  }, [loadHealthSnapshot]);
 
   useEffect(() => {
-    fetchHealth();
-  }, []);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadHealthSnapshot();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadHealthSnapshot]);
 
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
-      fetchHealth();
+      void loadHealthSnapshot();
     }, 20000); // 20s auto refresh
     return () => clearInterval(interval);
-  }, [autoRefresh]);
+  }, [autoRefresh, loadHealthSnapshot]);
 
   const runDiagnosticTest = async (testKey: string, endpoint: string) => {
     setTestingEndpoint(testKey);

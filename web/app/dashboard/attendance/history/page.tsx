@@ -135,11 +135,10 @@ function AttendanceHistoryPageContent() {
     }
   }, []);
 
-  const loadRecords = useCallback(
+  const fetchRecordsData = useCallback(
     async (signal?: AbortSignal) => {
       const requestId = ++recordsRequestIdRef.current;
       try {
-        setLoading(true);
         const params = new URLSearchParams();
         if (selectedClass) params.append('classId', selectedClass);
         if (selectedStatus) params.append('status', selectedStatus);
@@ -169,11 +168,21 @@ function AttendanceHistoryPageContent() {
     [selectedClass, selectedStatus, startDate, endDate, page, t]
   );
 
+  const loadRecords = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      await fetchRecordsData(signal);
+    },
+    [fetchRecordsData]
+  );
+
   useEffect(() => {
     if (permsLoading) return;
 
     const controller = new AbortController();
-    void loadClasses(controller.signal);
+    void (async () => {
+      await loadClasses(controller.signal);
+    })();
     return () => controller.abort();
   }, [permsLoading, loadClasses]);
 
@@ -181,9 +190,11 @@ function AttendanceHistoryPageContent() {
     if (permsLoading) return;
 
     const controller = new AbortController();
-    void loadRecords(controller.signal);
+    void (async () => {
+      await fetchRecordsData(controller.signal);
+    })();
     return () => controller.abort();
-  }, [permsLoading, loadRecords]);
+  }, [permsLoading, fetchRecordsData]);
 
   // Helper functions to reliably extract student name & code
   const getStudentName = useCallback(

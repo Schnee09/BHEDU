@@ -99,12 +99,7 @@ function EnrollmentsContent() {
     }
   }, [canViewUsers]);
 
-  useEffect(() => {
-    loadClasses();
-    if (canAddStudents) void loadAllStudents();
-  }, [canAddStudents, loadAllStudents]);
-
-  async function loadClasses() {
+  const loadClasses = useCallback(async () => {
     try {
       const response = await apiFetch('/api/classes?include_count=true');
       if (response.ok) {
@@ -114,12 +109,24 @@ function EnrollmentsContent() {
     } catch (error) {
       console.error('Failed to load classes:', error);
     }
-  }
+  }, []);
 
-  const loadEnrollments = useCallback(async (classId: string) => {
-    const requestId = ++enrollmentRequestIdRef.current;
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (cancelled) return;
+      await loadClasses();
+      if (!cancelled && canAddStudents) {
+        await loadAllStudents();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canAddStudents, loadAllStudents, loadClasses]);
+
+  const fetchClassEnrollmentsData = useCallback(async (classId: string, requestId: number) => {
     try {
-      setLoading(true);
       const response = await apiFetch(`/api/classes/${classId}/enrollments`);
       if (response.ok) {
         const data = await response.json();
@@ -137,9 +144,20 @@ function EnrollmentsContent() {
     }
   }, []);
 
+  const loadEnrollments = useCallback(
+    async (classId: string) => {
+      const requestId = ++enrollmentRequestIdRef.current;
+      setLoading(true);
+      await fetchClassEnrollmentsData(classId, requestId);
+    },
+    [fetchClassEnrollmentsData]
+  );
+
   useEffect(() => {
-    if (selectedClass) void loadEnrollments(selectedClass);
-  }, [selectedClass, loadEnrollments]);
+    if (!selectedClass) return;
+    const requestId = ++enrollmentRequestIdRef.current;
+    void fetchClassEnrollmentsData(selectedClass, requestId);
+  }, [selectedClass, fetchClassEnrollmentsData]);
 
   const handleClassChange = (nextClass: string) => {
     if (nextClass === selectedClass) return;

@@ -56,7 +56,7 @@ export function AnnouncementForm({ initialData }: AnnouncementFormProps) {
         const data = await response.json();
         toast.error('Lỗi', data.error || 'Thao tác thất bại');
       }
-    } catch (error) {
+    } catch {
       toast.error('Lỗi', 'Đã xảy ra lỗi khi lưu bản tin');
     } finally {
       setSubmitting(false);

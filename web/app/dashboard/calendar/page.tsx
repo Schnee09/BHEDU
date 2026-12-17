@@ -164,8 +164,7 @@ export default function AcademicCalendarPage() {
     }
   }, []);
 
-  const fetchAllEvents = useCallback(async () => {
-    setLoadingEvents(true);
+  const loadAllEventsData = useCallback(async () => {
     try {
       const res = await apiFetch('/api/calendar?all=true');
       if (res.ok) {
@@ -180,10 +179,24 @@ export default function AcademicCalendarPage() {
     }
   }, []);
 
+  const fetchAllEvents = useCallback(async () => {
+    setLoadingEvents(true);
+    await loadAllEventsData();
+  }, [loadAllEventsData]);
+
   useEffect(() => {
-    fetchAcademicContext();
-    fetchAllEvents();
-  }, [fetchAcademicContext, fetchAllEvents]);
+    let cancelled = false;
+    void (async () => {
+      if (cancelled) return;
+      await fetchAcademicContext();
+      if (!cancelled) {
+        await loadAllEventsData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAcademicContext, loadAllEventsData]);
 
   // Academic Weeks (Calculated for 38 weeks)
   const academicWeeks = useMemo(() => {

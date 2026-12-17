@@ -277,12 +277,7 @@ function PermissionsContent() {
   const { can } = usePermissions();
   const canManageRoles = can('roles.manage');
   const [activeTab, setActiveTab] = useState<Tab>(canManageRoles ? 'roles' : 'users');
-
-  useEffect(() => {
-    if (!canManageRoles && activeTab === 'roles') {
-      setActiveTab('users');
-    }
-  }, [canManageRoles, activeTab]);
+  const resolvedActiveTab: Tab = !canManageRoles && activeTab === 'roles' ? 'users' : activeTab;
 
   const tabs = [
     { id: 'roles' as Tab, label: 'Cấu hình Vai trò & Quyền', icon: Settings, superAdminOnly: true },
@@ -316,7 +311,7 @@ function PermissionsContent() {
                 disabled={isDisabled}
                 className={cn(
                   'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all',
-                  activeTab === tab.id
+                  resolvedActiveTab === tab.id
                     ? 'bg-white dark:bg-gray-800 shadow text-foreground'
                     : 'text-muted-foreground hover:text-foreground',
                   isDisabled && 'opacity-40 cursor-not-allowed'
@@ -335,9 +330,9 @@ function PermissionsContent() {
         </div>
 
         {/* Tab Content */}
-        {activeTab === 'roles' && canManageRoles && <RolePermissionsTab />}
-        {activeTab === 'users' && <UserPermissionsTab />}
-        {activeTab === 'audit' && <AuditLogTab />}
+        {resolvedActiveTab === 'roles' && canManageRoles && <RolePermissionsTab />}
+        {resolvedActiveTab === 'users' && <UserPermissionsTab />}
+        {resolvedActiveTab === 'audit' && <AuditLogTab />}
       </div>
     </div>
   );
@@ -354,7 +349,6 @@ function RolePermissionsTab() {
   const [roleData, setRoleData] = useState<RolePermissionData | null>(null);
   const [loadingPerms, setLoadingPerms] = useState(true);
   const [loadingRole, setLoadingRole] = useState(false);
-  const [loadingRolesList, setLoadingRolesList] = useState(true);
   const [saving, setSaving] = useState(false);
   const [permSearch, setPermSearch] = useState('');
   const [pending, setPending] = useState<PendingRolePermAction | null>(null);
@@ -366,9 +360,9 @@ function RolePermissionsTab() {
   const [deleting, setDeleting] = useState(false);
 
   const toast = useToast();
+  const { error: toastError } = toast;
 
-  const fetchRolesList = async () => {
-    setLoadingRolesList(true);
+  const fetchRolesList = useCallback(async () => {
     try {
       const res = await apiFetch('/api/admin/roles');
       if (res.ok) {
@@ -377,39 +371,71 @@ function RolePermissionsTab() {
       }
     } catch (err) {
       console.error('Failed to fetch roles:', err);
-    } finally {
-      setLoadingRolesList(false);
     }
-  };
-
-  useEffect(() => {
-    fetchRolesList();
-    apiFetch('/api/admin/permissions')
-      .then((r) => r.json())
-      .then((d) => setAllPermissions(d.definitions || []))
-      .catch(console.error)
-      .finally(() => setLoadingPerms(false));
   }, []);
 
-  const loadRoleData = useCallback(async (role: string) => {
-    setLoadingRole(true);
-    try {
-      const res = await apiFetch(`/api/admin/permissions/roles/${role}`);
-      if (res.ok) {
-        setRoleData(await res.json());
-      } else {
-        toast.error('Lỗi', 'Không thể tải cấu hình vai trò');
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchRolesList();
       }
-    } catch {
-      toast.error('Lỗi', 'Đã xảy ra lỗi');
-    } finally {
-      setLoadingRole(false);
-    }
-  }, []);
+      try {
+        const res = await apiFetch('/api/admin/permissions');
+        const d = await res.json();
+        if (!cancelled) {
+          setAllPermissions(d.definitions || []);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) {
+          setLoadingPerms(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchRolesList]);
+
+  const fetchRoleDataSnapshot = useCallback(
+    async (role: string) => {
+      try {
+        const res = await apiFetch(`/api/admin/permissions/roles/${role}`);
+        if (res.ok) {
+          setRoleData(await res.json());
+        } else {
+          toastError('Lỗi', 'Không thể tải cấu hình vai trò');
+        }
+      } catch {
+        toastError('Lỗi', 'Đã xảy ra lỗi');
+      } finally {
+        setLoadingRole(false);
+      }
+    },
+    [toastError]
+  );
+
+  const loadRoleData = useCallback(
+    async (role: string) => {
+      setLoadingRole(true);
+      await fetchRoleDataSnapshot(role);
+    },
+    [fetchRoleDataSnapshot]
+  );
 
   useEffect(() => {
-    loadRoleData(selectedRoleCode);
-  }, [selectedRoleCode, loadRoleData]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchRoleDataSnapshot(selectedRoleCode);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRoleCode, fetchRoleDataSnapshot]);
 
   const handleConfirmAction = async () => {
     if (!pending) return;
@@ -905,6 +931,7 @@ function UserPermissionsTab() {
   const [pendingRoleChange, setPendingRoleChange] = useState<PendingRoleChange | null>(null);
   const [savingRole, setSavingRole] = useState(false);
   const toast = useToast();
+  const { error: toastError } = toast;
   const { role: currentUserRole } = usePermissions();
   const canChangeRoles = ['super_admin', 'owner', 'admin'].includes(currentUserRole || '');
 
@@ -928,10 +955,8 @@ function UserPermissionsTab() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const loadUsers = useCallback(
+  const fetchUsersData = useCallback(
     async (pageToLoad: number, append = false) => {
-      if (append) setLoadingMore(true);
-      else setLoading(true);
       try {
         const params = new URLSearchParams({ page: pageToLoad.toString(), limit: '20' });
         if (debouncedSearch) params.append('search', debouncedSearch);
@@ -941,39 +966,57 @@ function UserPermissionsTab() {
           const newUsers = data.users || [];
           setUsers((prev) => (append ? [...prev, ...newUsers] : newUsers));
           setHasMore(data.pagination ? pageToLoad < data.pagination.totalPages : false);
-          if (!append && newUsers.length > 0 && !selectedUser) {
-            setSelectedUser(newUsers[0]);
+          if (!append && newUsers.length > 0) {
+            setSelectedUser((prev) => prev || newUsers[0]);
           }
         }
       } catch {
-        toast.error('Lỗi', 'Không thể tải danh sách người dùng');
+        toastError('Lỗi', 'Không thể tải danh sách người dùng');
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [debouncedSearch]
+    [debouncedSearch, toastError]
   );
 
   useEffect(() => {
-    loadUsers(page, page > 1);
-  }, [page, debouncedSearch, loadUsers]);
-
-  const loadUserPerms = useCallback(async (userId: string) => {
-    try {
-      const res = await apiFetch(`/api/admin/permissions/users/${userId}`);
-      if (res.ok) {
-        setUserPermData(await res.json());
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchUsersData(page, page > 1);
       }
-    } catch {
-      toast.error('Lỗi', 'Không thể tải quyền người dùng');
-    }
-  }, []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, debouncedSearch, fetchUsersData]);
+
+  const loadUserPerms = useCallback(
+    async (userId: string) => {
+      try {
+        const res = await apiFetch(`/api/admin/permissions/users/${userId}`);
+        if (res.ok) {
+          setUserPermData(await res.json());
+        }
+      } catch {
+        toastError('Lỗi', 'Không thể tải quyền người dùng');
+      }
+    },
+    [toastError]
+  );
 
   useEffect(() => {
-    if (selectedUser) {
-      loadUserPerms(selectedUser.id);
-    }
+    if (!selectedUser) return;
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadUserPerms(selectedUser.id);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedUser, loadUserPerms]);
 
   const handleTogglePermission = (
@@ -1406,9 +1449,9 @@ function AuditLogTab() {
   const [scopeFilter, setScopeFilter] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const toast = useToast();
+  const { error: toastError } = toast;
 
-  const loadLogs = useCallback(async () => {
-    setLoading(true);
+  const fetchLogsData = useCallback(async () => {
     try {
       const params = new URLSearchParams({ page: page.toString(), limit: '30' });
       if (scopeFilter) params.append('scope', scopeFilter);
@@ -1420,15 +1463,28 @@ function AuditLogTab() {
         setTotal(data.total || 0);
       }
     } catch {
-      toast.error('Lỗi', 'Không thể tải nhật ký');
+      toastError('Lỗi', 'Không thể tải nhật ký');
     } finally {
       setLoading(false);
     }
-  }, [page, scopeFilter, actionFilter]);
+  }, [page, scopeFilter, actionFilter, toastError]);
+
+  const loadLogs = useCallback(async () => {
+    setLoading(true);
+    await fetchLogsData();
+  }, [fetchLogsData]);
 
   useEffect(() => {
-    loadLogs();
-  }, [loadLogs]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchLogsData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchLogsData]);
 
   const actionColors: Record<string, string> = {
     grant: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',

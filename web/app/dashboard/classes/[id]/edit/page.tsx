@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { apiFetch, updateClass, deleteClass } from '@/lib/api/client';
 import { CENTER_ROOMS, STANDARD_SCHEDULES } from '@/lib/config/resources';
@@ -8,7 +8,6 @@ import { Modal } from '@/components/ui';
 import {
   ChevronLeft,
   Save,
-  Trash2,
   Settings,
   BookOpen,
   Clock,

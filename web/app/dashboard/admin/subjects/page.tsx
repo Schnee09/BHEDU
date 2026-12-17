@@ -62,8 +62,7 @@ function SubjectManagementContent() {
   const canManageSubjects = can('subjects.manage');
   const toast = useToast();
 
-  const fetchSubjects = async () => {
-    setLoading(true);
+  const loadSubjectsData = async () => {
     try {
       const response = await apiFetch('/api/subjects');
       const data = await response.json();
@@ -78,8 +77,35 @@ function SubjectManagementContent() {
     }
   };
 
+  const fetchSubjects = async () => {
+    setLoading(true);
+    await loadSubjectsData();
+  };
+
   useEffect(() => {
-    fetchSubjects();
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await apiFetch('/api/subjects');
+        const data = await response.json();
+        if (!cancelled && data.subjects) {
+          setSubjects(data.subjects);
+        }
+      } catch (error) {
+        console.error('Failed to fetch subjects:', error);
+        if (!cancelled) {
+          toast.error('Lỗi', 'Không thể tải danh sách môn học');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredSubjects = subjects.filter(

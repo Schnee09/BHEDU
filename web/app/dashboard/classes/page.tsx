@@ -66,15 +66,9 @@ export default function ClassesPage() {
 
 function ClassesContent() {
   const toast = useToast();
+  const { error: toastError } = toast;
   const router = useRouter();
-  const {
-    can,
-    isStudent,
-    isTeacher,
-    isExactTeacher,
-    loading: permissionsLoading,
-    role,
-  } = usePermissions();
+  const { can, isStudent, isExactTeacher, loading: permissionsLoading, role } = usePermissions();
 
   useEffect(() => {
     if (!permissionsLoading && isExactTeacher) {
@@ -97,14 +91,13 @@ function ClassesContent() {
   const canManageClasses = can('classes.create') || can('classes.edit');
   const canEnrollStudents = can('classes.enroll');
 
-  const fetchClasses = useCallback(async () => {
+  const loadClassesData = useCallback(async () => {
     if (permissionsLoading) return;
-    setLoading(true);
-    setError(null);
     try {
       const res = (await getClasses({ limit: 50 })) as any;
       const classesData = (res.data || res.classes || []) as ClassData[];
       setClasses(classesData);
+      setError(null);
 
       // Compute client-side stats from what RLS returned
       let totalStudents = 0;
@@ -126,16 +119,31 @@ function ClassesContent() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error fetching classes';
       setError(msg);
-      toast.error('Lỗi', msg);
+      toastError('Lỗi', msg);
       logger.error('[ClassesPage]', err);
     } finally {
       setLoading(false);
     }
-  }, [permissionsLoading, role]);
+  }, [permissionsLoading, toastError]);
+
+  const fetchClasses = useCallback(async () => {
+    if (permissionsLoading) return;
+    setLoading(true);
+    setError(null);
+    await loadClassesData();
+  }, [loadClassesData, permissionsLoading]);
 
   useEffect(() => {
-    fetchClasses();
-  }, [fetchClasses]);
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await loadClassesData();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadClassesData]);
 
   // ─── Loading skeleton ────────────────────────────────────────────────
   if (permissionsLoading || loading) {

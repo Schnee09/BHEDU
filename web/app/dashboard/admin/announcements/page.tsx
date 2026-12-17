@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import {
   Megaphone,
@@ -44,31 +44,38 @@ function AnnouncementsManagementContent() {
   const [submitting, setSubmitting] = useState(false);
 
   const { can } = usePermissions();
-  const toast = useToast();
+  const { error: toastError, success: toastSuccess } = useToast();
 
   const canManage = can('announcements.manage');
 
-  useEffect(() => {
-    fetchAnnouncements();
-  }, []);
-
-  async function fetchAnnouncements() {
-    setLoading(true);
+  const fetchAnnouncements = useCallback(async () => {
     try {
       const response = await apiFetch('/api/admin/announcements');
       if (response.ok) {
         const data = await response.json();
         setAnnouncements(data.data || []);
       } else {
-        toast.error('Lỗi', 'Không thể tải danh sách bảng tin');
+        toastError('Lỗi', 'Không thể tải danh sách bảng tin');
       }
     } catch (error) {
       console.error('Failed to fetch announcements:', error);
-      toast.error('Lỗi', 'Đã xảy ra lỗi khi kết nối máy chủ');
+      toastError('Lỗi', 'Đã xảy ra lỗi khi kết nối máy chủ');
     } finally {
       setLoading(false);
     }
-  }
+  }, [toastError]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!cancelled) {
+        await fetchAnnouncements();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAnnouncements]);
 
   const handleDelete = async () => {
     if (!canManage || !announcementToDelete) return;
@@ -79,14 +86,14 @@ function AnnouncementsManagementContent() {
         method: 'DELETE',
       });
       if (response.ok) {
-        toast.success('Thành công', 'Đã xóa bản tin');
+        toastSuccess('Thành công', 'Đã xóa bản tin');
         setShowDeleteModal(false);
         fetchAnnouncements();
       } else {
-        toast.error('Lỗi', 'Không thể xóa bản tin');
+        toastError('Lỗi', 'Không thể xóa bản tin');
       }
     } catch {
-      toast.error('Lỗi', 'Đã xảy ra lỗi khi xóa');
+      toastError('Lỗi', 'Đã xảy ra lỗi khi xóa');
     } finally {
       setSubmitting(false);
     }
