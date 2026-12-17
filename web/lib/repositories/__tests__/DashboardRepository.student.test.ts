@@ -233,7 +233,7 @@ describe('DashboardRepository.getOwnerStats', () => {
           name: 'Toán 9',
           max_capacity: 10,
           teacher: { full_name: 'Giáo viên A' },
-          course: { name: 'Toán' },
+          subject: { name: 'Toán' },
           enrollments: [
             {
               id: 'enrollment-1',
@@ -282,6 +282,7 @@ describe('DashboardRepository.getOwnerStats', () => {
       studentCount: 1,
       maxCapacity: 10,
       utilizationRate: 10,
+      subjectName: 'Toán',
     });
     expect(classesQuery.is).toHaveBeenCalledWith('deleted_at', null);
     expect(profilesQuery.is).toHaveBeenCalledWith('deleted_at', null);
@@ -297,6 +298,66 @@ describe('DashboardRepository.getOwnerStats', () => {
 
     await expect(repository.getOwnerStats()).rejects.toThrow(
       'Failed to fetch owner student metrics: profiles unavailable'
+    );
+  });
+});
+
+describe('DashboardRepository.getStudentStats', () => {
+  it('queries assignments with direct class subject join without nonexistent courses table', async () => {
+    const enrollmentsQuery = createQuery({
+      data: [{ class_id: 'class-1' }],
+      error: null,
+    });
+    const attendanceQuery = createQuery({
+      data: [{ status: 'present' }],
+      error: null,
+    });
+    const assignmentsQuery = createQuery({
+      data: [
+        {
+          id: 'assign-1',
+          title: 'Bài tập 1',
+          due_date: '2026-12-20',
+          class: { name: 'Toán 9', subject: { name: 'Toán', code: 'MATH' } },
+        },
+      ],
+      error: null,
+      count: 1,
+    });
+    const gradesQuery = createQuery({
+      data: [{ score: 8.5, created_at: '2026-12-10' }],
+      error: null,
+    });
+    const queries: Record<string, ReturnType<typeof createQuery>> = {
+      enrollments: enrollmentsQuery,
+      attendance: attendanceQuery,
+      assignments: assignmentsQuery,
+      grades: gradesQuery,
+    };
+    const supabase = {
+      rpc: jest.fn().mockResolvedValue({
+        data: [{ student_id: 'student-1', average: '8.5', rank: '1' }],
+        error: null,
+      }),
+      from: jest.fn((table: string) => queries[table]),
+    };
+    const repository = new DashboardRepository(supabase as never);
+
+    const result = await repository.getStudentStats('student-1');
+
+    expect(result.upcomingAssignmentsList[0]).toMatchObject({
+      id: 'assign-1',
+      className: 'Toán 9',
+      subjectName: 'Toán',
+      subjectCode: 'MATH',
+    });
+    expect(assignmentsQuery.select).toHaveBeenCalledWith(
+      expect.stringContaining('subject:subjects(name, code)'),
+      { count: 'exact' }
+    );
+    expect(assignmentsQuery.select).not.toHaveBeenCalledWith(
+      expect.stringContaining('courses'),
+      expect.anything()
     );
   });
 });

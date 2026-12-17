@@ -69,6 +69,22 @@ describe('GET /api/enrollments scope', () => {
     expect(EnrollmentRepository).toHaveBeenCalled();
   });
 
+  it('allows staff to list enrollments center-wide', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'staff-1' },
+      role: 'staff',
+    } as any);
+    findAll.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 });
+
+    const response = await GET(request(), { params: Promise.resolve({}) } as any);
+
+    expect(response.status).toBe(200);
+    expect(findAll).toHaveBeenCalledWith(
+      expect.not.objectContaining({ class_ids: expect.anything() })
+    );
+  });
+
   it('scopes a custom role to assigned classes', async () => {
     jest.mocked(getAuthContext).mockResolvedValue({
       authorized: true,

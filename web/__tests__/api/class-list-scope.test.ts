@@ -24,7 +24,21 @@ describe('GET /api/classes dynamic role scope', () => {
     findAll.mockResolvedValue({ data: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
   });
 
-  it.each(['teacher', 'tutor', 'staff', 'scheduler'])(
+  it('allows staff with classes.view to list all center classes', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'staff-1', email: 'staff@example.com' },
+      role: 'staff',
+    } as any);
+
+    const response = await GET(request(), { params: Promise.resolve({}) } as any);
+
+    expect(response.status).toBe(200);
+    expect(findAll).toHaveBeenCalled();
+    expect(findAll).not.toHaveBeenCalledWith(expect.objectContaining({ teacher_id: 'staff-1' }));
+  });
+
+  it.each(['teacher', 'tutor', 'scheduler'])(
     'limits %s with classes.view to assigned classes',
     async (role) => {
       jest.mocked(getAuthContext).mockResolvedValue({

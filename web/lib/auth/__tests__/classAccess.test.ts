@@ -19,7 +19,7 @@ function createSupabaseResult(data: unknown, error: unknown = null) {
 }
 
 describe('canAccessClass', () => {
-  it.each(['admin', 'owner', 'super_admin'])(
+  it.each(['admin', 'owner', 'super_admin', 'staff'])(
     'allows global role %s without a query',
     async (role) => {
       const { client } = createSupabaseResult(null);
@@ -39,16 +39,13 @@ describe('canAccessClass', () => {
     expect(query.eq).toHaveBeenNthCalledWith(2, 'teacher_id', 'teacher-1');
   });
 
-  it.each(['tutor', 'staff'])(
-    'allows an assigned %s to access the requested class',
-    async (role) => {
-      const { client } = createSupabaseResult({ id: 'class-1' });
+  it('allows an assigned tutor to access the requested class', async () => {
+    const { client } = createSupabaseResult({ id: 'class-1' });
 
-      await expect(canAccessClass(client, { id: `${role}-1`, role }, 'class-1')).resolves.toBe(
-        true
-      );
-    }
-  );
+    await expect(canAccessClass(client, { id: 'tutor-1', role: 'tutor' }, 'class-1')).resolves.toBe(
+      true
+    );
+  });
 
   it('allows an assigned custom operational role', async () => {
     const { client, query } = createSupabaseResult({ id: 'class-1' });

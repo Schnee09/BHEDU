@@ -34,7 +34,7 @@ export const GET = createGetHandler(
         status: validatedQuery.status === 'all' ? undefined : validatedQuery.status,
       };
 
-    if (!['admin', 'owner', 'super_admin', 'student', 'parent'].includes(user.role)) {
+    if (!['admin', 'owner', 'super_admin', 'staff', 'student', 'parent'].includes(user.role)) {
       if (validatedQuery.class_id) {
         if (!(await canAccessClass(supabase, user, validatedQuery.class_id))) {
           throw new AuthorizationError('Bạn không có quyền xem đăng ký của lớp này.');
@@ -86,7 +86,7 @@ export const GET = createGetHandler(
           });
         }
       }
-    } else if (!['admin', 'owner', 'super_admin'].includes(user.role)) {
+    } else if (!['admin', 'owner', 'super_admin', 'staff'].includes(user.role)) {
       throw new AuthorizationError('Bạn không có quyền xem danh sách đăng ký lớp.');
     }
 

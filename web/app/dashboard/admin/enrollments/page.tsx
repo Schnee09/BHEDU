@@ -58,7 +58,8 @@ function EnrollmentsContent() {
   const toast = useToast();
   const { can } = usePermissions();
   const canManage = can('enrollments.manage');
-  const canAddStudents = canManage && can('users.view');
+  const canViewUsers = can('users.view');
+  const canAddStudents = canManage && (canViewUsers || can('students.view'));
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [enrolledStudents, setEnrolledStudents] = useState<Enrollment[]>([]);
@@ -83,10 +84,25 @@ function EnrollmentsContent() {
   const [ending, setEnding] = useState(false);
   const enrollmentRequestIdRef = useRef(0);
 
+  const loadAllStudents = useCallback(async () => {
+    try {
+      const endpoint = canViewUsers
+        ? '/api/admin/users?role=student&limit=1000'
+        : '/api/students?limit=100';
+      const response = await apiFetch(endpoint);
+      if (response.ok) {
+        const data = await response.json();
+        setAvailableStudents(data.users || data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load students:', error);
+    }
+  }, [canViewUsers]);
+
   useEffect(() => {
     loadClasses();
-    if (canAddStudents) loadAllStudents();
-  }, [canAddStudents]);
+    if (canAddStudents) void loadAllStudents();
+  }, [canAddStudents, loadAllStudents]);
 
   async function loadClasses() {
     try {
@@ -97,18 +113,6 @@ function EnrollmentsContent() {
       }
     } catch (error) {
       console.error('Failed to load classes:', error);
-    }
-  }
-
-  async function loadAllStudents() {
-    try {
-      const response = await apiFetch('/api/admin/users?role=student&limit=1000');
-      if (response.ok) {
-        const data = await response.json();
-        setAvailableStudents(data.users || data.data || []);
-      }
-    } catch (error) {
-      console.error('Failed to load students:', error);
     }
   }
 

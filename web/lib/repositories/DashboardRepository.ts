@@ -456,9 +456,7 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
           due_date,
           class:classes(
             name,
-            course:courses(
-              subject:subjects(name, code)
-            )
+            subject:subjects(name, code)
           )
         `,
           { count: 'exact' }
@@ -477,8 +475,8 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         title: a.title,
         dueDate: a.due_date,
         className: a.class?.name || '',
-        subjectName: a.class?.course?.subject?.name || '',
-        subjectCode: a.class?.course?.subject?.code || '',
+        subjectName: a.class?.subject?.name || '',
+        subjectCode: a.class?.subject?.code || '',
       }));
       upcomingAssignmentsCount = assignmentsCount || 0;
     }
@@ -566,8 +564,9 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         id,
         name,
         max_capacity,
+        capacity,
         teacher:profiles!classes_teacher_id_fkey(full_name),
-        course:courses(name),
+        subject:subjects(name),
         enrollments(id, student_id, status, enrollment_date, end_date, deleted_at)
       `
       )
@@ -658,7 +657,7 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
       const studentCount = new Set(
         activeEnrollments.map((enrollment: any) => enrollment.student_id)
       ).size;
-      const maxCapacity = cls.max_capacity || 12;
+      const maxCapacity = cls.max_capacity || cls.capacity || 12;
       const utilizationRate =
         maxCapacity > 0 ? parseFloat(((studentCount / maxCapacity) * 100).toFixed(1)) : 0;
 
@@ -666,7 +665,7 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         classId: cls.id,
         className: cls.name,
         teacherName: cls.teacher?.full_name || 'Chưa phân công',
-        subjectName: cls.course?.name || 'Khác',
+        subjectName: cls.subject?.name || 'Khác',
         studentCount,
         maxCapacity,
         utilizationRate,

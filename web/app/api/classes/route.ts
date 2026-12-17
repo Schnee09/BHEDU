@@ -35,7 +35,7 @@ export const GET = createGetHandler(
     const supabase = createServiceClient();
     const repository = new ClassRepository(supabase);
 
-    if (['admin', 'super_admin', 'owner'].includes(user.role)) {
+    if (['admin', 'super_admin', 'owner', 'staff'].includes(user.role)) {
       const { data, ...pagination } = await repository.findAll(validatedQuery);
       logger.debug('[API/Classes] Center-wide fetch success', { count: data.length });
       return apiPaginated(data, pagination);

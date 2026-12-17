@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-const GLOBAL_CLASS_ROLES = new Set(['admin', 'owner', 'super_admin']);
+const GLOBAL_CLASS_ROLES = new Set(['admin', 'owner', 'super_admin', 'staff']);
 const GLOBAL_STUDENT_ROLES = new Set(['admin', 'owner', 'super_admin', 'staff']);
 
 export async function canAccessClass(
