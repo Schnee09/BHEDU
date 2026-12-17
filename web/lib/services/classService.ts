@@ -109,11 +109,16 @@ export class ClassService {
       } else if (role === 'student') {
         // Students - See classes they are enrolled in
         // We use a subquery/join approach for efficiency
-        const { data: enrollmentData } = await this.supabase
+        const { data: enrollmentData, error: enrollmentError } = await this.supabase
           .from('enrollments')
           .select('class_id')
           .eq('student_id', profileId)
-          .eq('status', 'enrolled');
+          .eq('status', 'enrolled')
+          .is('deleted_at', null);
+
+        if (enrollmentError) {
+          throw new Error(`Failed to fetch student enrollments: ${enrollmentError.message}`);
+        }
 
         const classIds = (enrollmentData || []).map((e) => e.class_id);
         if (classIds.length === 0) {
@@ -183,6 +188,33 @@ export class ClassService {
       ...data,
       _count: { enrollments: count || 0 },
     } as ClassWithDetails;
+  }
+
+  /**
+   * Batch fetch active enrollment counts for multiple class IDs in one query.
+   */
+  async getEnrollmentCountsByClassIds(classIds: string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (classIds.length === 0) return counts;
+
+    const { data, error } = await this.supabase
+      .from('enrollments')
+      .select('class_id')
+      .in('class_id', classIds)
+      .eq('status', 'enrolled')
+      .is('deleted_at', null);
+
+    if (error) {
+      throw new Error(`Failed to fetch class enrollment counts: ${error.message}`);
+    }
+
+    for (const row of data || []) {
+      const id = row.class_id as string | null;
+      if (!id) continue;
+      counts.set(id, (counts.get(id) || 0) + 1);
+    }
+
+    return counts;
   }
 
   /**
@@ -456,6 +488,10 @@ export class ClassService {
 
   static async getClassById(id: string) {
     return classService.getClassById(id);
+  }
+
+  static async getEnrollmentCountsByClassIds(classIds: string[]) {
+    return classService.getEnrollmentCountsByClassIds(classIds);
   }
 
   static async createClass(input: CreateClassInput) {

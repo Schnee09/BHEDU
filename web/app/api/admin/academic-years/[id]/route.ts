@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataClient } from '@/lib/auth/dataClient';
 import { getAuthContext } from '@/lib/auth/guard';
+import { CACHE_KEYS, invalidateCache } from '@/lib/cache';
 
 /**
  * GET /api/admin/academic-years/[id]
@@ -83,6 +84,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: 'Academic year not found' }, { status: 404 });
     }
 
+    await invalidateCache(CACHE_KEYS.ACADEMIC_YEARS_ALL);
+
     return NextResponse.json(data);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -125,6 +128,8 @@ export async function DELETE(
     if (!deleted) {
       return NextResponse.json({ error: 'Academic year not found' }, { status: 404 });
     }
+
+    await invalidateCache(CACHE_KEYS.ACADEMIC_YEARS_ALL);
 
     return NextResponse.json({ success: true, message: 'Academic year deleted' });
   } catch (error) {

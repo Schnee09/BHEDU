@@ -42,17 +42,12 @@ export const GET = createGetHandler(
       context: { role: scopeRole, profileId: user.id },
     });
 
-    // Enrichment: Add enrollment count for each class (preserving legacy requirement)
-    // Note: This could be optimized further in ClassService, but for now we follow the existing pattern
-    const classesWithStats = await Promise.all(
-      result.classes.map(async (cls: any) => {
-        const { _count } = await ClassService.getClassById(cls.id);
-        return {
-          ...cls,
-          enrollment_count: _count?.enrollments || 0,
-        };
-      })
-    );
+    const classIds = result.classes.map((cls: { id: string }) => cls.id);
+    const enrollmentCounts = await ClassService.getEnrollmentCountsByClassIds(classIds);
+    const classesWithStats = result.classes.map((cls: { id: string }) => ({
+      ...cls,
+      enrollment_count: enrollmentCounts.get(cls.id) || 0,
+    }));
 
     return apiPaginated(classesWithStats, {
       page: result.page,

@@ -42,8 +42,7 @@ export async function GET(req: NextRequest) {
           .order('name');
 
         if (error) {
-          console.warn('Subjects query error', error);
-          return [];
+          throw new Error(`Failed to fetch subjects: ${error.message}`);
         }
 
         // Deduplicate by code
@@ -61,7 +60,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, subjects });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ success: false, error: message, subjects: [] }, { status: 200 });
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 

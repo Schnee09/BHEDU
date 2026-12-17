@@ -9,6 +9,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth/guard';
 import { getDataClient } from '@/lib/auth/dataClient';
+import { CACHE_KEYS, CACHE_TTL, cached, invalidateCache } from '@/lib/cache';
 
 export async function GET(request: Request) {
   try {
@@ -20,17 +21,22 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
     }
 
-    const { supabase } = await getDataClient(request);
+    const years = await cached(
+      CACHE_KEYS.ACADEMIC_YEARS_ALL,
+      async () => {
+        const { supabase } = await getDataClient(request);
+        const { data, error } = await supabase
+          .from('academic_years')
+          .select('*')
+          .order('start_date', { ascending: false });
 
-    const { data: years, error } = await supabase
-      .from('academic_years')
-      .select('*')
-      .order('start_date', { ascending: false });
-
-    if (error) {
-      console.error('Error fetching academic years:', error);
-      return NextResponse.json({ error: 'Failed to fetch academic years' }, { status: 500 });
-    }
+        if (error) {
+          throw new Error(`Failed to fetch academic years: ${error.message}`);
+        }
+        return data || [];
+      },
+      { ttl: CACHE_TTL.MEDIUM }
+    );
 
     return NextResponse.json({
       success: true,
@@ -77,6 +83,8 @@ export async function POST(request: Request) {
       console.error('Error creating academic year:', error);
       return NextResponse.json({ error: 'Failed to create academic year' }, { status: 500 });
     }
+
+    await invalidateCache(CACHE_KEYS.ACADEMIC_YEARS_ALL);
 
     return NextResponse.json({
       success: true,
