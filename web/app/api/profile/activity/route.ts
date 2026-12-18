@@ -25,7 +25,9 @@ export async function GET(request: Request) {
       .limit(10);
 
     if (userEmail) {
-      query = query.or(`user_id.eq.${profileId},user_email.eq.${userEmail}`);
+      const safeProfileId = JSON.stringify(String(profileId));
+      const safeUserEmail = JSON.stringify(String(userEmail));
+      query = query.or(`user_id.eq.${safeProfileId},user_email.eq.${safeUserEmail}`);
     } else {
       query = query.eq('user_id', profileId);
     }
@@ -37,12 +39,12 @@ export async function GET(request: Request) {
         error,
         userId: auth.user.id,
       });
-      return NextResponse.json({ data: [] });
+      return NextResponse.json({ error: 'Failed to load profile activities' }, { status: 500 });
     }
 
     return NextResponse.json({ data: logs || [] });
   } catch (err: any) {
     logger.error('Unexpected error in GET /api/profile/activity', err);
-    return NextResponse.json({ data: [] });
+    return NextResponse.json({ error: 'Failed to load profile activities' }, { status: 500 });
   }
 }

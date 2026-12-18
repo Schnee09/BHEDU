@@ -30,4 +30,29 @@ describe('profile activity session validation', () => {
     expect(response.status).toBe(403);
     expect(createServiceClient).not.toHaveBeenCalled();
   });
+
+  it('returns 500 instead of empty array when audit_logs query fails', async () => {
+    jest.mocked(getAuthContext).mockResolvedValue({
+      authorized: true,
+      profile: { id: 'profile-1', is_active: true },
+      role: 'student',
+      user: { id: 'auth-1', email: 'student@example.com' },
+    } as Awaited<ReturnType<typeof getAuthContext>>);
+
+    const mockLimit = jest.fn().mockReturnValue({
+      or: jest.fn().mockResolvedValue({ data: null, error: { message: 'DB unavailable' } }),
+      eq: jest.fn().mockResolvedValue({ data: null, error: { message: 'DB unavailable' } }),
+    });
+    const mockOrder = jest.fn().mockReturnValue({ limit: mockLimit });
+    const mockSelect = jest.fn().mockReturnValue({ order: mockOrder });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: jest.fn().mockReturnValue({ select: mockSelect }),
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    const response = await GET(new Request('http://localhost/api/profile/activity'));
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBe('Failed to load profile activities');
+  });
 });

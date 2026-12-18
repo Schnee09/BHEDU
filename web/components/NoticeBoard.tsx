@@ -66,6 +66,7 @@ export default function NoticeBoard() {
     async function fetchAnnouncements() {
       try {
         const res = await fetch('/api/announcements?limit=3');
+        if (!res.ok) return;
         const json = await res.json();
         setAnnouncements(json.data || []);
       } catch {

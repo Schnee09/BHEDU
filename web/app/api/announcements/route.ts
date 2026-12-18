@@ -21,12 +21,12 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error('[Announcements] DB error:', error.message);
-      return NextResponse.json({ data: [] });
+      return NextResponse.json({ error: 'Failed to load announcements' }, { status: 500 });
     }
 
     return NextResponse.json({ data: data || [] });
   } catch (err) {
     console.error('[Announcements] Unexpected error:', err);
-    return NextResponse.json({ data: [] });
+    return NextResponse.json({ error: 'Failed to load announcements' }, { status: 500 });
   }
 }

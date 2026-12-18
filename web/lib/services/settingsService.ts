@@ -53,7 +53,7 @@ export class SettingsService {
 
         if (error) {
           console.error('Error fetching academic years:', error);
-          return [];
+          throw new Error(`Failed to fetch academic years: ${error.message}`);
         }
 
         return data || [];
@@ -76,17 +76,27 @@ export class SettingsService {
           .eq('is_current', true)
           .maybeSingle();
 
-        if (!error && data) {
+        if (error) {
+          console.error('Error fetching current academic year:', error);
+          throw new Error(`Failed to fetch current academic year: ${error.message}`);
+        }
+
+        if (data) {
           return data as AcademicYear;
         }
 
         // 2. Fallback to latest start_date
-        const { data: latest } = await this.supabase
+        const { data: latest, error: latestError } = await this.supabase
           .from('academic_years')
           .select('*')
           .order('start_date', { ascending: false })
           .limit(1)
           .maybeSingle();
+
+        if (latestError) {
+          console.error('Error fetching fallback academic year:', latestError);
+          throw new Error(`Failed to fetch fallback academic year: ${latestError.message}`);
+        }
 
         if (latest) {
           return latest as AcademicYear;
@@ -120,7 +130,7 @@ export class SettingsService {
 
         if (error) {
           console.error('Error fetching semesters:', error);
-          return [];
+          throw new Error(`Failed to fetch semesters: ${error.message}`);
         }
 
         return (data as Semester[]) || [];
@@ -144,16 +154,26 @@ export class SettingsService {
           .is('deleted_at', null)
           .maybeSingle();
 
-        if (!error && data) {
+        if (error) {
+          console.error('Error fetching active semester:', error);
+          throw new Error(`Failed to fetch active semester: ${error.message}`);
+        }
+
+        if (data) {
           return data as Semester;
         }
 
         // 2. Fallback from settings table
-        const { data: setting } = await this.supabase
+        const { data: setting, error: settingError } = await this.supabase
           .from('settings')
           .select('value')
           .eq('key', 'semester')
           .maybeSingle();
+
+        if (settingError) {
+          console.error('Error fetching fallback semester setting:', settingError);
+          throw new Error(`Failed to fetch fallback semester setting: ${settingError.message}`);
+        }
 
         const semesterVal = setting?.value || 'HK1';
         const isHK2 = semesterVal.includes('2') || semesterVal.includes('HK2');
