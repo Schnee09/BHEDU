@@ -462,10 +462,14 @@ function EnrollmentsContent() {
 
         {/* Class Selector */}
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 mb-6">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label
+            htmlFor="enrollment-class-select"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+          >
             Chọn lớp
           </label>
           <select
+            id="enrollment-class-select"
             value={selectedClass}
             onChange={(e) => handleClassChange(e.target.value)}
             disabled={enrolling || ending}
@@ -534,6 +538,7 @@ function EnrollmentsContent() {
                   </div>
                   <div className="flex items-center gap-2">
                     <select
+                      aria-label="Lọc theo trạng thái ghi danh"
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value as any)}
                       className="text-sm px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"

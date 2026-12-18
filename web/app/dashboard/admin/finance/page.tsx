@@ -425,6 +425,7 @@ Trung tâm xin gửi thông báo học phí:
         {/* Dropdowns & Actions */}
         <div className="flex flex-wrap items-center gap-4">
           <select
+            aria-label="Chọn năm học"
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
             className="px-4 py-2 bg-white/80 dark:bg-stone-900/80 border border-stone-200 dark:border-white/10 rounded-xl text-sm font-bold focus:outline-none"
@@ -685,6 +686,7 @@ Trung tâm xin gửi thông báo học phí:
             </div>
 
             <select
+              aria-label="Lọc theo lớp học"
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
               className="px-4 py-2.5 bg-stone-50 dark:bg-stone-900/50 border border-stone-200 dark:border-white/10 rounded-xl text-sm font-semibold focus:outline-none"
@@ -698,18 +700,20 @@ Trung tâm xin gửi thông báo học phí:
             </select>
 
             <select
+              aria-label="Lọc theo trạng thái hóa đơn"
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="px-4 py-2.5 bg-stone-50 dark:bg-stone-900/50 border border-stone-200 dark:border-white/10 rounded-xl text-sm font-semibold focus:outline-none"
             >
               <option value="">Tất cả Trạng thái</option>
-              <option value="pending">Chờ thanh toán (Pending)</option>
+              <option value="pending">Chờ thanh toán</option>
               <option value="partial">Thanh toán một phần</option>
-              <option value="paid">Đã thanh toán (Paid)</option>
+              <option value="paid">Đã thanh toán</option>
               <option value="overdue">Quá hạn</option>
             </select>
 
             <input
+              aria-label="Lọc theo tháng"
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}

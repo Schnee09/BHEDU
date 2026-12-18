@@ -203,48 +203,54 @@ export function NotificationsPanel({
                   )}
                 >
                   <div className="flex items-start gap-3">
-                    <div className="cursor-pointer" onClick={() => markAsRead(notif.id)}>
-                      <NotifIcon type={notif.type} isRead={notif.is_read} />
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => markAsRead(notif.id)}
+                      className="flex flex-1 min-w-0 items-start gap-3 pr-6 text-left cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                    >
+                      <span className="shrink-0">
+                        <NotifIcon type={notif.type} isRead={notif.is_read} />
+                      </span>
 
-                    <div className="flex-1 min-w-0 pr-6">
-                      <div className="flex items-center justify-between mb-0.5">
-                        <p
-                          className={cn(
-                            'font-bold text-xs truncate',
-                            !notif.is_read
-                              ? 'text-stone-950 dark:text-white'
-                              : 'text-stone-600 dark:text-stone-400'
-                          )}
-                          onClick={() => markAsRead(notif.id)}
-                        >
-                          {notif.title}
-                        </p>
-                        <span className="text-[9px] font-bold text-stone-400">
-                          {getRelativeTime(notif.created_at)}
+                      <span className="flex-1 min-w-0 block">
+                        <span className="flex items-center justify-between mb-0.5 gap-2">
+                          <span
+                            className={cn(
+                              'font-bold text-xs truncate',
+                              !notif.is_read
+                                ? 'text-stone-950 dark:text-white'
+                                : 'text-stone-600 dark:text-stone-400'
+                            )}
+                          >
+                            {notif.title}
+                          </span>
+                          <span className="text-[9px] font-bold text-stone-400 shrink-0">
+                            {getRelativeTime(notif.created_at)}
+                          </span>
                         </span>
-                      </div>
-                      <p
-                        className={cn(
-                          'text-[11px] line-clamp-2 leading-relaxed cursor-pointer',
-                          !notif.is_read
-                            ? 'text-stone-700 dark:text-stone-300 font-medium'
-                            : 'text-stone-400'
-                        )}
-                        onClick={() => markAsRead(notif.id)}
-                      >
-                        {notif.message}
-                      </p>
-                    </div>
+                        <span
+                          className={cn(
+                            'text-[11px] line-clamp-2 leading-relaxed block',
+                            !notif.is_read
+                              ? 'text-stone-700 dark:text-stone-300 font-medium'
+                              : 'text-stone-400'
+                          )}
+                        >
+                          {notif.message}
+                        </span>
+                      </span>
+                    </button>
 
-                    {/* Delete button on hover */}
+                    {/* Delete button on hover/focus */}
                     {deleteNotification && (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteNotification(notif.id);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-stone-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-all absolute right-2 top-3"
+                        aria-label="Xóa thông báo"
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-lg text-stone-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-all absolute right-2 top-3"
                         title="Xóa thông báo"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

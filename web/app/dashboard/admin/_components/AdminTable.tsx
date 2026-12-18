@@ -35,7 +35,7 @@ export function AdminTable<T extends { id: string }>({
   onSelect,
   selectable = false,
   selectedIds = [],
-  emptyMessage = 'No records found',
+  emptyMessage = 'Không có dữ liệu',
   sortBy,
   sortOrder = 'asc',
   onSort,
@@ -52,9 +52,13 @@ export function AdminTable<T extends { id: string }>({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+    <div className="relative overflow-x-auto rounded-lg border border-gray-200 dark:border-stone-800 bg-white dark:bg-stone-900">
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/50 backdrop-blur-sm">
+        <div
+          role="status"
+          aria-label="Đang tải dữ liệu"
+          className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-stone-900/50 backdrop-blur-sm"
+        >
           <div className="animate-spin w-6 h-6 border-3 border-blue-600 border-t-transparent rounded-full" />
         </div>
       )}
@@ -100,7 +104,7 @@ export function AdminTable<T extends { id: string }>({
             ))}
             {(onEdit || onDelete) && (
               <th className="px-6 py-3 text-right text-sm font-semibold text-gray-900 dark:text-stone-100">
-                Actions
+                Thao tác
               </th>
             )}
           </tr>
@@ -148,18 +152,20 @@ export function AdminTable<T extends { id: string }>({
                   <td className="px-6 py-3 text-right space-x-2 flex justify-end gap-2">
                     {onEdit && (
                       <button
+                        type="button"
                         onClick={() => onEdit(item)}
                         className="text-blue-600 hover:text-blue-700 font-medium text-sm"
                       >
-                        Edit
+                        Sửa
                       </button>
                     )}
                     {onDelete && (
                       <button
+                        type="button"
                         onClick={() => onDelete(item)}
                         className="text-red-600 hover:text-red-700 font-medium text-sm"
                       >
-                        Delete
+                        Xóa
                       </button>
                     )}
                   </td>

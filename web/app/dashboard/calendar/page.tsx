@@ -584,7 +584,12 @@ export default function AcademicCalendarPage() {
             }`}
           >
             <span>{feedbackMsg.text}</span>
-            <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-70">
+            <button
+              type="button"
+              aria-label="Đóng thông báo"
+              onClick={() => setFeedbackMsg(null)}
+              className="p-1 hover:opacity-70 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded"
+            >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>

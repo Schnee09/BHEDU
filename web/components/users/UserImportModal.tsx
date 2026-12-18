@@ -309,7 +309,7 @@ export function UserImportModal({ isOpen, onClose, onSuccess }: UserImportModalP
                 </div>
               </div>
 
-              <div className="max-h-48 overflow-y-auto border border-stone-200 dark:border-stone-800 rounded-xl">
+              <div className="max-h-48 overflow-auto border border-stone-200 dark:border-stone-800 rounded-xl">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-stone-100 dark:bg-stone-800/80 text-[10px] font-bold uppercase text-stone-500">
