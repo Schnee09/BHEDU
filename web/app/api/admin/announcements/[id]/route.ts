@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth/guard';
 import { createServiceClient } from '@/lib/supabase/server';
 import { z } from 'zod';
+import { invalidateCache } from '@/lib/cache';
 
 const announcementSchema = z.object({
   title: z.string().min(1, 'Title is required').max(100).optional(),
@@ -67,6 +68,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    await invalidateCache('announcements:');
     return NextResponse.json({ data });
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
@@ -101,6 +103,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Announcement not found' }, { status: 404 });
     }
 
+    await invalidateCache('announcements:');
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Internal server error';

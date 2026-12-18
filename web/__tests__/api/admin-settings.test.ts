@@ -100,7 +100,14 @@ describe('Admin Settings API (/api/admin/settings)', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.audit_logged).toBe(true);
-    expect(mockUpsert).toHaveBeenCalledTimes(2);
+    expect(mockUpsert).toHaveBeenCalledTimes(1);
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'school_name', value: 'Bùi Hoàng Edu' }),
+        expect.objectContaining({ key: 'school_address', value: 'TP.HCM' }),
+      ]),
+      { onConflict: 'key' }
+    );
   });
 
   it('reports an audit failure without misreporting completed setting updates', async () => {

@@ -45,34 +45,27 @@ export const PUT = createApiHandler(
     const { settings } = body;
 
     const supabase = createServiceClient();
-    const results = [];
-
-    // Update or insert each setting
-    for (const setting of settings) {
-      const { key, value } = setting;
-      const category =
+    const now = new Date().toISOString();
+    const rows = settings.map(({ key, value }) => ({
+      key,
+      value,
+      category:
         key === 'academic_year' || key === 'semester' || key === 'grading_scale'
           ? 'academic'
-          : 'school';
+          : 'school',
+      is_public: true,
+      updated_at: now,
+    }));
 
-      const { error } = await supabase.from('settings').upsert(
-        {
-          key,
-          value,
-          category,
-          is_public: true,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' }
-      );
+    const { error } = await supabase.from('settings').upsert(rows, { onConflict: 'key' });
 
-      if (error) {
-        logger.error(`Error updating setting ${key}:`, error);
-        results.push({ key, success: false, error: error.message });
-      } else {
-        results.push({ key, success: true });
-      }
+    if (error) {
+      logger.error('Error updating settings batch:', error);
     }
+
+    const results = settings.map(({ key }) =>
+      error ? { key, success: false, error: error.message } : { key, success: true }
+    );
 
     // Log activity (optional, non-fatal)
     let auditLogged = false;
