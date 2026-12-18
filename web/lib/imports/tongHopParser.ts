@@ -75,6 +75,23 @@ export interface ParsedFinancePreviewSummary {
   estimatedOutstanding: number;
 }
 
+export interface ParsedInvoiceRecord {
+  rowNumber: number;
+  itemCode: string;
+  billingMonth: string;
+  billingPeriod: string;
+  studentCode: string;
+  rawStudentCode: string;
+  studentName: string;
+  classCode: string;
+  teacherName: string;
+  totalAmount: number;
+  paidAmount: number;
+  remainingDebt: number;
+  status: 'paid' | 'partial' | 'pending';
+  note: string | null;
+}
+
 export interface TongHopPilotFilterOptions {
   classCodes?: string[];
   teacherNames?: string[];
@@ -97,6 +114,7 @@ export interface TongHopParsedWorkbook {
   students: ParsedStudentRecord[];
   classes: ParsedClassRecord[];
   enrollments: ParsedEnrollmentRecord[];
+  invoices: ParsedInvoiceRecord[];
   issues: TongHopIssue[];
   inFileDuplicateGroups: Array<{
     key: string;
@@ -887,8 +905,12 @@ export async function parseTongHopWorkbook(
     }
   }
 
-  // 4. Read-only Finance reconciliation preview (no writes in pilot catalog phase)
-  const financePreview = parseFinanceReadOnlyPreview(workbook, selectedClassCodes, hasPilotFilter);
+  // 4. Finance & debt reconciliation preview + parsed approved invoice items
+  const { financePreview, invoices } = parseFinanceInvoicesAndPreview(
+    workbook,
+    selectedClassCodes,
+    hasPilotFilter
+  );
 
   return {
     fileHash,
@@ -901,36 +923,115 @@ export async function parseTongHopWorkbook(
     students: parsedStudents,
     classes: selectedClasses,
     enrollments: allEnrollments.filter((e) => parsedStudentCodeSet.has(e.studentCode)),
+    invoices,
     issues,
     inFileDuplicateGroups,
     financePreview,
   };
 }
 
-function parseFinanceReadOnlyPreview(
+function normalizeTongHopBillingMonth(raw: unknown): {
+  billingMonth: string;
+  billingPeriod: string;
+} | null {
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    const iso = raw.toISOString().slice(0, 7);
+    return { billingMonth: iso, billingPeriod: `${iso}-01` };
+  }
+  const str = asTrimmedString(raw);
+  if (!str) return null;
+
+  const my = str.match(/^(\d{1,2})[/-](\d{4})$/);
+  if (my) {
+    const month = Number(my[1]);
+    const year = my[2]!;
+    if (month >= 1 && month <= 12) {
+      const mStr = String(month).padStart(2, '0');
+      return { billingMonth: `${year}-${mStr}`, billingPeriod: `${year}-${mStr}-01` };
+    }
+  }
+
+  const ym = str.match(/^(\d{4})[/-](\d{1,2})(?:[/-]\d{1,2})?/);
+  if (ym) {
+    const year = ym[1]!;
+    const month = Number(ym[2]);
+    if (month >= 1 && month <= 12) {
+      const mStr = String(month).padStart(2, '0');
+      return { billingMonth: `${year}-${mStr}`, billingPeriod: `${year}-${mStr}-01` };
+    }
+  }
+
+  const dateParsed = normalizeTongHopDate(raw);
+  if (dateParsed.valid && dateParsed.iso) {
+    const ymPrefix = dateParsed.iso.slice(0, 7);
+    return { billingMonth: ymPrefix, billingPeriod: `${ymPrefix}-01` };
+  }
+
+  return null;
+}
+
+function parseFinanceInvoicesAndPreview(
   workbook: ExcelJS.Workbook,
   selectedClassCodes: Set<string>,
   hasPilotFilter: boolean
-): ParsedFinancePreviewSummary {
+): {
+  financePreview: ParsedFinancePreviewSummary;
+  invoices: ParsedInvoiceRecord[];
+} {
   const invoiceSheet = workbook.getWorksheet('PROD LẬP HỌC PHÍ');
   const paymentSheet = workbook.getWorksheet('PROD THU TIỀN');
 
   if (!invoiceSheet && !paymentSheet) {
     return {
-      hasFinanceSheets: false,
-      approvedInvoiceCount: 0,
-      unapprovedInvoiceCount: 0,
-      totalApprovedTuition: 0,
-      confirmedPaymentCount: 0,
-      totalConfirmedCollected: 0,
-      estimatedOutstanding: 0,
+      financePreview: {
+        hasFinanceSheets: false,
+        approvedInvoiceCount: 0,
+        unapprovedInvoiceCount: 0,
+        totalApprovedTuition: 0,
+        confirmedPaymentCount: 0,
+        totalConfirmedCollected: 0,
+        estimatedOutstanding: 0,
+      },
+      invoices: [],
     };
+  }
+
+  const confirmedByItemCode = new Map<string, number>();
+  const paymentRows: Array<{ itemCode: string; amount: number }> = [];
+
+  if (paymentSheet) {
+    const header = findHeaderRow(paymentSheet, [
+      'Mã giao dịch',
+      'Mã khoản',
+      'Số tiền nhận',
+      'Trạng thái',
+    ]);
+    if (header) {
+      for (let r = header.rowNumber + 1; r <= paymentSheet.rowCount; r++) {
+        const txCode = asTrimmedString(cellByCol(paymentSheet, r, header.colMap, 'Mã giao dịch'));
+        const itemCode = asTrimmedString(cellByCol(paymentSheet, r, header.colMap, 'Mã khoản'));
+        if (!txCode && !itemCode) continue;
+
+        const status = normalizeVietnameseText(
+          asTrimmedString(cellByCol(paymentSheet, r, header.colMap, 'Trạng thái'))
+        );
+        const amount = Number(cellByCol(paymentSheet, r, header.colMap, 'Số tiền nhận')) || 0;
+        if (status === 'da chot' && amount > 0) {
+          paymentRows.push({ itemCode, amount });
+          if (itemCode) {
+            confirmedByItemCode.set(itemCode, (confirmedByItemCode.get(itemCode) || 0) + amount);
+          }
+        }
+      }
+    }
   }
 
   let approvedInvoiceCount = 0;
   let unapprovedInvoiceCount = 0;
   let totalApprovedTuition = 0;
   const approvedInvoiceKeys = new Set<string>();
+  const invoices: ParsedInvoiceRecord[] = [];
+  const seenItemCodes = new Set<string>();
 
   if (invoiceSheet) {
     const header = findHeaderRow(invoiceSheet, [
@@ -957,6 +1058,37 @@ function parseFinanceReadOnlyPreview(
           approvedInvoiceCount += 1;
           totalApprovedTuition += amount;
           approvedInvoiceKeys.add(itemCode);
+
+          const rawStudentCode = asTrimmedString(
+            cellByCol(invoiceSheet, r, header.colMap, 'Mã HS')
+          ).toUpperCase();
+          const codeInfo = normalizeStudentCode(rawStudentCode);
+          const monthInfo = normalizeTongHopBillingMonth(
+            cellByCol(invoiceSheet, r, header.colMap, 'Tháng')
+          );
+          if (codeInfo.valid && codeInfo.normalized && monthInfo && !seenItemCodes.has(itemCode)) {
+            seenItemCodes.add(itemCode);
+            const paidAmount = Math.min(amount, confirmedByItemCode.get(itemCode) || 0);
+            const remainingDebt = Math.max(0, amount - paidAmount);
+            const status: ParsedInvoiceRecord['status'] =
+              remainingDebt === 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'pending';
+            invoices.push({
+              rowNumber: r,
+              itemCode,
+              billingMonth: monthInfo.billingMonth,
+              billingPeriod: monthInfo.billingPeriod,
+              studentCode: codeInfo.normalized,
+              rawStudentCode,
+              studentName: asTrimmedString(cellByCol(invoiceSheet, r, header.colMap, 'Họ và tên')),
+              classCode,
+              teacherName: asTrimmedString(cellByCol(invoiceSheet, r, header.colMap, 'Giáo viên')),
+              totalAmount: amount,
+              paidAmount,
+              remainingDebt,
+              status,
+              note: asTrimmedString(cellByCol(invoiceSheet, r, header.colMap, 'Ghi chú')) || null,
+            });
+          }
         } else if (classCode) {
           unapprovedInvoiceCount += 1;
         }
@@ -966,41 +1098,24 @@ function parseFinanceReadOnlyPreview(
 
   let confirmedPaymentCount = 0;
   let totalConfirmedCollected = 0;
-
-  if (paymentSheet) {
-    const header = findHeaderRow(paymentSheet, [
-      'Mã giao dịch',
-      'Mã khoản',
-      'Số tiền nhận',
-      'Trạng thái',
-    ]);
-    if (header) {
-      for (let r = header.rowNumber + 1; r <= paymentSheet.rowCount; r++) {
-        const txCode = asTrimmedString(cellByCol(paymentSheet, r, header.colMap, 'Mã giao dịch'));
-        const itemCode = asTrimmedString(cellByCol(paymentSheet, r, header.colMap, 'Mã khoản'));
-        if (!txCode && !itemCode) continue;
-        if (hasPilotFilter && approvedInvoiceKeys.size > 0 && !approvedInvoiceKeys.has(itemCode))
-          continue;
-
-        const status = normalizeVietnameseText(
-          asTrimmedString(cellByCol(paymentSheet, r, header.colMap, 'Trạng thái'))
-        );
-        const amount = Number(cellByCol(paymentSheet, r, header.colMap, 'Số tiền nhận')) || 0;
-        if (status === 'da chot' && amount > 0) {
-          confirmedPaymentCount += 1;
-          totalConfirmedCollected += amount;
-        }
-      }
+  for (const row of paymentRows) {
+    if (hasPilotFilter && approvedInvoiceKeys.size > 0 && !approvedInvoiceKeys.has(row.itemCode)) {
+      continue;
     }
+    confirmedPaymentCount += 1;
+    totalConfirmedCollected += row.amount;
   }
 
   return {
-    hasFinanceSheets: true,
-    approvedInvoiceCount,
-    unapprovedInvoiceCount,
-    totalApprovedTuition,
-    confirmedPaymentCount,
-    totalConfirmedCollected,
-    estimatedOutstanding: Math.max(0, totalApprovedTuition - totalConfirmedCollected),
+    financePreview: {
+      hasFinanceSheets: true,
+      approvedInvoiceCount,
+      unapprovedInvoiceCount,
+      totalApprovedTuition,
+      confirmedPaymentCount,
+      totalConfirmedCollected,
+      estimatedOutstanding: Math.max(0, totalApprovedTuition - totalConfirmedCollected),
+    },
+    invoices,
   };
 }

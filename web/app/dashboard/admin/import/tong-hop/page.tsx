@@ -25,7 +25,7 @@ import type {
 
 const DAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
 
-type PreviewTab = 'overview' | 'issues' | 'duplicates' | 'entities';
+type PreviewTab = 'overview' | 'issues' | 'duplicates' | 'entities' | 'invoices';
 
 function formatCurrencyVnd(value: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
@@ -44,6 +44,7 @@ function TongHopImportWorkspace() {
   const [sheetUrl, setSheetUrl] = useState('');
   const [classFilterInput, setClassFilterInput] = useState('');
   const [teacherFilterInput, setTeacherFilterInput] = useState('');
+  const [importInvoices, setImportInvoices] = useState(false);
 
   const [previewLoading, setPreviewLoading] = useState(false);
   const [executing, setExecuting] = useState(false);
@@ -102,6 +103,7 @@ function TongHopImportWorkspace() {
     }
     if (classFilterInput.trim()) form.append('classCodes', classFilterInput.trim());
     if (teacherFilterInput.trim()) form.append('teacherNames', teacherFilterInput.trim());
+    if (importInvoices) form.append('importInvoices', 'true');
     return form;
   };
 
@@ -255,9 +257,16 @@ function TongHopImportWorkspace() {
               {executeResult.manifest.createdTimetableSlotIds.length} slot lịch,{' '}
               {executeResult.manifest.createdStudentProfileIds.length} học sinh,{' '}
               {executeResult.manifest.createdParentProfileIds.length} phụ huynh,{' '}
-              {executeResult.manifest.createdEnrollmentIds.length} ghi danh. Dùng lại idempotent:{' '}
-              {executeResult.manifest.reusedCounts.students} học sinh,{' '}
-              {executeResult.manifest.reusedCounts.enrollments} ghi danh.
+              {executeResult.manifest.createdEnrollmentIds.length} ghi danh
+              {(executeResult.manifest.createdInvoiceIds?.length || 0) > 0
+                ? `, ${executeResult.manifest.createdInvoiceIds?.length} hóa đơn`
+                : ''}
+              . Dùng lại idempotent: {executeResult.manifest.reusedCounts.students} học sinh,{' '}
+              {executeResult.manifest.reusedCounts.enrollments} ghi danh
+              {(executeResult.manifest.reusedCounts.invoices || 0) > 0
+                ? `, ${executeResult.manifest.reusedCounts.invoices} hóa đơn`
+                : ''}
+              .
             </p>
           </div>
         )}
@@ -387,17 +396,28 @@ function TongHopImportWorkspace() {
             </button>
 
             {preview && (
-              <button
-                type="button"
-                disabled={!preview.summary.canExecute || executing}
-                onClick={() => void handleExecutePilot()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Play className="h-4 w-4" aria-hidden="true" />
-                {executing
-                  ? 'Đang chạy Import thử...'
-                  : `Chạy Import Pilot (${preview.classes.length} lớp)`}
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs font-medium text-stone-700 dark:border-white/10 dark:bg-stone-800 dark:text-stone-200">
+                  <input
+                    type="checkbox"
+                    checked={importInvoices}
+                    onChange={(e) => setImportInvoices(e.target.checked)}
+                    className="h-4 w-4 rounded border-stone-300 text-teal-600 focus:ring-teal-500"
+                  />
+                  Nhập kèm {preview.summary.invoicesToCreate} hóa đơn & công nợ mới
+                </label>
+                <button
+                  type="button"
+                  disabled={!preview.summary.canExecute || executing}
+                  onClick={() => void handleExecutePilot()}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                  {executing
+                    ? 'Đang chạy Import thử...'
+                    : `Chạy Import Pilot (${preview.classes.length} lớp)`}
+                </button>
+              </div>
             )}
           </div>
         </section>
@@ -425,6 +445,7 @@ function TongHopImportWorkspace() {
                     ['issues', `Lỗi & Cảnh báo (${preview.issues.length})`],
                     ['duplicates', `Trùng HS & Phụ huynh (${preview.duplicateWarnings.length})`],
                     ['entities', `Lớp & Ghi danh (${preview.enrollments.length})`],
+                    ['invoices', `Hóa đơn & Công nợ (${preview.invoices?.length || 0})`],
                   ] as const
                 ).map(([tabKey, tabLabel]) => (
                   <button
@@ -706,6 +727,66 @@ function TongHopImportWorkspace() {
                 </div>
               </div>
             )}
+
+            {activeTab === 'invoices' && (
+              <div className="mt-4 space-y-3">
+                <p className="text-xs text-stone-600 dark:text-stone-300">
+                  Mỗi khoản đã chốt ở <code>PROD LẬP HỌC PHÍ</code> được đối chiếu với phiếu đã thu
+                  tại <code>PROD THU TIỀN</code>: {preview.summary.invoicesToCreate} khoản mới,{' '}
+                  {preview.summary.invoicesToReuse} khoản đã tồn tại,{' '}
+                  {preview.summary.openDebtCount} khoản còn công nợ (tổng{' '}
+                  {formatCurrencyVnd(preview.summary.totalRemainingDebt)}).
+                </p>
+                {(preview.invoices || []).length === 0 ? (
+                  <p className="py-6 text-center text-sm text-stone-500">
+                    Không có khoản học phí đã chốt nào trong phạm vi lọc.
+                  </p>
+                ) : (
+                  <div className="max-h-96 overflow-auto rounded-xl border border-stone-200 dark:border-white/10">
+                    <table className="min-w-full divide-y divide-stone-200 text-left text-xs dark:divide-white/10">
+                      <thead className="bg-stone-50 dark:bg-stone-800">
+                        <tr>
+                          <th className="px-3 py-2 font-semibold">Mã khoản</th>
+                          <th className="px-3 py-2 font-semibold">Kỳ / Lớp</th>
+                          <th className="px-3 py-2 font-semibold">Học sinh</th>
+                          <th className="px-3 py-2 font-semibold">Phải thu</th>
+                          <th className="px-3 py-2 font-semibold">Đã thu</th>
+                          <th className="px-3 py-2 font-semibold">Còn nợ</th>
+                          <th className="px-3 py-2 font-semibold">Hành động</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-100 dark:divide-white/5">
+                        {preview.invoices.slice(0, 100).map((item) => (
+                          <tr key={item.record.itemCode}>
+                            <td className="px-3 py-2 font-mono">{item.record.itemCode}</td>
+                            <td className="px-3 py-2">
+                              {item.record.billingMonth} ·{' '}
+                              <span className="font-mono">{item.record.classCode}</span>
+                            </td>
+                            <td className="px-3 py-2">
+                              <span className="font-mono">{item.record.studentCode}</span> ·{' '}
+                              {item.record.studentName}
+                            </td>
+                            <td className="px-3 py-2">
+                              {formatCurrencyVnd(item.record.totalAmount)}
+                            </td>
+                            <td className="px-3 py-2 text-emerald-700 dark:text-emerald-300">
+                              {formatCurrencyVnd(item.record.paidAmount)}
+                            </td>
+                            <td className="px-3 py-2 font-semibold text-rose-700 dark:text-rose-300">
+                              {formatCurrencyVnd(item.record.remainingDebt)}
+                            </td>
+                            <td className="px-3 py-2">
+                              {item.action === 'reuse' ? 'Đã có (bỏ qua)' : 'Tạo hóa đơn'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         )}
 
@@ -773,7 +854,7 @@ function TongHopImportWorkspace() {
                       </td>
                       <td className="px-3 py-2">
                         {b.manifest
-                          ? `${b.manifest.createdClassIds.length} lớp, ${b.manifest.createdStudentProfileIds.length} HS, ${b.manifest.createdEnrollmentIds.length} ghi danh`
+                          ? `${b.manifest.createdClassIds.length} lớp, ${b.manifest.createdStudentProfileIds.length} HS, ${b.manifest.createdEnrollmentIds.length} ghi danh${(b.manifest.createdInvoiceIds?.length || 0) > 0 ? `, ${b.manifest.createdInvoiceIds?.length} HĐ` : ''}`
                           : `${b.successCount} mục`}
                       </td>
                       <td className="px-3 py-2">

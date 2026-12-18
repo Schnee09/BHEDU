@@ -315,7 +315,7 @@ describe('tongHopParser', () => {
     expect(parsed.enrollments[1]!.mappedStatus).toBe('withdrawn');
     expect(parsed.enrollments[1]!.endDate).toBe('2026-06-15');
 
-    // Read-only finance preview scoped to 12L1 only
+    // Read-only finance preview & per-item invoice mapping scoped to 12L1 only
     expect(parsed.financePreview).toMatchObject({
       hasFinanceSheets: true,
       approvedInvoiceCount: 1,
@@ -324,6 +324,19 @@ describe('tongHopParser', () => {
       totalConfirmedCollected: 600000,
       estimatedOutstanding: 400000,
     });
+    expect(parsed.invoices).toEqual([
+      expect.objectContaining({
+        itemCode: 'HP-202610-HS260001-12L1',
+        billingMonth: '2026-10',
+        billingPeriod: '2026-10-01',
+        studentCode: 'HS20260001',
+        classCode: '12L1',
+        totalAmount: 1000000,
+        paidAmount: 600000,
+        remainingDebt: 400000,
+        status: 'partial',
+      }),
+    ]);
   });
 
   it('flags invalid phone numbers and duplicate names when scanning unfiltered workbook', async () => {

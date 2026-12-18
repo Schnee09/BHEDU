@@ -13,7 +13,8 @@ export const POST = createApiHandler(
   { permission: 'students.import' },
   async ({ request, user }) => {
     await assertTongHopImportPermissions(user);
-    const { parsed, fileName, fileSize } = await loadParsedTongHopFromRequest(request);
+    const { parsed, fileName, fileSize, importInvoices } =
+      await loadParsedTongHopFromRequest(request);
     if (parsed.classes.length === 0) {
       throw new ValidationError('Không có lớp học nào khớp bộ lọc để thực hiện import thử.');
     }
@@ -23,6 +24,7 @@ export const POST = createApiHandler(
       actorId: user.id,
       fileName,
       fileSize,
+      importInvoices,
     });
 
     return apiSuccess(result);

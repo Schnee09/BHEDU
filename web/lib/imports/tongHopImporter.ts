@@ -7,6 +7,7 @@ import {
   TONG_HOP_SOURCE_SYSTEM,
   type ParsedClassRecord,
   type ParsedEnrollmentRecord,
+  type ParsedInvoiceRecord,
   type ParsedStudentRecord,
   type TongHopIssue,
   type TongHopParsedWorkbook,
@@ -63,6 +64,7 @@ export interface TongHopDryRunPreview {
   students: PreviewActionItem<ParsedStudentRecord>[];
   parents: ParentGroupPlan[];
   enrollments: PreviewActionItem<ParsedEnrollmentRecord>[];
+  invoices: PreviewActionItem<ParsedInvoiceRecord>[];
   duplicateWarnings: DuplicateStudentWarning[];
   issues: TongHopIssue[];
   financePreview: TongHopParsedWorkbook['financePreview'];
@@ -79,6 +81,10 @@ export interface TongHopDryRunPreview {
     parentsToReuse: number;
     enrollmentsToCreate: number;
     enrollmentsToReuse: number;
+    invoicesToCreate: number;
+    invoicesToReuse: number;
+    openDebtCount: number;
+    totalRemainingDebt: number;
     errorCount: number;
     warningCount: number;
     duplicateWarningCount: number;
@@ -101,6 +107,7 @@ export interface TongHopBatchManifest {
   createdParentAuthUserIds: string[];
   createdParentLinkIds: string[];
   createdEnrollmentIds: string[];
+  createdInvoiceIds?: string[];
   reusedCounts: {
     teachers: number;
     classes: number;
@@ -109,6 +116,7 @@ export interface TongHopBatchManifest {
     parents: number;
     parentLinks: number;
     enrollments: number;
+    invoices?: number;
   };
   rolledBackAt?: string;
   rolledBackBy?: string;
@@ -193,80 +201,114 @@ function findMatchingTeacher<T extends { id: string; full_name: string | null }>
   return {};
 }
 
-async function loadExistingReferenceData(supabase: SupabaseClient) {
-  const [
-    yearsRes,
-    subjectsRes,
-    teachersRes,
-    studentsRes,
-    parentsRes,
-    classesRes,
-    slotsRes,
-    enrollmentsRes,
-    linksRes,
-  ] = await Promise.all([
-    supabase.from('academic_years').select('id, name, is_current'),
-    supabase.from('subjects').select('id, name, code').is('deleted_at', null),
-    supabase
-      .from('profiles')
-      .select('id, full_name, email, role, teacher_code')
-      .in('role', ['teacher', 'tutor'])
-      .is('deleted_at', null),
-    supabase
-      .from('profiles')
-      .select(
-        'id, full_name, student_code, student_id, phone, email, personal_email, grade_level, status'
-      )
-      .eq('role', 'student')
-      .is('deleted_at', null),
-    supabase
-      .from('profiles')
-      .select('id, full_name, phone, email')
-      .eq('role', 'parent')
-      .is('deleted_at', null),
-    supabase
-      .from('classes')
-      .select('id, name, teacher_id, academic_year_id, subject_id, schedule, status')
-      .is('deleted_at', null),
-    supabase
-      .from('timetable_slots')
-      .select('id, class_id, day_of_week, start_time, end_time')
-      .is('deleted_at', null),
-    supabase
-      .from('enrollments')
-      .select(
-        'id, student_id, class_id, status, enrollment_date, end_date, source_system, source_key'
-      )
-      .is('deleted_at', null),
-    supabase.from('parent_student_links').select('id, parent_id, student_id, status'),
-  ]);
-
-  for (const res of [
-    yearsRes,
-    subjectsRes,
-    teachersRes,
-    studentsRes,
-    parentsRes,
-    classesRes,
-    slotsRes,
-    enrollmentsRes,
-    linksRes,
-  ]) {
-    if (res.error) {
-      throw new Error(`Không thể đọc dữ liệu đối chiếu từ hệ thống: ${res.error.message}`);
+async function fetchAllRows<T = any>(buildQuery: () => any): Promise<T[]> {
+  const PAGE_SIZE = 1000;
+  const firstQuery = buildQuery();
+  if (typeof firstQuery.range !== 'function') {
+    const { data, error } = await firstQuery;
+    if (error) {
+      throw new Error(`Không thể đọc dữ liệu đối chiếu từ hệ thống: ${error.message}`);
     }
+    return (data || []) as T[];
   }
 
+  const all: T[] = [];
+  let from = 0;
+  while (true) {
+    const query = from === 0 ? firstQuery : buildQuery();
+    const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
+    if (error) {
+      throw new Error(`Không thể đọc dữ liệu đối chiếu từ hệ thống: ${error.message}`);
+    }
+    const batch = (data || []) as T[];
+    all.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+  return all;
+}
+
+async function loadExistingReferenceData(supabase: SupabaseClient) {
+  const [
+    academicYears,
+    subjects,
+    teachers,
+    students,
+    parents,
+    classes,
+    timetableSlots,
+    enrollments,
+    parentLinks,
+    invoices,
+  ] = await Promise.all([
+    fetchAllRows(() => supabase.from('academic_years').select('id, name, is_current')),
+    fetchAllRows(() => supabase.from('subjects').select('id, name, code').is('deleted_at', null)),
+    fetchAllRows(() =>
+      supabase
+        .from('profiles')
+        .select('id, full_name, email, role, teacher_code')
+        .in('role', ['teacher', 'tutor'])
+        .is('deleted_at', null)
+    ),
+    fetchAllRows(() =>
+      supabase
+        .from('profiles')
+        .select(
+          'id, full_name, student_code, student_id, phone, email, personal_email, grade_level, status'
+        )
+        .eq('role', 'student')
+        .is('deleted_at', null)
+    ),
+    fetchAllRows(() =>
+      supabase
+        .from('profiles')
+        .select('id, full_name, phone, email')
+        .eq('role', 'parent')
+        .is('deleted_at', null)
+    ),
+    fetchAllRows(() =>
+      supabase
+        .from('classes')
+        .select('id, name, teacher_id, academic_year_id, subject_id, schedule, status')
+        .is('deleted_at', null)
+    ),
+    fetchAllRows(() =>
+      supabase
+        .from('timetable_slots')
+        .select('id, class_id, day_of_week, start_time, end_time')
+        .is('deleted_at', null)
+    ),
+    fetchAllRows(() =>
+      supabase
+        .from('enrollments')
+        .select(
+          'id, student_id, class_id, status, enrollment_date, end_date, source_system, source_key'
+        )
+        .is('deleted_at', null)
+    ),
+    fetchAllRows(() =>
+      supabase.from('parent_student_links').select('id, parent_id, student_id, status')
+    ),
+    fetchAllRows(() =>
+      supabase
+        .from('invoices')
+        .select(
+          'id, invoice_number, student_id, class_id, billing_period, status, total_amount, paid_amount'
+        )
+    ),
+  ]);
+
   return {
-    academicYears: yearsRes.data || [],
-    subjects: subjectsRes.data || [],
-    teachers: teachersRes.data || [],
-    students: studentsRes.data || [],
-    parents: parentsRes.data || [],
-    classes: classesRes.data || [],
-    timetableSlots: slotsRes.data || [],
-    enrollments: enrollmentsRes.data || [],
-    parentLinks: linksRes.data || [],
+    academicYears,
+    subjects,
+    teachers,
+    students,
+    parents,
+    classes,
+    timetableSlots,
+    enrollments,
+    parentLinks,
+    invoices: invoices.filter((inv) => inv.status !== 'cancelled'),
   };
 }
 
@@ -520,8 +562,46 @@ export async function buildTongHopDryRunPreview(
     }
   }
 
+  // 6. Invoices / open debt preview
+  const invoicePlans: PreviewActionItem<ParsedInvoiceRecord>[] = [];
+  for (const inv of parsed.invoices || []) {
+    const resolvedStudentId = matchedStudentIdByCode.get(inv.studentCode);
+    const resolvedClassId = classIdByCode.get(inv.classCode);
+    const existingByNumber = ref.invoices.find(
+      (row) => row.invoice_number?.toUpperCase() === inv.itemCode.toUpperCase()
+    );
+    const existingByPeriod =
+      resolvedStudentId && resolvedClassId
+        ? ref.invoices.find(
+            (row) =>
+              row.student_id === resolvedStudentId &&
+              row.class_id === resolvedClassId &&
+              row.billing_period === inv.billingPeriod
+          )
+        : undefined;
+    const existing = existingByNumber || existingByPeriod;
+
+    if (existing) {
+      invoicePlans.push({
+        action: 'reuse',
+        existingId: existing.id,
+        existingLabel: existing.invoice_number,
+        reason: existingByNumber
+          ? 'Đã có hóa đơn cùng mã khoản'
+          : 'Đã có hóa đơn cùng lớp & kỳ học phí',
+        record: inv,
+      });
+    } else {
+      invoicePlans.push({
+        action: 'create',
+        record: inv,
+      });
+    }
+  }
+
   const errorCount = issues.filter((i) => i.severity === 'error').length;
   const warningCount = issues.filter((i) => i.severity === 'warning').length;
+  const invoicesToCreateList = invoicePlans.filter((x) => x.action === 'create');
 
   return {
     fileHash: parsed.fileHash,
@@ -534,6 +614,7 @@ export async function buildTongHopDryRunPreview(
     students: studentPlans,
     parents: parentPlans,
     enrollments: enrollmentPlans,
+    invoices: invoicePlans,
     duplicateWarnings,
     issues,
     financePreview: parsed.financePreview,
@@ -550,6 +631,10 @@ export async function buildTongHopDryRunPreview(
       parentsToReuse: parentPlans.filter((x) => x.action === 'reuse').length,
       enrollmentsToCreate: enrollmentPlans.filter((x) => x.action === 'create').length,
       enrollmentsToReuse: enrollmentPlans.filter((x) => x.action === 'reuse').length,
+      invoicesToCreate: invoicesToCreateList.length,
+      invoicesToReuse: invoicePlans.filter((x) => x.action === 'reuse').length,
+      openDebtCount: invoicePlans.filter((x) => x.record.remainingDebt > 0).length,
+      totalRemainingDebt: invoicePlans.reduce((sum, x) => sum + x.record.remainingDebt, 0),
       errorCount,
       warningCount,
       duplicateWarningCount: duplicateWarnings.filter((d) => !d.isLikelySibling).length,
@@ -643,7 +728,7 @@ async function createPlaceholderAuthProfile(
 export async function executeTongHopPilotImport(
   supabase: SupabaseClient,
   parsed: TongHopParsedWorkbook,
-  options: { actorId: string; fileName: string; fileSize: number }
+  options: { actorId: string; fileName: string; fileSize: number; importInvoices?: boolean }
 ): Promise<TongHopExecuteResult> {
   const preview = await buildTongHopDryRunPreview(supabase, parsed);
   if (!preview.summary.canExecute) {
@@ -693,6 +778,7 @@ export async function executeTongHopPilotImport(
     createdParentAuthUserIds: [],
     createdParentLinkIds: [],
     createdEnrollmentIds: [],
+    createdInvoiceIds: [],
     reusedCounts: {
       teachers: 0,
       classes: 0,
@@ -701,6 +787,7 @@ export async function executeTongHopPilotImport(
       parents: 0,
       parentLinks: 0,
       enrollments: 0,
+      invoices: 0,
     },
   };
 
@@ -721,16 +808,17 @@ export async function executeTongHopPilotImport(
 
       const slug = generateUserEmailSlug(plan.record.displayName) || 'teacher';
       let email = `${slug}@teacher.bhedu.vn`;
-      let suffix = 1;
-      while (true) {
+      for (let suffix = 1; suffix <= 100; suffix += 1) {
         const { data: dup } = await supabase
           .from('profiles')
           .select('id')
           .eq('email', email)
           .maybeSingle();
         if (!dup) break;
-        suffix += 1;
-        email = `${slug}.${suffix}@teacher.bhedu.vn`;
+        if (suffix === 100) {
+          throw new Error(`Không thể sinh email duy nhất cho giáo viên ${plan.record.displayName}`);
+        }
+        email = `${slug}.${suffix + 1}@teacher.bhedu.vn`;
       }
 
       const created = await createPlaceholderAuthProfile(supabase, {
@@ -1003,6 +1091,131 @@ export async function executeTongHopPilotImport(
       }
     }
 
+    // 6. Optional: Approved Invoices & Open Debt from PROD LẬP HỌC PHÍ / PROD THU TIỀN
+    if (options.importInvoices && currentYear?.id && (preview.invoices || []).length > 0) {
+      const accountByStudentId = new Map<
+        string,
+        { id: string; total_fees: number; total_paid: number; balance: number }
+      >();
+
+      for (const plan of preview.invoices) {
+        if (plan.action === 'reuse') {
+          manifest.reusedCounts.invoices = (manifest.reusedCounts.invoices || 0) + 1;
+          continue;
+        }
+
+        const inv = plan.record;
+        const studentId = studentIdByCode.get(inv.studentCode);
+        const classId = classIdByCode.get(inv.classCode);
+        if (!studentId || !classId) {
+          runtimeIssues.push({
+            sheet: 'PROD LẬP HỌC PHÍ',
+            row: inv.rowNumber,
+            field: 'Mã khoản',
+            severity: 'warning',
+            code: 'INVOICE_SKIPPED',
+            message: `Bỏ qua hóa đơn ${inv.itemCode}: chưa có học sinh ${inv.studentCode} hoặc lớp ${inv.classCode}`,
+          });
+          continue;
+        }
+
+        let account = accountByStudentId.get(studentId);
+        if (!account) {
+          const { data: existingAccount } = await supabase
+            .from('student_accounts')
+            .select('id, total_fees, total_paid, balance')
+            .eq('student_id', studentId)
+            .eq('academic_year_id', currentYear.id)
+            .maybeSingle();
+
+          if (existingAccount) {
+            account = {
+              id: existingAccount.id,
+              total_fees: Number(existingAccount.total_fees) || 0,
+              total_paid: Number(existingAccount.total_paid) || 0,
+              balance: Number(existingAccount.balance) || 0,
+            };
+          } else {
+            const { data: createdAccount, error: accErr } = await supabase
+              .from('student_accounts')
+              .insert({
+                student_id: studentId,
+                academic_year_id: currentYear.id,
+                balance: 0,
+                total_fees: 0,
+                total_paid: 0,
+                status: 'active',
+              })
+              .select('id, total_fees, total_paid, balance')
+              .single();
+            if (accErr || !createdAccount) {
+              throw new Error(
+                `Không thể tạo tài khoản học phí cho ${inv.studentCode}: ${accErr?.message}`
+              );
+            }
+            account = {
+              id: createdAccount.id,
+              total_fees: 0,
+              total_paid: 0,
+              balance: 0,
+            };
+          }
+          accountByStudentId.set(studentId, account);
+        }
+
+        const dueDate = `${inv.billingMonth}-10`;
+        const { data: createdInvoice, error: invErr } = await supabase
+          .from('invoices')
+          .insert({
+            invoice_number: inv.itemCode,
+            student_id: studentId,
+            student_account_id: account.id,
+            academic_year_id: currentYear.id,
+            class_id: classId,
+            billing_period: inv.billingPeriod,
+            issue_date: inv.billingPeriod,
+            due_date: dueDate,
+            gross_amount: inv.totalAmount,
+            discount_amount: 0,
+            total_amount: inv.totalAmount,
+            paid_amount: inv.paidAmount,
+            status: inv.status,
+            notes: `Tong_Hop (${inv.itemCode}) batch ${batchId}${inv.note ? ` — ${inv.note}` : ''}`,
+          })
+          .select('id')
+          .single();
+
+        if (invErr || !createdInvoice) {
+          throw new Error(`Không thể tạo hóa đơn ${inv.itemCode}: ${invErr?.message}`);
+        }
+
+        await supabase.from('invoice_items').insert({
+          invoice_id: createdInvoice.id,
+          description: `Học phí tháng ${inv.billingMonth} (${inv.classCode})`,
+          quantity: 1,
+          unit_price: inv.totalAmount,
+          total_price: inv.totalAmount,
+        });
+
+        account.total_fees += inv.totalAmount;
+        account.total_paid += inv.paidAmount;
+        account.balance = account.total_fees - account.total_paid;
+
+        await supabase
+          .from('student_accounts')
+          .update({
+            total_fees: account.total_fees,
+            total_paid: account.total_paid,
+            balance: account.balance,
+          })
+          .eq('id', account.id);
+
+        manifest.createdInvoiceIds = manifest.createdInvoiceIds || [];
+        manifest.createdInvoiceIds.push(createdInvoice.id);
+        successCount += 1;
+      }
+    }
+
     // Persist batch manifest + issues
     const completedAt = new Date();
     const errorInserts = runtimeIssues.slice(0, 500).map((issue) => ({
@@ -1080,6 +1293,45 @@ export async function executeTongHopPilotImport(
 }
 
 async function cleanupManifestEntities(supabase: SupabaseClient, manifest: TongHopBatchManifest) {
+  const createdInvoiceIds = manifest.createdInvoiceIds || [];
+  if (createdInvoiceIds.length > 0) {
+    const { data: invoiceRows } = await supabase
+      .from('invoices')
+      .select('id, student_account_id, total_amount, paid_amount')
+      .in('id', createdInvoiceIds);
+
+    const deltaByAccount = new Map<string, { fees: number; paid: number }>();
+    for (const row of invoiceRows || []) {
+      if (!row.student_account_id) continue;
+      const prev = deltaByAccount.get(row.student_account_id) || { fees: 0, paid: 0 };
+      prev.fees += Number(row.total_amount) || 0;
+      prev.paid += Number(row.paid_amount) || 0;
+      deltaByAccount.set(row.student_account_id, prev);
+    }
+
+    await supabase.from('invoices').delete().in('id', createdInvoiceIds);
+
+    for (const [accountId, delta] of deltaByAccount.entries()) {
+      const { data: acc } = await supabase
+        .from('student_accounts')
+        .select('total_fees, total_paid')
+        .eq('id', accountId)
+        .maybeSingle();
+      if (acc) {
+        const nextFees = Math.max(0, (Number(acc.total_fees) || 0) - delta.fees);
+        const nextPaid = Math.max(0, (Number(acc.total_paid) || 0) - delta.paid);
+        await supabase
+          .from('student_accounts')
+          .update({
+            total_fees: nextFees,
+            total_paid: nextPaid,
+            balance: nextFees - nextPaid,
+          })
+          .eq('id', accountId);
+      }
+    }
+  }
+
   if (manifest.createdEnrollmentIds.length > 0) {
     await supabase
       .from('enrollment_events')
@@ -1165,15 +1417,30 @@ export async function rollbackTongHopBatch(
     throw new Error('Không tìm thấy manifest để rollback batch này');
   }
 
-  // Prevent rollback if newly created classes already have non-batch invoices, attendance, or grades
+  // Prevent rollback if newly created classes/invoices already have non-batch activity
+  const createdInvoiceSet = new Set(manifest.createdInvoiceIds || []);
+  if (createdInvoiceSet.size > 0) {
+    const { data: allocCheck } = await supabase
+      .from('payment_allocations')
+      .select('id')
+      .in('invoice_id', Array.from(createdInvoiceSet))
+      .limit(1);
+    if (allocCheck && allocCheck.length > 0) {
+      throw new Error(
+        'Không thể rollback tự động vì hóa đơn trong batch đã phát sinh phân bổ thanh toán.'
+      );
+    }
+  }
+
   if (manifest.createdClassIds.length > 0) {
     const [invCheck, attCheck, gradeCheck] = await Promise.all([
-      supabase.from('invoices').select('id').in('class_id', manifest.createdClassIds).limit(1),
+      supabase.from('invoices').select('id').in('class_id', manifest.createdClassIds),
       supabase.from('attendance').select('id').in('class_id', manifest.createdClassIds).limit(1),
       supabase.from('grades').select('id').in('class_id', manifest.createdClassIds).limit(1),
     ]);
+    const hasNonBatchInvoices = (invCheck.data || []).some((row) => !createdInvoiceSet.has(row.id));
     if (
-      (invCheck.data && invCheck.data.length > 0) ||
+      hasNonBatchInvoices ||
       (attCheck.data && attCheck.data.length > 0) ||
       (gradeCheck.data && gradeCheck.data.length > 0)
     ) {

@@ -46,12 +46,15 @@ export async function loadParsedTongHopFromRequest(request: Request): Promise<{
   parsed: TongHopParsedWorkbook;
   fileName: string;
   fileSize: number;
+  importInvoices: boolean;
 }> {
   const form = await request.formData();
   const fileEntry = form.get('file');
   const sheetUrlEntry = form.get('sheetUrl');
   const classCodes = parseFilterList(form.get('classCodes'));
   const teacherNames = parseFilterList(form.get('teacherNames'));
+  const importInvoicesRaw = form.get('importInvoices');
+  const importInvoices = importInvoicesRaw === 'true' || importInvoicesRaw === '1';
 
   let buffer: Buffer;
   let fileName: string;
@@ -111,5 +114,5 @@ export async function loadParsedTongHopFromRequest(request: Request): Promise<{
     );
   }
 
-  return { parsed, fileName, fileSize: buffer.length };
+  return { parsed, fileName, fileSize: buffer.length, importInvoices };
 }
