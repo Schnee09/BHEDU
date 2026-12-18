@@ -9,10 +9,7 @@ export interface UseAdminDataOptions {
   onSuccess?: (data: any) => void;
 }
 
-export function useAdminData<T = any>(
-  url: string | null,
-  options?: UseAdminDataOptions
-) {
+export function useAdminData<T = any>(url: string | null, options?: UseAdminDataOptions) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(!!url);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +32,7 @@ export function useAdminData<T = any>(
       setData(processedData);
       options?.onSuccess?.(processedData);
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Failed to fetch data';
+      const errorMsg = err instanceof Error ? err.message : 'Không thể tải dữ liệu';
       setError(errorMsg);
       logger.error('Admin data fetch failed', new Error(errorMsg), { url });
       options?.onError?.(err instanceof Error ? err : new Error(errorMsg));

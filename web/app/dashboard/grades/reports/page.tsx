@@ -183,7 +183,7 @@ function ReportCardsContent() {
       // Create printable document
       const printWindow = window.open('', '_blank');
       if (!printWindow) {
-        alert('Please allow popups to generate report cards');
+        alert('Vui lòng cho phép mở cửa sổ bật lên (popup) để tạo phiếu điểm');
         return;
       }
 
@@ -192,7 +192,7 @@ function ReportCardsContent() {
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Report Cards - ${classData.name}</title>
+  <title>Phiếu điểm - ${classData.name}</title>
   <style>
     @media print {
       @page { margin: 0.5in; }
@@ -367,7 +367,7 @@ function ReportCardsContent() {
         </div>
 
         <div class="footer">
-          <p>Generated on ${new Date().toLocaleString('en-US')}</p>
+          <p>Ngày tạo: ${new Date().toLocaleString('vi-VN')}</p>
         </div>
       </div>
     `;
@@ -380,7 +380,7 @@ function ReportCardsContent() {
     // Create a printable HTML document
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Please allow popups to generate report cards');
+      alert('Vui lòng cho phép mở cửa sổ bật lên (popup) để tạo phiếu điểm');
       return;
     }
 
@@ -389,7 +389,7 @@ function ReportCardsContent() {
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Report Card - ${student.full_name}</title>
+  <title>Phiếu điểm - ${student.full_name}</title>
   <style>
     @media print {
       @page {

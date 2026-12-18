@@ -32,13 +32,13 @@ export const Skeleton: React.FC<SkeletonProps> = React.memo(
           className={`${baseStyles} ${shapeStyles} ${className}`}
           style={style}
           role="status"
-          aria-label="Loading..."
+          aria-label="Đang tải..."
         />
       );
     }
 
     return (
-      <div className="space-y-2" role="status" aria-label="Loading...">
+      <div className="space-y-2" role="status" aria-label="Đang tải...">
         {skeletons.map((i) => (
           <div key={i} className={`${baseStyles} ${shapeStyles} ${className}`} style={style} />
         ))}

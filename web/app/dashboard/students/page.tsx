@@ -228,7 +228,9 @@ function StudentsPage() {
     }
 
     if (
-      !confirm(`Archive ${selectedIds.size} student(s)? This will set their status to inactive.`)
+      !confirm(
+        `Lưu trữ ${selectedIds.size} học sinh? Trạng thái của học sinh sẽ chuyển thành ngưng hoạt động.`
+      )
     ) {
       return;
     }
@@ -238,7 +240,7 @@ function StudentsPage() {
 
       await bulkArchiveStudents(Array.from(selectedIds));
 
-      toast.success('Students archived', `Successfully archived ${selectedIds.size} student(s)`);
+      toast.success('Đã lưu trữ học sinh', `Đã lưu trữ thành công ${selectedIds.size} học sinh`);
 
       // Audit log
       await createAuditLog({
@@ -270,7 +272,9 @@ function StudentsPage() {
       return;
     }
 
-    if (!confirm(`Archive ${student.full_name}? This will set their status to inactive.`)) {
+    if (
+      !confirm(`Lưu trữ học sinh ${student.full_name}? Trạng thái sẽ chuyển thành ngưng hoạt động.`)
+    ) {
       return;
     }
 
@@ -289,11 +293,11 @@ function StudentsPage() {
         metadata: { studentId: student.id },
       });
 
-      toast.success('Student archived', `${student.full_name} has been archived`);
+      toast.success('Đã lưu trữ học sinh', `${student.full_name} đã được lưu trữ`);
       refetch();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Archive failed';
-      toast.error('Archive failed', message);
+      const message = err instanceof Error ? err.message : 'Lưu trữ thất bại';
+      toast.error('Lưu trữ thất bại', message);
       logger.error('Archive student error', err instanceof Error ? err : new Error(String(err)));
     }
   };
@@ -409,7 +413,7 @@ function StudentsPage() {
   // Export CSV
   const handleExportCSV = () => {
     if (students.length === 0) {
-      toast.warning('No data', 'No students to export');
+      toast.warning('Không có dữ liệu', 'Không có học sinh nào để xuất');
       return;
     }
 
@@ -456,7 +460,7 @@ function StudentsPage() {
     link.click();
     document.body.removeChild(link);
 
-    toast.success('Export complete', `Exported ${studentsToExport.length} student(s)`);
+    toast.success('Xuất dữ liệu hoàn tất', `Đã xuất ${studentsToExport.length} học sinh`);
     logger.info('Students exported', { count: studentsToExport.length });
   };
 

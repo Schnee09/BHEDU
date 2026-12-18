@@ -177,7 +177,7 @@ interface LoadingStateProps {
 }
 
 export const LoadingState: React.FC<LoadingStateProps> = ({
-  message = 'Loading...',
+  message = 'Đang tải...',
   className = '',
 }) => {
   return (
