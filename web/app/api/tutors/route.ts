@@ -1,13 +1,16 @@
 import { apiSuccess, createApiHandler, createGetHandler } from '@/lib/api/apiHandler';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
 import { teacherService } from '@/lib/services/teacherService';
 import { z } from 'zod';
 
 /**
- * GET /api/tutors - List all tutors
+ * GET /api/tutors - List tutors (bounded pagination)
  */
 export const GET = createGetHandler({ permission: 'users.view' }, async ({ searchParams }) => {
   const search = searchParams.get('search') || undefined;
-  const tutors = await teacherService.getTutors({ search });
+  const page = parseBoundedInteger(searchParams.get('page'), { defaultValue: 1, max: 1000 });
+  const limit = parseBoundedInteger(searchParams.get('limit'), { defaultValue: 100, max: 500 });
+  const tutors = await teacherService.getTutors({ search, page, limit });
   return apiSuccess({ tutors });
 });
 

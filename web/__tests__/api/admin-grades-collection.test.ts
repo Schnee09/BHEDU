@@ -7,7 +7,7 @@ import { getAuthContext } from '@/lib/auth/guard';
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 
 const query: Record<string, jest.Mock> = {};
-for (const method of ['select', 'is', 'order', 'eq', 'in', 'upsert']) {
+for (const method of ['select', 'is', 'order', 'eq', 'in', 'upsert', 'range']) {
   query[method] = jest.fn(() => query);
 }
 query.single = jest.fn();
@@ -40,18 +40,19 @@ describe('/api/admin/grades collection', () => {
       profile: { id: 'admin-1' },
       role: 'admin',
     } as Awaited<ReturnType<typeof getAuthContext>>);
-    for (const method of ['select', 'is', 'order', 'eq', 'in', 'upsert']) {
+    for (const method of ['select', 'is', 'order', 'eq', 'in', 'upsert', 'range']) {
       query[method]!.mockReturnValue(query);
     }
     query.single!.mockResolvedValue({ data: { id: 'grade-1' }, error: null });
   });
 
-  it('hides deleted grades and reads transitional semester codes', async () => {
-    const response = await GET(request('GET', '?semester=2026-2027-HK2'));
+  it('hides deleted grades and reads transitional semester codes with bounded pagination', async () => {
+    const response = await GET(request('GET', '?semester=2026-2027-HK2&page=2&limit=50'));
 
     expect(response.status).toBe(200);
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
     expect(query.in).toHaveBeenCalledWith('semester', ['2', '2026-2027-HK2']);
+    expect(query.range).toHaveBeenCalledWith(50, 99);
   });
 
   it('stores the canonical semester and restores a deleted grade on upsert', async () => {

@@ -17,6 +17,7 @@ import { getDataClient } from '@/lib/auth/dataClient';
 import { getAuthContext } from '@/lib/auth/guard';
 import { getGradeSemesterAliases, normalizeGradeSemester } from '@/lib/grades/semester';
 import { canAccessClass } from '@/lib/auth/classAccess';
+import { parseBoundedInteger } from '@/lib/api/queryParams';
 
 const VALID_COMPONENT_TYPES = ['oral', 'fifteen_min', 'one_period', 'midterm', 'final'];
 const VALID_SEMESTERS = ['1', '2'];
@@ -40,6 +41,10 @@ export async function GET(request: NextRequest) {
     const subjectId = searchParams.get('subject_id');
     const semester = searchParams.get('semester');
     const componentType = searchParams.get('component_type');
+    const page = parseBoundedInteger(searchParams.get('page'), { defaultValue: 1, max: 10000 });
+    const limit = parseBoundedInteger(searchParams.get('limit'), { defaultValue: 200, max: 500 });
+    const start = (page - 1) * limit;
+    const end = start + limit - 1;
 
     const { supabase } = await getDataClient(request);
     let scopedStudentId = studentId;
@@ -99,7 +104,8 @@ export async function GET(request: NextRequest) {
         student:profiles!grades_student_id_fkey(id, full_name, email, student_code),
         class:classes!grades_class_id_fkey(id, name),
         subject:subjects!grades_subject_id_fkey(id, name, code)
-      `
+      `,
+        { count: 'exact' }
       )
       .is('deleted_at', null)
       .order('created_at', { ascending: false });
@@ -118,13 +124,15 @@ export async function GET(request: NextRequest) {
     }
     if (componentType) query = query.eq('component_type', componentType);
 
-    const { data: gradeData, error: gradeError } = await query;
+    const { data: gradeData, error: gradeError, count } = await query.range(start, end);
     if (gradeError) throw gradeError;
 
     return NextResponse.json({
       success: true,
       data: gradeData || [],
-      total: gradeData?.length || 0,
+      total: count ?? (gradeData?.length || 0),
+      page,
+      pageSize: limit,
     });
   } catch (error: any) {
     console.error('[API] Grades error:', error);

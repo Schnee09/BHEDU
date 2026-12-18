@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { BaseRepository, PaginatedResult } from './base';
+import { sanitizePostgrestSearch } from '@/lib/api/queryParams';
 
 export interface Teacher {
   id: string;
@@ -66,9 +67,10 @@ export class TeacherRepository extends BaseRepository<any, any, any> {
       query = query.is('deleted_at', null);
     }
 
-    if (filters.search) {
+    const safeSearch = sanitizePostgrestSearch(filters.search);
+    if (safeSearch) {
       query = query.or(
-        `full_name.ilike.%${filters.search}%,email.ilike.%${filters.search}%,teacher_code.ilike.%${filters.search}%`
+        `full_name.ilike.%${safeSearch}%,email.ilike.%${safeSearch}%,teacher_code.ilike.%${safeSearch}%`
       );
     }
 

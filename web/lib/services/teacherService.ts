@@ -1,6 +1,7 @@
 import { createLazyService } from './lazyService';
 
 import { ValidationError } from '@/lib/api/errors';
+import { sanitizePostgrestSearch } from '@/lib/api/queryParams';
 import { createServiceClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TeacherRepository } from '../repositories/TeacherRepository';
@@ -163,7 +164,12 @@ export class TeacherService {
   /**
    * Lists teachers with their profiles, department, active classes, student counts, and weekly sessions
    */
-  async getTeachers(filters?: { search?: string; department?: string }) {
+  async getTeachers(filters?: {
+    search?: string;
+    department?: string;
+    page?: number;
+    limit?: number;
+  }) {
     let query = this.supabase
       .from('profiles')
       .select(
@@ -204,13 +210,19 @@ export class TeacherService {
       .eq('role', 'teacher')
       .is('deleted_at', null);
 
-    if (filters?.search) {
+    const safeSearch = sanitizePostgrestSearch(filters?.search);
+    if (safeSearch) {
       query = query.or(
-        `full_name.ilike.%${filters.search}%,email.ilike.%${filters.search}%,teacher_code.ilike.%${filters.search}%,phone.ilike.%${filters.search}%`
+        `full_name.ilike.%${safeSearch}%,email.ilike.%${safeSearch}%,teacher_code.ilike.%${safeSearch}%,phone.ilike.%${safeSearch}%`
       );
     }
 
-    const { data, error } = await query.order('full_name', { ascending: true });
+    const page = Math.max(1, filters?.page || 1);
+    const limit = Math.min(500, Math.max(1, filters?.limit || 200));
+    const start = (page - 1) * limit;
+    const end = start + limit - 1;
+
+    const { data, error } = await query.order('full_name', { ascending: true }).range(start, end);
 
     if (error) {
       console.error('Error fetching teachers in getTeachers:', error);
@@ -339,7 +351,7 @@ export class TeacherService {
   /**
    * Lists tutors with their profiles and teacher details
    */
-  async getTutors(filters?: { search?: string }) {
+  async getTutors(filters?: { search?: string; page?: number; limit?: number }) {
     let query = this.supabase
       .from('profiles')
       .select(
@@ -363,20 +375,27 @@ export class TeacherService {
       .eq('role', 'tutor')
       .is('deleted_at', null);
 
-    if (filters?.search) {
+    const safeSearch = sanitizePostgrestSearch(filters?.search);
+    if (safeSearch) {
       query = query.or(
-        `full_name.ilike.%${filters.search}%,email.ilike.%${filters.search}%,teacher_code.ilike.%${filters.search}%,phone.ilike.%${filters.search}%`
+        `full_name.ilike.%${safeSearch}%,email.ilike.%${safeSearch}%,teacher_code.ilike.%${safeSearch}%,phone.ilike.%${safeSearch}%`
       );
     }
 
-    const { data, error } = await query.order('full_name', { ascending: true }).limit(100);
+    const page = Math.max(1, filters?.page || 1);
+    const limit = Math.min(500, Math.max(1, filters?.limit || 100));
+    const start = (page - 1) * limit;
+    const end = start + limit - 1;
+
+    const { data, error } = await query.order('full_name', { ascending: true }).range(start, end);
 
     if (error) {
       console.error('Error fetching tutors:', error);
       const fallback = await this.repository.findTeachersWithStats({
-        search: filters?.search,
+        search: safeSearch || undefined,
         teacher_type: 'tutor',
-        limit: 100,
+        page,
+        limit,
       });
       return fallback.data.map((item) => ({
         id: item.id,

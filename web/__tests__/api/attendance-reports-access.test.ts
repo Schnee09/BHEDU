@@ -147,4 +147,22 @@ describe('GET /api/attendance/reports access', () => {
     expect(response.status).toBe(400);
     expect(createServiceClient).not.toHaveBeenCalled();
   });
+
+  it('forwards bounded page and limit parameters to AttendanceRepository', async () => {
+    authenticate('admin', 'admin-1');
+    const findAll = jest
+      .fn()
+      .mockResolvedValue({ data: [], total: 0, page: 2, pageSize: 25, totalPages: 0 });
+    (AttendanceRepository as jest.Mock).mockImplementation(() => ({ findAll }));
+
+    const response = await GET(request('?page=2&limit=25'), { params: Promise.resolve({}) } as any);
+
+    expect(response.status).toBe(200);
+    expect(findAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        page: 2,
+        limit: 25,
+      })
+    );
+  });
 });

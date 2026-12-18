@@ -13,6 +13,8 @@ export const GET = createGetHandler(
   { permission: 'attendance.view' },
   async ({ searchParams, user }) => {
     const parsedQuery = attendanceQuerySchema.safeParse({
+      page: searchParams.get('page') || undefined,
+      limit: searchParams.get('limit') || undefined,
       class_id: searchParams.get('classId') || undefined,
       student_id: searchParams.get('studentId') || undefined,
       from_date: searchParams.get('from_date') || searchParams.get('startDate') || undefined,
@@ -28,6 +30,8 @@ export const GET = createGetHandler(
     const query = parsedQuery.data;
 
     const filters = {
+      page: query.page,
+      limit: query.limit,
       class_id: query.class_id,
       student_id: query.student_id,
       from_date: query.from_date,

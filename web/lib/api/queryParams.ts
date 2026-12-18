@@ -15,3 +15,11 @@ export function parseBoundedInteger(
 
   return Math.min(max, Math.max(min, parsed));
 }
+
+export function sanitizePostgrestSearch(value: string | null | undefined): string {
+  if (!value) return '';
+  return value
+    .replace(/[%_,().*\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
