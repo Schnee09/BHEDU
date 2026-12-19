@@ -160,10 +160,11 @@ describe('Unified Permission Checks (hasPermission)', () => {
     expect(hasPermission('super_admin', 'finance.refund')).toBe(true);
   });
 
-  it('owner should have finance and report permissions but not system settings', () => {
+  it('owner should have finance, audit, and report permissions but not system settings', () => {
     expect(hasPermission('owner', 'finance.refund')).toBe(true);
     expect(hasPermission('owner', 'finance.view')).toBe(true);
     expect(hasPermission('owner', 'reports.view')).toBe(true);
+    expect(hasPermission('owner', 'system.audit')).toBe(true);
     expect(hasPermission('owner', 'system.settings')).toBe(false);
     expect(hasPermission('owner', 'attendance.mark')).toBe(false);
   });

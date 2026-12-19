@@ -660,6 +660,7 @@ export const BASE_ROLE_PERMISSIONS: Record<UserRole, PermissionCode[]> = {
     'roles.manage',
     'permissions.manage',
     'parent_links.view',
+    'system.audit',
   ],
   admin: [
     'roles.view',
