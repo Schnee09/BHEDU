@@ -269,7 +269,9 @@ async function loadExistingReferenceData(supabase: SupabaseClient) {
     fetchAllRows(() =>
       supabase
         .from('classes')
-        .select('id, name, teacher_id, academic_year_id, subject_id, schedule, status')
+        .select(
+          'id, name, teacher_id, academic_year_id, subject_id, schedule, status, capacity, max_capacity'
+        )
         .is('deleted_at', null)
     ),
     fetchAllRows(() =>
@@ -835,12 +837,49 @@ export async function executeTongHopPilotImport(
     }
 
     // 2. Classes & Timetable slots
+    const activeEnrollCountByClassCode = new Map<string, number>();
+    for (const enr of parsed.enrollments) {
+      if (enr.mappedStatus === 'enrolled') {
+        activeEnrollCountByClassCode.set(
+          enr.classCode,
+          (activeEnrollCountByClassCode.get(enr.classCode) || 0) + 1
+        );
+      }
+    }
+
+    const existingEnrolledByClassId = new Map<string, number>();
+    for (const existingEnr of ref.enrollments) {
+      if (existingEnr.status === 'enrolled' && existingEnr.class_id) {
+        existingEnrolledByClassId.set(
+          existingEnr.class_id,
+          (existingEnrolledByClassId.get(existingEnr.class_id) || 0) + 1
+        );
+      }
+    }
+
     const classIdByCode = new Map<string, string>();
     for (const plan of preview.classes) {
       const cls = plan.record;
       let classId = plan.existingId;
+      const incomingActiveCount = activeEnrollCountByClassCode.get(cls.classCode) || 0;
+      const targetCapacity = Math.max(25, incomingActiveCount + 5);
+
       if (plan.action === 'reuse' && classId) {
         manifest.reusedCounts.classes += 1;
+        const existingClass = ref.classes.find((c) => c.id === classId);
+        const currentEffectiveCap = existingClass?.capacity ?? existingClass?.max_capacity ?? 12;
+        const existingActiveCount = existingEnrolledByClassId.get(classId) || 0;
+        const requiredCap = Math.max(incomingActiveCount, existingActiveCount);
+        if (currentEffectiveCap < requiredCap) {
+          const bumpedCapacity = Math.max(25, requiredCap + 5);
+          const { error: capErr } = await supabase
+            .from('classes')
+            .update({ capacity: bumpedCapacity, max_capacity: bumpedCapacity })
+            .eq('id', classId);
+          if (capErr) {
+            throw new Error(`Lỗi cập nhật sĩ số lớp ${cls.classCode}: ${capErr.message}`);
+          }
+        }
       } else {
         const subject = ref.subjects.find((s) => normText(s.name) === normText(cls.subjectName));
         const year = ref.academicYears.find((y) => y.name === cls.academicYear) || currentYear;
@@ -855,6 +894,8 @@ export async function executeTongHopPilotImport(
             grade_level: cls.gradeLevel || null,
             schedule: cls.scheduleLabel || null,
             sessions_per_week: Math.max(cls.daysOfWeek.length, 1),
+            capacity: targetCapacity,
+            max_capacity: targetCapacity,
             status: cls.status,
             created_by: options.actorId,
           })

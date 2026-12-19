@@ -500,6 +500,176 @@ describe('tongHopImporter dry-run and rollback', () => {
     });
   });
 
+  it('sets capacity and max_capacity dynamically for new and reused classes exceeding 12 students', async () => {
+    const students = Array.from({ length: 14 }, (_, idx) => {
+      const code = `HS2026${String(idx + 1).padStart(4, '0')}`;
+      return {
+        rowNumber: idx + 5,
+        rawCode: `HS26${String(idx + 1).padStart(4, '0')}`,
+        studentCode: code,
+        legacyCode: `HS26${String(idx + 1).padStart(4, '0')}`,
+        fullName: `Học Sinh ${idx + 1}`,
+        phone: null,
+        rawPhone: '',
+        zaloName: null,
+        nationalId: null,
+        address: null,
+        school: null,
+        sheetWarning: null,
+      };
+    });
+
+    const enrollments = students.map((s, idx) => ({
+      rowNumber: idx + 5,
+      rawStudentCode: s.rawCode,
+      studentCode: s.studentCode,
+      studentName: s.fullName,
+      classCode: '12L1',
+      teacherDisplayName: 'Cô Nguyệt',
+      enrollmentDate: '2026-06-01',
+      endDate: null,
+      rawStatus: 'Đang học',
+      mappedStatus: 'enrolled' as const,
+      notes: null,
+    }));
+
+    const parsed: TongHopParsedWorkbook = {
+      fileHash: 'cap-hash',
+      availableClasses: [],
+      availableTeachers: ['Cô Nguyệt'],
+      appliedFilters: { classCodes: ['12L1'], teacherNames: [] },
+      classes: [
+        {
+          rowNumber: 5,
+          classCode: '12L1',
+          systemKey: '2627-12L01',
+          academicYear: '2026-2027',
+          subjectName: 'Vật lý',
+          gradeLevel: '12',
+          teacherDisplayName: 'Cô Nguyệt',
+          teacherLookupKey: 'nguyet',
+          currentName: '12',
+          proposedName: '12L1',
+          scheduleLabel: null,
+          daysOfWeek: [],
+          startTime: null,
+          endTime: null,
+          status: 'active',
+          rawStatus: 'Đang hoạt động',
+        },
+      ],
+      students,
+      enrollments,
+      invoices: [],
+      issues: [],
+      inFileDuplicateGroups: [],
+      financePreview: {
+        hasFinanceSheets: false,
+        approvedInvoiceCount: 0,
+        unapprovedInvoiceCount: 0,
+        totalApprovedTuition: 0,
+        confirmedPaymentCount: 0,
+        totalConfirmedCollected: 0,
+        estimatedOutstanding: 0,
+      },
+    };
+
+    const classUpdates: unknown[] = [];
+    let profileCalls = 0;
+
+    const supabase = {
+      rpc: jest.fn().mockResolvedValue({ data: [{ id: 'enr-ok' }], error: null }),
+      from: jest.fn((table: string) => {
+        if (table === 'import_logs') {
+          return {
+            insert: jest.fn(() => ({
+              select: jest.fn(() => ({
+                single: jest.fn().mockResolvedValue({ data: { id: 'batch-cap-1' }, error: null }),
+              })),
+            })),
+            update: jest.fn(() => makeQuery({ data: null, error: null })),
+          };
+        }
+        if (table === 'academic_years') {
+          return makeQuery({
+            data: [{ id: 'ay-1', name: '2026-2027', is_current: true }],
+            error: null,
+          });
+        }
+        if (table === 'subjects') {
+          return makeQuery({ data: [{ id: 'sub-1', name: 'Vật lý', code: 'LY' }], error: null });
+        }
+        if (table === 'profiles') {
+          profileCalls += 1;
+          if (profileCalls % 3 === 1) {
+            return makeQuery({
+              data: [
+                {
+                  id: 'tch-1',
+                  full_name: 'Cô Nguyệt',
+                  email: 'nguyet@bhedu.vn',
+                  role: 'teacher',
+                  teacher_code: null,
+                },
+              ],
+              error: null,
+            });
+          }
+          if (profileCalls % 3 === 2) {
+            return makeQuery({
+              data: students.map((s, idx) => ({
+                id: `stu-${idx + 1}`,
+                full_name: s.fullName,
+                student_code: s.studentCode,
+                student_id: null,
+                phone: null,
+                email: `${s.studentCode.toLowerCase()}@student.bhedu.vn`,
+                personal_email: null,
+                grade_level: '12',
+                status: 'active',
+              })),
+              error: null,
+            });
+          }
+          return makeQuery({ data: [], error: null });
+        }
+        if (table === 'classes') {
+          return {
+            ...makeQuery({
+              data: [
+                {
+                  id: 'cls-1',
+                  name: '12L1 — Cô Nguyệt',
+                  teacher_id: 'tch-1',
+                  academic_year_id: 'ay-1',
+                  subject_id: 'sub-1',
+                  schedule: null,
+                  status: 'active',
+                  capacity: 12,
+                  max_capacity: 12,
+                },
+              ],
+              error: null,
+            }),
+            update: jest.fn((payload: unknown) => {
+              classUpdates.push(payload);
+              return makeQuery({ data: null, error: null });
+            }),
+          };
+        }
+        return makeQuery({ data: [], error: null });
+      }),
+    };
+
+    await executeTongHopPilotImport(supabase as never, parsed, {
+      actorId: 'admin-1',
+      fileName: 'cap.xlsx',
+      fileSize: 512,
+    });
+
+    expect(classUpdates).toEqual([{ capacity: 25, max_capacity: 25 }]);
+  });
+
   it('blocks rollback if imported classes already accumulated invoices, attendance, or grades', async () => {
     const manifest = {
       version: 1,
