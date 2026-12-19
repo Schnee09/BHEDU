@@ -75,6 +75,18 @@ describe('Supabase migrations', () => {
     expect(migration).toContain('REVOKE ALL ON TABLE public.%I FROM PUBLIC, anon, authenticated');
   });
 
+  it('seeds default payment methods idempotently', () => {
+    const migration = fs.readFileSync(
+      path.join(migrationsDirectory, '20261219100000_seed_default_payment_methods.sql'),
+      'utf8'
+    );
+
+    expect(migration).toContain("'cash'::public.payment_method_type");
+    expect(migration).toContain("'bank_transfer'::public.payment_method_type");
+    expect(migration).toContain("'digital_wallet'::public.payment_method_type");
+    expect(migration).toContain('WHERE NOT EXISTS');
+  });
+
   it('ensures no client component calls Supabase .rpc() directly', () => {
     const webRoot = process.cwd();
     const clientDirs = ['app', 'components', 'hooks'];
