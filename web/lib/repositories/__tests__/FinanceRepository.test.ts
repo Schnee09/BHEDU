@@ -249,14 +249,15 @@ describe('FinanceRepository invoice filters', () => {
     expect(invoiceQuery.eq).toHaveBeenCalledWith('class_id', 'class-1');
   });
 
-  it('filters the complete calendar month even when the UI sends its first day', async () => {
+  it('filters the complete calendar month by billing_period (falling back to issue_date for legacy invoices)', async () => {
     const invoiceQuery = createInvoiceQuery();
     const supabase = { from: jest.fn().mockReturnValue(invoiceQuery) };
 
     await new FinanceRepository(supabase as never).findInvoices({ month: '2026-12-01' });
 
-    expect(invoiceQuery.gte).toHaveBeenCalledWith('issue_date', '2026-12-01');
-    expect(invoiceQuery.lt).toHaveBeenCalledWith('issue_date', '2027-01-01');
+    expect(invoiceQuery.or).toHaveBeenCalledWith(
+      'and(billing_period.gte.2026-12-01,billing_period.lt.2027-01-01),and(billing_period.is.null,issue_date.gte.2026-12-01,issue_date.lt.2027-01-01)'
+    );
   });
 
   it('sanitizes search terms and resolves matching students before filtering invoices', async () => {

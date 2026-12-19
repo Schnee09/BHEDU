@@ -526,7 +526,9 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
         .toString()
         .padStart(2, '0')}-01`;
       const nextMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
-      query = query.gte('issue_date', monthStart).lt('issue_date', nextMonth);
+      query = query.or(
+        `and(billing_period.gte.${monthStart},billing_period.lt.${nextMonth}),and(billing_period.is.null,issue_date.gte.${monthStart},issue_date.lt.${nextMonth})`
+      );
     }
 
     // Filter by student search (full_name, student_code, or invoice_number)
