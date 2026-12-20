@@ -101,8 +101,6 @@ function ReportsPageContent() {
   const toast = useToast();
   // Filters
   const [academicYears, setAcademicYears] = useState<{ id: string; name: string }[]>([]);
-  const [classesList, setClassesList] = useState<any[]>([]);
-  const [coursesList, setCoursesList] = useState<any[]>([]);
 
   const [selectedAcademicYear, setSelectedAcademicYear] = useState<string | null>(null);
   const [selectedClassFilter, setSelectedClassFilter] = useState<string | null>(null);
@@ -113,7 +111,7 @@ function ReportsPageContent() {
   const [attendanceEnd, setAttendanceEnd] = useState<string | null>(null);
 
   useEffect(() => {
-    // load academic years, classes, courses for filter selects
+    // Load academic years for filter select
     const load = async () => {
       try {
         const ayRes = await apiFetch('/api/admin/academic-years');
@@ -122,20 +120,6 @@ function ReportsPageContent() {
           const ay = ayJson?.data || ayJson?.academic_years || [];
           setAcademicYears(ay || []);
           if (ay && ay.length > 0) setSelectedAcademicYear((prev) => prev || ay[0].id);
-        }
-
-        const classesRes = await apiFetch('/api/classes');
-        if (classesRes.ok) {
-          const cjson = await classesRes.json().catch(() => null);
-          const cls = cjson?.classes || cjson?.data || [];
-          setClassesList(cls || []);
-        }
-
-        const coursesRes = await apiFetch('/api/admin/courses');
-        if (coursesRes.ok) {
-          const cojson = await coursesRes.json().catch(() => null);
-          const cos = cojson?.data || [];
-          setCoursesList(cos || []);
         }
       } catch (e) {
         console.error('Failed to load filter options', e);
@@ -154,12 +138,19 @@ function ReportsPageContent() {
   }>('/api/students?limit=1');
 
   const { data: classesData, loading: loadingClasses } = useFetch<{
-    data: { id: string }[];
-  }>('/api/classes');
+    classes?: { id: string; name: string }[];
+    data?: { id: string; name: string }[];
+    total?: number;
+    pagination?: { total?: number };
+  }>('/api/classes?limit=100');
 
-  const { data: coursesData, loading: loadingCourses } = useFetch<{
-    data: { id: string; teacher_id?: string }[];
-  }>('/api/admin/courses');
+  const { data: subjectsData, loading: loadingSubjects } = useFetch<{
+    subjects?: { id: string; name: string; is_active?: boolean }[];
+    data?: { id: string; name: string; is_active?: boolean }[];
+  }>('/api/subjects');
+
+  const classesList = classesData?.classes || classesData?.data || [];
+  const subjectsList = subjectsData?.subjects || subjectsData?.data || [];
 
   // Calculate stats
   const stats: ReportStats = {
@@ -170,12 +161,12 @@ function ReportsPageContent() {
       newThisMonth: 0,
     },
     classes: {
-      total: classesData?.data?.length || 0,
-      activeClasses: classesData?.data?.length || 0,
+      total: classesData?.pagination?.total ?? classesData?.total ?? classesList.length,
+      activeClasses: classesData?.pagination?.total ?? classesData?.total ?? classesList.length,
     },
     courses: {
-      total: coursesData?.data?.length || 0,
-      withTeacher: coursesData?.data?.filter((c) => c.teacher_id)?.length || 0,
+      total: subjectsList.length,
+      withTeacher: subjectsList.filter((s) => s.is_active !== false).length,
     },
     grades: {
       total: 0,
@@ -185,7 +176,7 @@ function ReportsPageContent() {
     },
   };
 
-  const loading = loadingStudents || loadingClasses || loadingCourses;
+  const loading = loadingStudents || loadingClasses || loadingSubjects;
 
   // Generate report
   const handleGenerateReport = async (type: ReportType) => {
@@ -442,7 +433,7 @@ function ReportsPageContent() {
                   className="w-full border rounded px-2 py-1"
                 >
                   <option value="">Tất cả</option>
-                  {coursesList.map((c) => (
+                  {subjectsList.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
