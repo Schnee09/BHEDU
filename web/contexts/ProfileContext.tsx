@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useContext, ReactNode, useEffect, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { supabase } from '@/lib/supabase/client';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import type { UserRole } from '@/lib/auth/core';
@@ -34,101 +42,167 @@ const ProfileContext = createContext<ProfileContextType>({
   refreshProfile: async () => {},
 });
 
+interface FetchProfileOptions {
+  force?: boolean;
+  session?: Session | null;
+}
+
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchProfile = async () => {
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+  const mountedRef = useRef(true);
+  const inFlightPromiseRef = useRef<Promise<void> | null>(null);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const profileRef = useRef<Profile | null>(null);
 
-      if (!session?.user) {
-        setProfile(null);
-        setLoading(false);
-        return;
-      }
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
-      const headers: Record<string, string> = {};
-      if (session?.access_token) {
-        headers['Authorization'] = `Bearer ${session.access_token}`;
-      }
+  const fetchProfile = useCallback(async (options?: FetchProfileOptions): Promise<void> => {
+    if (!options?.force && inFlightPromiseRef.current) {
+      return inFlightPromiseRef.current;
+    }
 
-      const response = await fetch('/api/profile', {
-        headers,
-      });
+    let requestPromise: Promise<void> | null = null;
+    requestPromise = (async () => {
+      try {
+        const session =
+          options?.session !== undefined
+            ? options.session
+            : (await supabase.auth.getSession()).data.session;
 
-      if (!response.ok) {
-        if (response.status === 401) {
-          console.log('[ProfileProvider] Unauthorized, clearing session...');
-          await supabase.auth.signOut();
-          setProfile(null);
+        if (!session?.user) {
+          loadedUserIdRef.current = null;
+          if (mountedRef.current) {
+            profileRef.current = null;
+            setProfile(null);
+            setLoading(false);
+          }
           return;
         }
 
-        let errorData;
-        try {
-          errorData = await response.json();
-        } catch (e) {
-          errorData = { message: 'Could not parse error JSON' };
+        const headers: Record<string, string> = {};
+        if (session?.access_token) {
+          headers['Authorization'] = `Bearer ${session.access_token}`;
         }
 
-        console.error(
-          `[ProfileProvider] Error fetching profile (Status ${response.status}):`,
-          errorData
-        );
-        return;
+        const response = await fetch('/api/profile', {
+          headers,
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            console.log('[ProfileProvider] Unauthorized, clearing session...');
+            await supabase.auth.signOut();
+            loadedUserIdRef.current = null;
+            if (mountedRef.current) {
+              profileRef.current = null;
+              setProfile(null);
+            }
+            return;
+          }
+
+          let errorData;
+          try {
+            errorData = await response.json();
+          } catch {
+            errorData = { message: 'Could not parse error JSON' };
+          }
+
+          console.error(
+            `[ProfileProvider] Error fetching profile (Status ${response.status}):`,
+            errorData
+          );
+          return;
+        }
+
+        const data = await response.json();
+
+        if (data) {
+          const photoUrl =
+            data.photo_url ||
+            session.user.user_metadata?.photo_url ||
+            session.user.user_metadata?.avatar_url ||
+            null;
+
+          const resolvedProfile: Profile = {
+            ...data,
+            photo_url: photoUrl,
+            avatar_url: photoUrl,
+          };
+          loadedUserIdRef.current = session.user.id;
+          profileRef.current = resolvedProfile;
+          if (mountedRef.current) {
+            setProfile(resolvedProfile);
+          }
+        }
+      } catch (err) {
+        console.error('[ProfileProvider] Unexpected error:', err);
+      } finally {
+        if (inFlightPromiseRef.current === requestPromise) {
+          inFlightPromiseRef.current = null;
+        }
+        if (mountedRef.current) {
+          setLoading(false);
+        }
       }
+    })();
 
-      const data = await response.json();
+    inFlightPromiseRef.current = requestPromise;
+    return requestPromise;
+  }, []);
 
-      if (data) {
-        const photoUrl =
-          data.photo_url ||
-          session.user.user_metadata?.photo_url ||
-          session.user.user_metadata?.avatar_url ||
-          null;
-
-        const resolvedProfile: Profile = {
-          ...data,
-          photo_url: photoUrl,
-          avatar_url: photoUrl,
-        };
-        setProfile(resolvedProfile);
-      }
-    } catch (err) {
-      console.error('[ProfileProvider] Unexpected error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const refreshProfile = useCallback(() => fetchProfile({ force: true }), [fetchProfile]);
 
   useEffect(() => {
-    let mounted = true;
+    mountedRef.current = true;
 
-    fetchProfile();
+    void fetchProfile();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      if (!mounted) return;
-      if (session?.user) {
-        fetchProfile();
-      } else {
+      if (!mountedRef.current) return;
+
+      if (!session?.user) {
+        loadedUserIdRef.current = null;
+        profileRef.current = null;
         setProfile(null);
         setLoading(false);
+        return;
+      }
+
+      if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
+        if (loadedUserIdRef.current === session.user.id || inFlightPromiseRef.current) {
+          return;
+        }
+        void fetchProfile({ session });
+        return;
+      }
+
+      if (event === 'SIGNED_IN') {
+        if (loadedUserIdRef.current === session.user.id && profileRef.current) {
+          return;
+        }
+        void fetchProfile({ force: true, session });
+        return;
+      }
+
+      if (event === 'USER_UPDATED') {
+        void fetchProfile({ force: true, session });
       }
     });
 
     return () => {
-      mounted = false;
+      mountedRef.current = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [fetchProfile]);
 
   return (
-    <ProfileContext.Provider value={{ profile, loading, refreshProfile: fetchProfile }}>
+    <ProfileContext.Provider value={{ profile, loading, refreshProfile }}>
       {children}
     </ProfileContext.Provider>
   );
