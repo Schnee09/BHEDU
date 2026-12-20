@@ -195,6 +195,14 @@ export default function GradesPageModern() {
 
   const availableCards = navCards
     .map((card) => {
+      if (card.href === '/dashboard/grades/transcripts' && isStudent && profile?.id) {
+        return {
+          ...card,
+          href: `/dashboard/students/${profile.id}/transcript`,
+          title: 'Bảng điểm của tôi',
+          description: 'Xem điểm giữa kỳ, cuối kỳ và kết quả học tập của bạn',
+        };
+      }
       if (card.isStudentOnly && isStudent && profile?.id) {
         return { ...card, href: `/dashboard/students/${profile.id}/transcript` };
       }
