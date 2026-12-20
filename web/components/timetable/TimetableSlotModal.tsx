@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
+import { fetchAllPaginated } from '@/lib/api/paginateClient';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getDisplayName } from '@/lib/utils/names';
 import { cn } from '@/lib/utils';
@@ -677,22 +678,27 @@ function TimetableSlotModalContent({
     let cancelled = false;
     const fetchOptions = async () => {
       try {
-        const [classRes, subRes, teacherRes, tutorRes, studentRes, roomsRes, schedulesRes] =
-          await Promise.all([
-            apiFetch('/api/classes'),
-            apiFetch('/api/subjects'),
-            apiFetch('/api/admin/users?role=instructors&limit=1000'),
-            apiFetch('/api/tutors?limit=1000'),
-            apiFetch('/api/admin/users?role=student&limit=1000'),
-            apiFetch('/api/settings?key=center_rooms'),
-            apiFetch('/api/settings?key=center_schedules'),
-          ]);
+        const [
+          classRes,
+          subRes,
+          fetchedTeachers,
+          tutorRes,
+          fetchedStudents,
+          roomsRes,
+          schedulesRes,
+        ] = await Promise.all([
+          apiFetch('/api/classes'),
+          apiFetch('/api/subjects'),
+          fetchAllPaginated<TeacherOption>('/api/admin/users?role=instructors'),
+          apiFetch('/api/tutors?limit=500'),
+          fetchAllPaginated<StudentOption>('/api/admin/users?role=student'),
+          apiFetch('/api/settings?key=center_rooms'),
+          apiFetch('/api/settings?key=center_schedules'),
+        ]);
 
         const classData = await classRes.json();
         const subData = await subRes.json();
-        const teacherData = await teacherRes.json();
         const tutorData = await tutorRes.json();
-        const studentData = await studentRes.json();
 
         const classRaw = classData.data?.data || classData.data || classData.classes;
         const fetchedClasses: ClassOption[] = Array.isArray(classRaw) ? classRaw : [];
@@ -700,23 +706,12 @@ function TimetableSlotModalContent({
         const subRaw = subData.data || subData.subjects;
         const fetchedSubjects: SubjectOption[] = Array.isArray(subRaw) ? subRaw : [];
 
-        const teacherRaw =
-          teacherData.data?.teachers ||
-          teacherData.teachers ||
-          teacherData.data?.data ||
-          teacherData.data ||
-          teacherData.users;
-        const fetchedTeachers: TeacherOption[] = Array.isArray(teacherRaw) ? teacherRaw : [];
-
         const tutorRaw =
           tutorData.data?.tutors ||
           tutorData.tutors ||
           tutorData.data?.data ||
           (Array.isArray(tutorData.data) ? tutorData.data : []);
         const fetchedTutors: TeacherOption[] = Array.isArray(tutorRaw) ? tutorRaw : [];
-
-        const studentRaw = studentData.data?.data || studentData.data || studentData.users;
-        const fetchedStudents: StudentOption[] = Array.isArray(studentRaw) ? studentRaw : [];
 
         let fetchedRooms: string[] = [];
         if (roomsRes.ok) {

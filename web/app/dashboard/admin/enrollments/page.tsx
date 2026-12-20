@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api/client';
+import { fetchAllPaginated } from '@/lib/api/paginateClient';
 import { useToast } from '@/hooks';
 import { usePermissions } from '@/hooks/usePermissions';
 import PageGuard from '@/components/PageGuard';
@@ -86,14 +87,9 @@ function EnrollmentsContent() {
 
   const loadAllStudents = useCallback(async () => {
     try {
-      const endpoint = canViewUsers
-        ? '/api/admin/users?role=student&limit=1000'
-        : '/api/students?limit=100';
-      const response = await apiFetch(endpoint);
-      if (response.ok) {
-        const data = await response.json();
-        setAvailableStudents(data.users || data.data || []);
-      }
+      const endpoint = canViewUsers ? '/api/admin/users?role=student' : '/api/students';
+      const students = await fetchAllPaginated<Student>(endpoint);
+      setAvailableStudents(students);
     } catch (error) {
       console.error('Failed to load students:', error);
     }

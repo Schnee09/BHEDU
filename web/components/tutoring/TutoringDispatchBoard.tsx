@@ -24,6 +24,7 @@ import { TimetableSlot, TeacherOption, StudentOption, SubjectOption } from '@/li
 import { DAYS, ALL_SESSIONS } from '@/lib/timetable/constants';
 import { getSubjectColor } from '@/lib/timetable/subject-colors';
 import { apiFetch } from '@/lib/api/client';
+import { fetchAllPaginated } from '@/lib/api/paginateClient';
 import { useToast } from '@/hooks/useToast';
 
 /**
@@ -282,15 +283,11 @@ export default function TutoringDispatchBoard({
     async function loadData() {
       setLoadingStudents(true);
       try {
-        const [studentRes, subRes] = await Promise.all([
-          apiFetch('/api/admin/users?role=student&limit=1000'),
+        const [sList, subRes] = await Promise.all([
+          fetchAllPaginated<StudentOption>('/api/admin/users?role=student'),
           apiFetch('/api/subjects'),
         ]);
-        if (studentRes.ok) {
-          const sJson = await studentRes.json();
-          const sList = sJson.data?.data || sJson.data || sJson.users || [];
-          setStudents(Array.isArray(sList) ? sList : []);
-        }
+        setStudents(sList);
         if (subRes.ok) {
           const subJson = await subRes.json();
           const subList = subJson.data || subJson.subjects || [];
