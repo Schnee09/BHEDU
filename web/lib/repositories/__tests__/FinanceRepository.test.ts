@@ -187,7 +187,7 @@ describe('FinanceRepository atomic operations', () => {
     ).rejects.toMatchObject({
       name: 'ValidationError',
       statusCode: 400,
-      message: 'Payment and invoice must belong to the same student',
+      message: 'Khoản thanh toán và hóa đơn phải thuộc cùng một học sinh.',
     });
 
     await expect(

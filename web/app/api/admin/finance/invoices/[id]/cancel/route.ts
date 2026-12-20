@@ -1,5 +1,6 @@
 import { apiSuccess, createApiHandler } from '@/lib/api';
 import { ValidationError } from '@/lib/api/errors';
+import { localizeFinanceRpcMessage } from '@/lib/finance/rpcErrors';
 import { cancelInvoiceSchema, uuidSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase/server';
 
@@ -17,7 +18,7 @@ export const POST = createApiHandler(
       p_cancelled_by: user.id,
     });
 
-    if (error) throw new ValidationError(error.message);
+    if (error) throw new ValidationError(localizeFinanceRpcMessage(error.message));
     const invoice = Array.isArray(data) ? data[0] : data;
     return apiSuccess(invoice);
   }

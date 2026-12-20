@@ -9,6 +9,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { BaseRepository, PaginatedResult } from './base';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { ConflictError, ValidationError } from '@/lib/api/errors';
+import { localizeFinanceRpcMessage } from '@/lib/finance/rpcErrors';
 
 export interface Invoice {
   id: string;
@@ -132,7 +133,9 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
 
   private throwRpcError(action: string, error: { code?: string; message?: string } | null): never {
     if (error?.code === '23505') {
-      throw new ConflictError(error.message || `${action} conflicted with an existing record`);
+      throw new ConflictError(
+        localizeFinanceRpcMessage(error.message, `${action} conflicted with an existing record`)
+      );
     }
     if (
       error?.code === 'P0001' ||
@@ -140,7 +143,9 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       error?.code === '22P02' ||
       error?.code === '22003'
     ) {
-      throw new ValidationError(error.message || `${action} failed validation`);
+      throw new ValidationError(
+        localizeFinanceRpcMessage(error.message, `${action} failed validation`)
+      );
     }
     throw new Error(`${action}: ${error?.message || 'No data returned'}`);
   }

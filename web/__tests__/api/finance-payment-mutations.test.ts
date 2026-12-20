@@ -97,7 +97,7 @@ describe('finance payment mutation routes', () => {
     });
     expect(response.status).toBe(400);
     const json = await response.json();
-    expect(json.error).toContain('same student');
+    expect(json.error).toBe('Khoản thanh toán và hóa đơn phải thuộc cùng một học sinh.');
   });
 
   it('forwards Idempotency-Key and maps refund conflicts to 409', async () => {
