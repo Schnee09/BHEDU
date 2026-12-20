@@ -255,7 +255,9 @@ function TranscriptPage({ params }: { params: Promise<{ id: string }> }) {
             <Card className="p-4 sm:p-5 bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xs border-none rounded-2xl">
               <p className="text-xs font-medium opacity-90 mb-1">Điểm trung bình</p>
               <p className="text-2xl sm:text-3xl font-bold font-mono">
-                {transcriptData.gpa.toFixed(2)}
+                {transcriptData.subjects.length > 0 && Number.isFinite(Number(transcriptData.gpa))
+                  ? Number(transcriptData.gpa).toFixed(2)
+                  : '—'}
               </p>
             </Card>
             <Card className="p-4 sm:p-5 bg-emerald-600 shadow-xs border-none text-white rounded-2xl">
@@ -370,7 +372,7 @@ function TranscriptPage({ params }: { params: Promise<{ id: string }> }) {
                   const textToCopy = `[TRUNG TÂM GIÁO DỤC BÙI HOÀNG - KẾT QUẢ HỌC TẬP]
 Kính gửi Quý Phụ huynh học sinh ${student.full_name},
 Trung tâm xin gửi phiếu kết quả học tập kỳ ${semLabel} (${yearName}):
-- Điểm trung bình: ${transcriptData.gpa}
+- Điểm trung bình: ${transcriptData.subjects.length > 0 ? Number(transcriptData.gpa).toFixed(1) : 'Chưa có dữ liệu'}
 - Hạnh kiểm: ${transcriptData.conduct}
 - Tỷ lệ chuyên cần: ${transcriptData.attendance_rate !== null ? `${transcriptData.attendance_rate}%` : 'Chưa có dữ liệu'}
 - Số môn học: ${transcriptData.subjects.length} môn

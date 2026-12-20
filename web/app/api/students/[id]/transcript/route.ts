@@ -335,7 +335,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             ? 'Học kỳ 1'
             : 'Học kỳ 2',
       subjects: subjects.sort((a: any, b: any) => a.subject_name.localeCompare(b.subject_name)),
-      gpa: gpa > 0 ? gpa.toFixed(1) : '—',
+      gpa,
       conduct: conduct ?? 'Chưa đánh giá',
       attendance_rate: attendanceRate,
       academic_classification: classification,
