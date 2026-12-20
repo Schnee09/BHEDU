@@ -7,6 +7,7 @@ import {
   isEnrollmentEffectiveOn,
 } from '@/lib/enrollments/effectiveDates';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAllPages } from '@/lib/supabase/paginate';
 
 export interface DashboardStats {
   totalStudents: number;
@@ -546,14 +547,22 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
   }> {
     const today = getCurrentDateOnly();
 
-    // 1. Get Student Profiles count and creation date
-    const { data: studentsData, error: studentsError } = await this.supabase
-      .from('profiles')
-      .select('created_at, is_active')
-      .eq('role', 'student')
-      .is('deleted_at', null);
-    if (studentsError) {
-      throw new Error(`Failed to fetch owner student metrics: ${studentsError.message}`);
+    // 1. Get Student Profiles count and creation date across all pages (avoid 1,000-row cap)
+    let studentsData: Array<{ created_at: string | null; is_active: boolean | null }>;
+    try {
+      studentsData = await fetchAllPages((from, to) =>
+        this.supabase
+          .from('profiles')
+          .select('created_at, is_active')
+          .eq('role', 'student')
+          .is('deleted_at', null)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+    } catch (studentsError) {
+      const message =
+        studentsError instanceof Error ? studentsError.message : String(studentsError);
+      throw new Error(`Failed to fetch owner student metrics: ${message}`);
     }
 
     // 2. Get classes list with capacity and enrolled count

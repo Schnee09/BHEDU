@@ -2,7 +2,18 @@ import { DashboardRepository } from '../DashboardRepository';
 
 function createQuery(result: { data: unknown; error: unknown; count?: number | null }) {
   const query: Record<string, jest.Mock | ((resolve: (value: unknown) => unknown) => unknown)> = {};
-  for (const method of ['select', 'eq', 'in', 'is', 'gte', 'lte', 'or', 'order', 'limit']) {
+  for (const method of [
+    'select',
+    'eq',
+    'in',
+    'is',
+    'gte',
+    'lte',
+    'or',
+    'order',
+    'limit',
+    'range',
+  ]) {
     query[method] = jest.fn(() => query);
   }
   query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
@@ -286,6 +297,39 @@ describe('DashboardRepository.getOwnerStats', () => {
     });
     expect(classesQuery.is).toHaveBeenCalledWith('deleted_at', null);
     expect(profilesQuery.is).toHaveBeenCalledWith('deleted_at', null);
+  });
+
+  it('paginates owner student metrics beyond 1,000 rows', async () => {
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({
+      created_at: `2026-01-${String((i % 28) + 1).padStart(2, '0')}`,
+      is_active: true,
+    }));
+    const page2 = Array.from({ length: 25 }, () => ({
+      created_at: '2026-02-01',
+      is_active: true,
+    }));
+    const profilesQuery = createQuery({ data: [], error: null, count: 4 });
+    (profilesQuery.range as jest.Mock)
+      .mockResolvedValueOnce({ data: page1, error: null })
+      .mockResolvedValueOnce({ data: page2, error: null });
+
+    const classesQuery = createQuery({ data: [], error: null });
+    const announcementsQuery = createQuery({ data: [], error: null });
+    const queries: Record<string, ReturnType<typeof createQuery>> = {
+      profiles: profilesQuery,
+      classes: classesQuery,
+      announcements: announcementsQuery,
+    };
+    const supabase = { from: jest.fn((table: string) => queries[table]) };
+    const repository = new DashboardRepository(supabase as never);
+
+    const result = await repository.getOwnerStats();
+
+    expect(profilesQuery.order).toHaveBeenCalledWith('id', { ascending: true });
+    expect(profilesQuery.range).toHaveBeenCalledTimes(2);
+    expect(profilesQuery.range).toHaveBeenNthCalledWith(1, 0, 999);
+    expect(profilesQuery.range).toHaveBeenNthCalledWith(2, 1000, 1999);
+    expect(result.studentsCount).toBe(1025);
   });
 
   it('does not turn a failed owner query into empty metrics', async () => {

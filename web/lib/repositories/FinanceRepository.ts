@@ -10,6 +10,7 @@ import { BaseRepository, PaginatedResult } from './base';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { ConflictError, ValidationError } from '@/lib/api/errors';
 import { localizeFinanceRpcMessage } from '@/lib/finance/rpcErrors';
+import { fetchAllPages } from '@/lib/supabase/paginate';
 
 export interface Invoice {
   id: string;
@@ -590,14 +591,24 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
    * Get finance dashboard statistics
    */
   async getOverviewStats(academicYearId: string): Promise<FinanceOverview> {
-    // 1. Aggregate invoice statistics
-    const { data: invoices, error: invoiceError } = await this.supabase
-      .from('invoices')
-      .select('total_amount, paid_amount, status')
-      .eq('academic_year_id', academicYearId);
-
-    if (invoiceError) {
-      throw new Error(`Failed to calculate overview: ${invoiceError.message}`);
+    // 1. Aggregate invoice statistics across all pages (PostgREST caps single responses at 1,000 rows)
+    let invoices: Array<{
+      total_amount: number | string;
+      paid_amount: number | string;
+      status: string;
+    }>;
+    try {
+      invoices = await fetchAllPages((from, to) =>
+        this.supabase
+          .from('invoices')
+          .select('total_amount, paid_amount, status')
+          .eq('academic_year_id', academicYearId)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+    } catch (invoiceError) {
+      const message = invoiceError instanceof Error ? invoiceError.message : String(invoiceError);
+      throw new Error(`Failed to calculate overview: ${message}`);
     }
 
     let totalInvoiced = 0;

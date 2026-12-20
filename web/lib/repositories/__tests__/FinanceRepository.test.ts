@@ -306,9 +306,13 @@ describe('FinanceRepository invoice filters', () => {
     const overviewQuery = {
       select: jest.fn(),
       eq: jest.fn(),
+      order: jest.fn(),
+      range: jest.fn(),
     };
     overviewQuery.select.mockReturnValue(overviewQuery);
-    overviewQuery.eq.mockResolvedValue({
+    overviewQuery.eq.mockReturnValue(overviewQuery);
+    overviewQuery.order.mockReturnValue(overviewQuery);
+    overviewQuery.range.mockResolvedValue({
       data: [
         { total_amount: 1_000_000, paid_amount: 1_000_000, status: 'paid' },
         { total_amount: 800_000, paid_amount: 0, status: 'pending' },
@@ -320,6 +324,8 @@ describe('FinanceRepository invoice filters', () => {
 
     const overview = await new FinanceRepository(supabase as never).getOverviewStats('year-1');
 
+    expect(overviewQuery.order).toHaveBeenCalledWith('id', { ascending: true });
+    expect(overviewQuery.range).toHaveBeenCalledWith(0, 999);
     expect(overview).toEqual({
       totalInvoiced: 1_800_000,
       totalPaid: 1_000_000,
@@ -329,6 +335,58 @@ describe('FinanceRepository invoice filters', () => {
       paidInvoicesCount: 1,
       pendingInvoicesCount: 1,
       overdueInvoicesCount: 0,
+    });
+  });
+
+  it('paginates getOverviewStats beyond the 1,000-row PostgREST cap', async () => {
+    const page1 = [
+      ...Array.from({ length: 999 }, () => ({
+        total_amount: 1_000_000,
+        paid_amount: 1_000_000,
+        status: 'paid',
+      })),
+      { total_amount: 999_000, paid_amount: 0, status: 'cancelled' },
+    ];
+    const page2 = [
+      ...Array.from({ length: 500 }, () => ({
+        total_amount: 1_000_000,
+        paid_amount: 500_000,
+        status: 'partial',
+      })),
+      { total_amount: 500_000, paid_amount: 0, status: 'overdue' },
+      { total_amount: 500_000, paid_amount: 0, status: 'pending' },
+      { total_amount: 700_000, paid_amount: 0, status: 'cancelled' },
+      { total_amount: 300_000, paid_amount: 300_000, status: 'paid' },
+    ];
+
+    const overviewQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      order: jest.fn(),
+      range: jest.fn(),
+    };
+    overviewQuery.select.mockReturnValue(overviewQuery);
+    overviewQuery.eq.mockReturnValue(overviewQuery);
+    overviewQuery.order.mockReturnValue(overviewQuery);
+    overviewQuery.range
+      .mockResolvedValueOnce({ data: page1, error: null })
+      .mockResolvedValueOnce({ data: page2, error: null });
+
+    const supabase = { from: jest.fn().mockReturnValue(overviewQuery) };
+    const overview = await new FinanceRepository(supabase as never).getOverviewStats('year-1');
+
+    expect(overviewQuery.range).toHaveBeenCalledTimes(2);
+    expect(overviewQuery.range).toHaveBeenNthCalledWith(1, 0, 999);
+    expect(overviewQuery.range).toHaveBeenNthCalledWith(2, 1000, 1999);
+    expect(overview).toEqual({
+      totalInvoiced: 1_500_300_000,
+      totalPaid: 1_249_300_000,
+      totalDebt: 251_000_000,
+      paymentRate: 83.27,
+      totalInvoicesCount: 1502,
+      paidInvoicesCount: 1000,
+      pendingInvoicesCount: 501,
+      overdueInvoicesCount: 1,
     });
   });
 });

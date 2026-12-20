@@ -2,6 +2,7 @@ import { apiPaginated, apiSuccess, createApiHandler, createGetHandler } from '@/
 import { FinanceRepository } from '@/lib/repositories/FinanceRepository';
 import { receiveStudentPaymentSchema, uuidSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase/server';
+import { fetchAllPages } from '@/lib/supabase/paginate';
 import { ValidationError } from '@/lib/api/errors';
 
 export const GET = createGetHandler({ permission: 'finance.view' }, async ({ searchParams }) => {
@@ -31,37 +32,62 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
     if (yearError) throw new Error(`Failed to fetch academic year: ${yearError.message}`);
     if (!academicYear) return apiPaginated([], { page, pageSize, total: 0 });
 
-    const { data: allocations, error: allocationError } = await supabase
-      .from('payment_allocations')
-      .select('payment_id, invoice:invoices!inner(academic_year_id)')
-      .eq('invoice.academic_year_id', academicYearId);
-    if (allocationError) throw new Error(`Failed to filter payments: ${allocationError.message}`);
-
-    const yearPaymentIds = new Set((allocations || []).map((row) => row.payment_id));
-
-    const { data: directPayments, error: directError } = await supabase
-      .from('payments')
-      .select('id, invoice:invoices!inner(academic_year_id)')
-      .eq('invoice.academic_year_id', academicYearId);
-    if (directError) throw new Error(`Failed to filter direct payments: ${directError.message}`);
-    (directPayments || []).forEach((row) => yearPaymentIds.add(row.id));
-
-    let unallocatedQuery = supabase
-      .from('payments')
-      .select('id, allocations:payment_allocations(id)')
-      .is('invoice_id', null)
-      .in('status', ['received', 'verified', 'refunded']);
-    if (academicYear.start_date) {
-      unallocatedQuery = unallocatedQuery.gte('payment_date', academicYear.start_date);
+    let allocations: Array<{ payment_id: string }>;
+    try {
+      allocations = await fetchAllPages((from, to) =>
+        supabase
+          .from('payment_allocations')
+          .select('payment_id, invoice:invoices!inner(academic_year_id)')
+          .eq('invoice.academic_year_id', academicYearId)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+    } catch (allocationError) {
+      const message =
+        allocationError instanceof Error ? allocationError.message : String(allocationError);
+      throw new Error(`Failed to filter payments: ${message}`);
     }
-    if (academicYear.end_date) {
-      unallocatedQuery = unallocatedQuery.lte('payment_date', academicYear.end_date);
+
+    const yearPaymentIds = new Set(allocations.map((row) => row.payment_id));
+
+    let directPayments: Array<{ id: string }>;
+    try {
+      directPayments = await fetchAllPages((from, to) =>
+        supabase
+          .from('payments')
+          .select('id, invoice:invoices!inner(academic_year_id)')
+          .eq('invoice.academic_year_id', academicYearId)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+    } catch (directError) {
+      const message = directError instanceof Error ? directError.message : String(directError);
+      throw new Error(`Failed to filter direct payments: ${message}`);
     }
-    const { data: unallocatedCandidates, error: unallocatedError } = await unallocatedQuery;
-    if (unallocatedError) {
-      throw new Error(`Failed to filter unallocated payments: ${unallocatedError.message}`);
+    directPayments.forEach((row) => yearPaymentIds.add(row.id));
+
+    let unallocatedCandidates: Array<{ id: string; allocations: Array<{ id: string }> | null }>;
+    try {
+      unallocatedCandidates = await fetchAllPages((from, to) => {
+        let unallocatedQuery = supabase
+          .from('payments')
+          .select('id, allocations:payment_allocations(id)')
+          .is('invoice_id', null)
+          .in('status', ['received', 'verified', 'refunded']);
+        if (academicYear.start_date) {
+          unallocatedQuery = unallocatedQuery.gte('payment_date', academicYear.start_date);
+        }
+        if (academicYear.end_date) {
+          unallocatedQuery = unallocatedQuery.lte('payment_date', academicYear.end_date);
+        }
+        return unallocatedQuery.order('id', { ascending: true }).range(from, to);
+      });
+    } catch (unallocatedError) {
+      const message =
+        unallocatedError instanceof Error ? unallocatedError.message : String(unallocatedError);
+      throw new Error(`Failed to filter unallocated payments: ${message}`);
     }
-    (unallocatedCandidates || []).forEach((row) => {
+    unallocatedCandidates.forEach((row) => {
       if (!row.allocations || row.allocations.length === 0) {
         yearPaymentIds.add(row.id);
       }

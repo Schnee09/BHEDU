@@ -73,21 +73,27 @@ describe('GET /api/admin/finance/payments pagination', () => {
     };
     const allocationQuery = {
       select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockResolvedValue({
+      eq: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockResolvedValue({
         data: [{ payment_id: 'pay-allocated' }],
         error: null,
       }),
     };
     const directPaymentQuery = {
       select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockResolvedValue({ data: [], error: null }),
+      eq: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockResolvedValue({ data: [], error: null }),
     };
     const unallocatedQuery = {
       select: jest.fn().mockReturnThis(),
       is: jest.fn().mockReturnThis(),
       in: jest.fn().mockReturnThis(),
       gte: jest.fn().mockReturnThis(),
-      lte: jest.fn().mockResolvedValue({
+      lte: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockResolvedValue({
         data: [
           { id: 'pay-unallocated', allocations: [] },
           { id: 'pay-other-year', allocations: [{ id: 'alloc-other' }] },
