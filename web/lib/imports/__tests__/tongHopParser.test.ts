@@ -347,4 +347,150 @@ describe('tongHopParser', () => {
     expect(parsed.inFileDuplicateGroups).toHaveLength(1);
     expect(parsed.inFileDuplicateGroups[0]!.fullName).toBe('Nguyễn Minh Khang');
   });
+
+  it('skips inactive classes by default unless includeInactiveClasses is enabled', async () => {
+    const wb = new ExcelJS.Workbook();
+    const dml = wb.addWorksheet('DANH MỤC LỚP');
+    dml.addRow([
+      'Mã lớp',
+      'Năm học',
+      'Môn',
+      'Khối',
+      'Giáo viên',
+      'Thứ học',
+      'Giờ bắt đầu',
+      'Giờ kết thúc',
+      'Trạng thái lớp',
+    ]);
+    dml.addRow([
+      '12L1',
+      '2026-2027',
+      'Vật lý',
+      12,
+      'Cô Nguyệt',
+      'T3-5',
+      '17:00',
+      '18:30',
+      'Đang hoạt động',
+    ]);
+    dml.addRow([
+      '9T7',
+      '2026-2027',
+      'Toán',
+      9,
+      'Thầy Khang',
+      'CN',
+      '18:30',
+      '20:00',
+      'Ngừng sử dụng',
+    ]);
+
+    const dk = wb.addWorksheet('ĐĂNG KÝ HỌC');
+    dk.addRow(['Mã HS', 'Họ và tên', 'Mã lớp', 'Giáo viên', 'Nhập học', 'Kết thúc', 'Trạng thái']);
+    dk.addRow(['HS260001', 'Học sinh A', '12L1', 'Cô Nguyệt', '2026-06-02', '', 'Đang học']);
+    dk.addRow(['HS260002', 'Học sinh B', '9T7', 'Thầy Khang', '2026-06-02', '', 'Đang học']);
+
+    const hs = wb.addWorksheet('HỌC SINH');
+    hs.addRow(['Mã HS', 'Họ và tên', 'SĐT PH']);
+    hs.addRow(['HS260001', 'Học sinh A', '0912345678']);
+    hs.addRow(['HS260002', 'Học sinh B', '0912345679']);
+
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const parsedDefault = await parseTongHopWorkbook(buf);
+    expect(parsedDefault.classes.map((c) => c.classCode)).toEqual(['12L1']);
+    expect(parsedDefault.students.map((s) => s.studentCode)).toEqual(['HS20260001']);
+
+    const parsedAll = await parseTongHopWorkbook(buf, { includeInactiveClasses: true });
+    expect(parsedAll.classes.map((c) => c.classCode)).toEqual(['12L1', '9T7']);
+    expect(parsedAll.students.map((s) => s.studentCode)).toEqual(['HS20260001', 'HS20260002']);
+  });
+
+  it('resolves blank enrollment dates from class sheets, billing period, or academic year while rejecting malformed dates', async () => {
+    const wb = new ExcelJS.Workbook();
+    const dml = wb.addWorksheet('DANH MỤC LỚP');
+    dml.addRow([
+      'Mã lớp',
+      'Năm học',
+      'Môn',
+      'Khối',
+      'Giáo viên',
+      'Sheet nguồn',
+      'Thứ học',
+      'Giờ bắt đầu',
+      'Giờ kết thúc',
+      'Trạng thái lớp',
+    ]);
+    dml.addRow([
+      '9T4',
+      '2026-2027',
+      'Toán',
+      9,
+      'Thầy Phúc',
+      '12. Thầy_Phúc (Toán)',
+      'T2-4',
+      '17:00',
+      '18:30',
+      'Đang hoạt động',
+    ]);
+
+    const teacherSheet = wb.addWorksheet('12. Thầy_Phúc (Toán)');
+    teacherSheet.addRow(['STT', 'Họ và tên', 'Nhập học']);
+    teacherSheet.addRow([1, 'Trịnh Ng An Thuyên', new Date('2026-06-06T00:00:00.000Z')]);
+
+    const billing = wb.addWorksheet('PROD LẬP HỌC PHÍ');
+    billing.addRow([
+      'Mã khoản',
+      'Tháng',
+      'Mã HS',
+      'Họ và tên',
+      'Lớp',
+      'Giáo viên',
+      'Phải thu đã duyệt',
+      'Duyệt học phí',
+    ]);
+    billing.addRow([
+      'HP-202609-HS260002-9T4',
+      '09/2026',
+      'HS260002',
+      'Học sinh B',
+      '9T4',
+      'Thầy Phúc',
+      1000000,
+      'Chốt',
+    ]);
+
+    const dk = wb.addWorksheet('ĐĂNG KÝ HỌC');
+    dk.addRow(['Mã HS', 'Họ và tên', 'Mã lớp', 'Giáo viên', 'Nhập học', 'Kết thúc', 'Trạng thái']);
+    dk.addRow(['HS260001', 'Trịnh Ng An Thuyên', '9T4', 'Thầy Phúc', '', '', 'Đang học']);
+    dk.addRow(['HS260002', 'Học sinh B', '9T4', 'Thầy Phúc', '', '', 'Đang học']);
+    dk.addRow(['HS260003', 'Học sinh C', '9T4', 'Thầy Phúc', '', '2026-08-23', 'Đổi lớp']);
+    dk.addRow(['HS260004', 'Học sinh D', '9T4', 'Thầy Phúc', '', '', 'Đang học']);
+    dk.addRow(['HS260005', 'Học sinh E', '9T4', 'Thầy Phúc', 'khong-hop-le', '', 'Đang học']);
+
+    const hs = wb.addWorksheet('HỌC SINH');
+    hs.addRow(['Mã HS', 'Họ và tên', 'SĐT PH']);
+    hs.addRow(['HS260001', 'Trịnh Ng An Thuyên', '0912345671']);
+    hs.addRow(['HS260002', 'Học sinh B', '0912345672']);
+    hs.addRow(['HS260003', 'Học sinh C', '0912345673']);
+    hs.addRow(['HS260004', 'Học sinh D', '0912345674']);
+    hs.addRow(['HS260005', 'Học sinh E', '0912345675']);
+
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const parsed = await parseTongHopWorkbook(buf);
+
+    const byCode = Object.fromEntries(
+      parsed.enrollments.map((e) => [e.studentCode, e.enrollmentDate])
+    );
+    expect(byCode).toEqual({
+      HS20260001: '2026-06-06', // from class sheet
+      HS20260002: '2026-09-01', // from earliest billing period
+      HS20260003: '2026-08-01', // from end date month
+      HS20260004: '2026-06-01', // from academic year default
+    });
+    expect(parsed.issues.filter((i) => i.code === 'FALLBACK_ENROLLMENT_DATE')).toHaveLength(4);
+    expect(parsed.issues.filter((i) => i.code === 'INVALID_ENROLLMENT_DATE')).toHaveLength(1);
+    expect(parsed.issues.find((i) => i.code === 'INVALID_ENROLLMENT_DATE')?.value).toBe(
+      'khong-hop-le'
+    );
+  });
 });

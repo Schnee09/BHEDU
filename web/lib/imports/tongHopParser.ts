@@ -47,6 +47,7 @@ export interface ParsedClassRecord {
   endTime: string | null;
   status: 'active' | 'inactive';
   rawStatus: string;
+  sourceSheetName?: string | null;
 }
 
 export type MappedEnrollmentStatus = 'enrolled' | 'withdrawn' | 'dropped' | 'transferred';
@@ -95,6 +96,7 @@ export interface ParsedInvoiceRecord {
 export interface TongHopPilotFilterOptions {
   classCodes?: string[];
   teacherNames?: string[];
+  includeInactiveClasses?: boolean;
 }
 
 export interface TongHopParsedWorkbook {
@@ -110,6 +112,7 @@ export interface TongHopParsedWorkbook {
   appliedFilters: {
     classCodes: string[];
     teacherNames: string[];
+    includeInactiveClasses?: boolean;
   };
   students: ParsedStudentRecord[];
   classes: ParsedClassRecord[];
@@ -582,6 +585,8 @@ export async function parseTongHopWorkbook(
       endTime,
       status,
       rawStatus: rawStatus || 'Đang hoạt động',
+      sourceSheetName:
+        asTrimmedString(cellByCol(classSheet, r, classHeader.colMap, 'Sheet nguồn')) || null,
     });
   }
 
@@ -603,15 +608,38 @@ export async function parseTongHopWorkbook(
     .map((t) => normalizeTeacherLookupKey(t))
     .filter(Boolean);
 
+  const includeInactive = filters.includeInactiveClasses === true;
   const selectedClasses = allClasses.filter((cls) => {
     const matchClass =
       normalizedClassFilter.length === 0 || normalizedClassFilter.includes(cls.classCode);
     const matchTeacher =
       normalizedTeacherFilter.length === 0 ||
       normalizedTeacherFilter.includes(cls.teacherLookupKey);
-    return matchClass && matchTeacher;
+    const matchActive =
+      includeInactive || normalizedClassFilter.includes(cls.classCode) || cls.status === 'active';
+    return matchClass && matchTeacher && matchActive;
   });
   const selectedClassCodes = new Set(selectedClasses.map((c) => c.classCode));
+  const classRecordByCode = new Map(selectedClasses.map((c) => [c.classCode, c]));
+  const hasPilotFilter = normalizedClassFilter.length > 0 || normalizedTeacherFilter.length > 0;
+  const shouldFilterBySelectedClasses =
+    hasPilotFilter || selectedClasses.length < allClasses.length;
+
+  // Pre-parse finance invoices so fallback enrollment dates can consult earliest billing period.
+  const { financePreview, invoices } = parseFinanceInvoicesAndPreview(
+    workbook,
+    selectedClassCodes,
+    shouldFilterBySelectedClasses
+  );
+  const earliestBillingByStudentClass = new Map<string, string>();
+  for (const inv of invoices) {
+    const key = `${inv.studentCode}|${inv.classCode}`;
+    const prev = earliestBillingByStudentClass.get(key);
+    if (!prev || inv.billingPeriod < prev) {
+      earliestBillingByStudentClass.set(key, inv.billingPeriod);
+    }
+  }
+  const teacherSheetDateMap = buildTeacherSheetEnrollmentDateMap(workbook, selectedClasses);
 
   // 2. Parse ĐĂNG KÝ HỌC
   const enrollmentSheet = workbook.getWorksheet('ĐĂNG KÝ HỌC');
@@ -625,7 +653,6 @@ export async function parseTongHopWorkbook(
 
   const allEnrollments: ParsedEnrollmentRecord[] = [];
   const referencedStudentCodes = new Set<string>();
-  const hasPilotFilter = normalizedClassFilter.length > 0 || normalizedTeacherFilter.length > 0;
 
   for (let r = enrollmentHeader.rowNumber + 1; r <= enrollmentSheet.rowCount; r++) {
     const rawStudentCode = cellByCol(enrollmentSheet, r, enrollmentHeader.colMap, 'Mã HS');
@@ -637,7 +664,7 @@ export async function parseTongHopWorkbook(
     ).toUpperCase();
 
     if (!asTrimmedString(rawStudentCode) && !studentName && !classCode) continue;
-    if (hasPilotFilter && !selectedClassCodes.has(classCode)) continue;
+    if (shouldFilterBySelectedClasses && !selectedClassCodes.has(classCode)) continue;
 
     const codeInfo = normalizeStudentCode(rawStudentCode);
     if (!codeInfo.valid || !codeInfo.normalized) {
@@ -666,22 +693,6 @@ export async function parseTongHopWorkbook(
       continue;
     }
 
-    const startInfo = normalizeTongHopDate(
-      cellByCol(enrollmentSheet, r, enrollmentHeader.colMap, 'Nhập học')
-    );
-    if (!startInfo.valid || !startInfo.iso) {
-      issues.push({
-        sheet: 'ĐĂNG KÝ HỌC',
-        row: r,
-        field: 'Nhập học',
-        severity: 'error',
-        code: 'INVALID_ENROLLMENT_DATE',
-        message: `Ngày nhập học không hợp lệ: "${startInfo.raw || '(trống)'}"`,
-        value: startInfo.raw,
-      });
-      continue;
-    }
-
     const endInfo = normalizeTongHopDate(
       cellByCol(enrollmentSheet, r, enrollmentHeader.colMap, 'Kết thúc')
     );
@@ -698,15 +709,82 @@ export async function parseTongHopWorkbook(
       continue;
     }
 
+    const startInfo = normalizeTongHopDate(
+      cellByCol(enrollmentSheet, r, enrollmentHeader.colMap, 'Nhập học')
+    );
+    let resolvedStartDate = startInfo.iso;
+    if (!startInfo.valid || !resolvedStartDate) {
+      if (startInfo.raw) {
+        issues.push({
+          sheet: 'ĐĂNG KÝ HỌC',
+          row: r,
+          field: 'Nhập học',
+          severity: 'error',
+          code: 'INVALID_ENROLLMENT_DATE',
+          message: `Ngày nhập học không hợp lệ: "${startInfo.raw}"`,
+          value: startInfo.raw,
+        });
+        continue;
+      }
+
+      const classRecord = classRecordByCode.get(classCode);
+      const sheetKey = classRecord?.sourceSheetName
+        ? normalizeVietnameseText(classRecord.sourceSheetName)
+        : '';
+      const byCode = sheetKey
+        ? teacherSheetDateMap.get(`${sheetKey}|code:${codeInfo.normalized}`)
+        : undefined;
+      const byName =
+        !byCode && sheetKey && studentName
+          ? teacherSheetDateMap.get(`${sheetKey}|name:${normalizeVietnameseText(studentName)}`)
+          : undefined;
+      const byBilling = earliestBillingByStudentClass.get(`${codeInfo.normalized}|${classCode}`);
+      const byEnd = endInfo.iso ? `${endInfo.iso.slice(0, 7)}-01` : undefined;
+      const yearMatch = classRecord?.academicYear?.match(/^(\d{4})/);
+      const defaultStart = `${yearMatch ? yearMatch[1] : '2026'}-06-01`;
+
+      let fallbackSource = '';
+      if (byCode) {
+        resolvedStartDate = byCode;
+        fallbackSource = `sheet lớp "${classRecord?.sourceSheetName}" (theo Mã HS)`;
+      } else if (byName) {
+        resolvedStartDate = byName;
+        fallbackSource = `sheet lớp "${classRecord?.sourceSheetName}" (theo họ tên)`;
+      } else if (byBilling) {
+        resolvedStartDate = byBilling;
+        fallbackSource = 'kỳ học phí sớm nhất trong PROD LẬP HỌC PHÍ';
+      } else if (byEnd) {
+        resolvedStartDate = byEnd;
+        fallbackSource = 'tháng của ngày kết thúc';
+      } else {
+        resolvedStartDate = defaultStart;
+        fallbackSource = 'đầu năm học mặc định';
+      }
+
+      if (endInfo.iso && resolvedStartDate > endInfo.iso) {
+        resolvedStartDate = endInfo.iso;
+      }
+
+      issues.push({
+        sheet: 'ĐĂNG KÝ HỌC',
+        row: r,
+        field: 'Nhập học',
+        severity: 'warning',
+        code: 'FALLBACK_ENROLLMENT_DATE',
+        message: `Thiếu ngày nhập học cho ${codeInfo.normalized} (${classCode}), lấy ${resolvedStartDate} từ ${fallbackSource}`,
+        value: resolvedStartDate,
+      });
+    }
+
     let effectiveEndDate = endInfo.iso;
-    if (effectiveEndDate && effectiveEndDate < startInfo.iso) {
+    if (effectiveEndDate && effectiveEndDate < resolvedStartDate) {
       issues.push({
         sheet: 'ĐĂNG KÝ HỌC',
         row: r,
         field: 'Kết thúc',
         severity: 'error',
         code: 'END_BEFORE_START',
-        message: `Ngày kết thúc (${effectiveEndDate}) nhỏ hơn ngày nhập học (${startInfo.iso})`,
+        message: `Ngày kết thúc (${effectiveEndDate}) nhỏ hơn ngày nhập học (${resolvedStartDate})`,
       });
       continue;
     }
@@ -727,14 +805,14 @@ export async function parseTongHopWorkbook(
     }
 
     if (statusInfo.status !== 'enrolled' && !effectiveEndDate) {
-      effectiveEndDate = startInfo.iso;
+      effectiveEndDate = resolvedStartDate;
       issues.push({
         sheet: 'ĐĂNG KÝ HỌC',
         row: r,
         field: 'Kết thúc',
         severity: 'warning',
         code: 'DEFAULT_END_DATE',
-        message: `Ghi danh trạng thái "${statusInfo.raw}" thiếu ngày kết thúc, tạm dùng ${startInfo.iso}`,
+        message: `Ghi danh trạng thái "${statusInfo.raw}" thiếu ngày kết thúc, tạm dùng ${resolvedStartDate}`,
       });
     }
 
@@ -748,7 +826,7 @@ export async function parseTongHopWorkbook(
       teacherDisplayName: asTrimmedString(
         cellByCol(enrollmentSheet, r, enrollmentHeader.colMap, 'Giáo viên')
       ),
-      enrollmentDate: startInfo.iso,
+      enrollmentDate: resolvedStartDate,
       endDate: effectiveEndDate,
       rawStatus: statusInfo.raw,
       mappedStatus: statusInfo.status,
@@ -777,7 +855,7 @@ export async function parseTongHopWorkbook(
 
     const codeInfo = normalizeStudentCode(rawCodeVal);
     if (!codeInfo.valid || !codeInfo.normalized) {
-      if (!hasPilotFilter) {
+      if (!shouldFilterBySelectedClasses) {
         issues.push({
           sheet: 'HỌC SINH',
           row: r,
@@ -791,7 +869,7 @@ export async function parseTongHopWorkbook(
       continue;
     }
 
-    if (hasPilotFilter && !referencedStudentCodes.has(codeInfo.normalized)) {
+    if (shouldFilterBySelectedClasses && !referencedStudentCodes.has(codeInfo.normalized)) {
       continue;
     }
 
@@ -905,13 +983,6 @@ export async function parseTongHopWorkbook(
     }
   }
 
-  // 4. Finance & debt reconciliation preview + parsed approved invoice items
-  const { financePreview, invoices } = parseFinanceInvoicesAndPreview(
-    workbook,
-    selectedClassCodes,
-    hasPilotFilter
-  );
-
   return {
     fileHash,
     availableClasses,
@@ -919,6 +990,7 @@ export async function parseTongHopWorkbook(
     appliedFilters: {
       classCodes: normalizedClassFilter,
       teacherNames: filters.teacherNames || [],
+      ...(includeInactive ? { includeInactiveClasses: true } : {}),
     },
     students: parsedStudents,
     classes: selectedClasses,
@@ -928,6 +1000,81 @@ export async function parseTongHopWorkbook(
     inFileDuplicateGroups,
     financePreview,
   };
+}
+
+function buildTeacherSheetEnrollmentDateMap(
+  workbook: ExcelJS.Workbook,
+  selectedClasses: ParsedClassRecord[]
+): Map<string, string> {
+  const result = new Map<string, string>();
+  const sourceNames = Array.from(
+    new Set(selectedClasses.map((c) => c.sourceSheetName).filter((s): s is string => Boolean(s)))
+  );
+  if (sourceNames.length === 0) return result;
+
+  const setEarliest = (key: string, iso: string) => {
+    const existing = result.get(key);
+    if (!existing || iso < existing) {
+      result.set(key, iso);
+    }
+  };
+
+  for (const sourceName of sourceNames) {
+    const sheetKey = normalizeVietnameseText(sourceName);
+    const candidates = workbook.worksheets.filter((ws) => {
+      const wsNorm = normalizeVietnameseText(ws.name);
+      return (
+        wsNorm === sheetKey ||
+        (wsNorm.startsWith('prod') && wsNorm.includes(sheetKey.replace(/^\d+\.\s*/, '')))
+      );
+    });
+
+    for (const ws of candidates) {
+      let dateCol = -1;
+      let nameCol = -1;
+      let codeCol = -1;
+
+      for (let r = 1; r <= ws.rowCount; r++) {
+        const row = ws.getRow(r);
+        const col1 = normalizeVietnameseText(asTrimmedString(unwrapCell(row.getCell(1).value)));
+        if (col1 === 'stt') {
+          dateCol = -1;
+          nameCol = -1;
+          codeCol = -1;
+          row.eachCell((cell, col) => {
+            const headerNorm = normalizeVietnameseText(asTrimmedString(unwrapCell(cell.value)));
+            if (headerNorm === 'nhap hoc' || headerNorm.includes('ngay nhap hoc')) {
+              dateCol = col;
+            } else if (headerNorm.includes('ho va ten') || headerNorm === 'ho ten') {
+              nameCol = col;
+            } else if (headerNorm === 'ma hs' || headerNorm === 'ma hoc sinh') {
+              codeCol = col;
+            }
+          });
+          continue;
+        }
+
+        if (dateCol <= 0) continue;
+        const parsedDate = normalizeTongHopDate(unwrapCell(row.getCell(dateCol).value));
+        if (!parsedDate.valid || !parsedDate.iso) continue;
+
+        if (codeCol > 0) {
+          const codeInfo = normalizeStudentCode(unwrapCell(row.getCell(codeCol).value));
+          if (codeInfo.valid && codeInfo.normalized) {
+            setEarliest(`${sheetKey}|code:${codeInfo.normalized}`, parsedDate.iso);
+          }
+        }
+        if (nameCol > 0) {
+          const fullName = asTrimmedString(unwrapCell(row.getCell(nameCol).value));
+          if (fullName) {
+            setEarliest(`${sheetKey}|name:${normalizeVietnameseText(fullName)}`, parsedDate.iso);
+          }
+        }
+      }
+    }
+  }
+
+  return result;
 }
 
 function normalizeTongHopBillingMonth(raw: unknown): {
