@@ -116,17 +116,18 @@ export class GradeService {
   async saveGrades(input: SaveGradesInput) {
     const { class_id, subject_code, semester, students } = input;
 
-    // 1. Get subject ID
-    const { data: subject } = await this.supabase
-      .from('subjects')
-      .select('id')
-      .eq('code', subject_code.toUpperCase())
-      .single();
+    // 1. Get subject ID and class academic year ID
+    const [{ data: subject }, { data: classRow, error: classError }] = await Promise.all([
+      this.supabase.from('subjects').select('id').eq('code', subject_code.toUpperCase()).single(),
+      this.supabase.from('classes').select('academic_year_id').eq('id', class_id).maybeSingle(),
+    ]);
 
+    if (classError) throw classError;
     if (!subject) {
       throw new NotFoundError(`Không tìm thấy môn học: ${subject_code}`);
     }
 
+    const academicYearId = classRow?.academic_year_id ?? null;
     const recordsToInsert = [];
 
     for (const s of students) {
@@ -134,6 +135,7 @@ export class GradeService {
         recordsToInsert.push({
           student_id: s.student_id,
           class_id,
+          academic_year_id: academicYearId,
           subject_id: subject.id,
           semester,
           component_type: EvaluationType.MIDTERM,
@@ -145,6 +147,7 @@ export class GradeService {
         recordsToInsert.push({
           student_id: s.student_id,
           class_id,
+          academic_year_id: academicYearId,
           subject_id: subject.id,
           semester,
           component_type: EvaluationType.FINAL,
