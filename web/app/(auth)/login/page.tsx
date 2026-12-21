@@ -20,6 +20,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { localizeUserError } from '@/lib/ui/localizeError';
 
 type AuthMethod = 'standard' | 'phone_otp';
 
@@ -163,21 +164,12 @@ function LoginContent() {
       });
 
       if (authErr) {
-        const lower = authErr.message.toLowerCase();
-        if (
-          lower.includes('invalid login credentials') ||
-          lower.includes('invalid_grant') ||
-          lower.includes('wrong password')
-        ) {
-          setError('Tên đăng nhập, mã định danh hoặc mật khẩu không chính xác.');
-        } else {
-          setError(authErr.message);
-        }
+        setError(localizeUserError(authErr, 'Không thể đăng nhập. Vui lòng thử lại.'));
       } else {
         await handleAuthResult(data.user?.id, data.user?.user_metadata?.role);
       }
     } catch (err: any) {
-      setError(err.message || 'Đã xảy ra lỗi trong quá trình đăng nhập.');
+      setError(localizeUserError(err, 'Đã xảy ra lỗi trong quá trình đăng nhập.'));
     } finally {
       setLoading(false);
     }
@@ -213,7 +205,7 @@ function LoginContent() {
         });
 
         if (verifyErr) {
-          setError(verifyErr.message || 'Mã OTP không chính xác hoặc đã hết hạn.');
+          setError(localizeUserError(verifyErr, 'Mã OTP không chính xác hoặc đã hết hạn.'));
         } else {
           await handleAuthResult(data.user?.id, data.user?.user_metadata?.role);
         }
@@ -223,14 +215,16 @@ function LoginContent() {
         });
 
         if (sendErr) {
-          setError(sendErr.message || 'Không thể gửi mã OTP. Vui lòng kiểm tra lại số điện thoại.');
+          setError(
+            localizeUserError(sendErr, 'Không thể gửi mã OTP. Vui lòng kiểm tra lại số điện thoại.')
+          );
         } else {
           setOtpSent(true);
           setMessage('Mã OTP đã được gửi đến số điện thoại của bạn.');
         }
       }
     } catch (err: any) {
-      setError(err.message || 'Có lỗi xảy ra khi xử lý OTP.');
+      setError(localizeUserError(err, 'Có lỗi xảy ra khi xử lý OTP.'));
     } finally {
       setLoading(false);
     }
@@ -254,11 +248,11 @@ function LoginContent() {
       });
 
       if (googleErr) {
-        setError(googleErr.message);
+        setError(localizeUserError(googleErr, 'Không thể kết nối với tài khoản Google.'));
         setGoogleLoading(false);
       }
     } catch (err: any) {
-      setError(err.message || 'Không thể kết nối với tài khoản Google.');
+      setError(localizeUserError(err, 'Không thể kết nối với tài khoản Google.'));
       setGoogleLoading(false);
     }
   };

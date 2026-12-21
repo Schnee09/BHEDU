@@ -98,6 +98,27 @@ describe('useFetch normalization', () => {
     expect(result.current.error).toBe('Nope');
   });
 
+  it('localizes generic English server and network errors in useFetch', async () => {
+    apiFetch.mockImplementationOnce(() =>
+      mockJsonResponse({ success: false, error: 'Internal server error' }, false, 500)
+    );
+
+    const { result } = renderHook(() => useFetch<any>('/api/students?page=1'));
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.error).toBe('Hệ thống đang gặp sự cố. Vui lòng thử lại sau.');
+
+    apiFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { result: netResult } = renderHook(() => useFetch<any>('/api/students?page=2'));
+    await waitFor(() => {
+      expect(netResult.current.loading).toBe(false);
+    });
+    expect(netResult.current.error).toBe(
+      'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.'
+    );
+  });
+
   it('ignores stale responses when url changes quickly (default cancellation-on)', async () => {
     let resolveFirst!: (value: any) => void;
     const first = new Promise((r) => (resolveFirst = r));
@@ -210,5 +231,27 @@ describe('useMutation normalization', () => {
 
     expect(thrown).toBeTruthy();
     expect(thrown.message).toBe('Bad');
+  });
+
+  it('localizes generic English errors in useMutation', async () => {
+    apiFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    const { result } = renderHook(() => useMutation('/api/students', 'POST'));
+
+    let thrown: any;
+    await act(async () => {
+      try {
+        await result.current.mutate({ full_name: 'An' });
+      } catch (e) {
+        thrown = e;
+      }
+    });
+
+    expect(thrown.message).toBe(
+      'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.'
+    );
+    expect(result.current.error).toBe(
+      'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.'
+    );
   });
 });

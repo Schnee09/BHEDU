@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { Icons } from '@/components/ui/Icons';
 import { toast } from 'react-hot-toast';
+import { localizeUserError } from '@/lib/ui/localizeError';
 
 const supabase = getBrowserSupabase();
 
@@ -49,7 +50,7 @@ export default function ResetPasswordPage() {
     const { error } = await supabase.auth.updateUser({ password });
 
     if (error) {
-      toast.error(error.message);
+      toast.error(localizeUserError(error, 'Không thể cập nhật mật khẩu. Vui lòng thử lại.'));
     } else {
       setSuccess(true);
       toast.success('Mật khẩu đã được cập nhật thành công!');
@@ -107,11 +108,16 @@ export default function ResetPasswordPage() {
                 <form onSubmit={handleResetPassword} className="space-y-6">
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-stone-400 dark:text-stone-500 ml-1">
+                      <label
+                        htmlFor="reset-new-password"
+                        className="text-[10px] font-black uppercase tracking-widest text-stone-400 dark:text-stone-500 ml-1"
+                      >
                         Mật khẩu mới
                       </label>
                       <Input
+                        id="reset-new-password"
                         type="password"
+                        autoComplete="new-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         className="h-14 rounded-2xl bg-white/50 dark:bg-stone-800/50 border-stone-200 dark:border-white/5 font-bold focus:ring-amber-500 focus:border-amber-500"
@@ -121,11 +127,16 @@ export default function ResetPasswordPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-stone-400 dark:text-stone-500 ml-1">
+                      <label
+                        htmlFor="reset-confirm-password"
+                        className="text-[10px] font-black uppercase tracking-widest text-stone-400 dark:text-stone-500 ml-1"
+                      >
                         Xác nhận mật khẩu
                       </label>
                       <Input
+                        id="reset-confirm-password"
                         type="password"
+                        autoComplete="new-password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         className="h-14 rounded-2xl bg-white/50 dark:bg-stone-800/50 border-stone-200 dark:border-white/5 font-bold focus:ring-amber-500 focus:border-amber-500"

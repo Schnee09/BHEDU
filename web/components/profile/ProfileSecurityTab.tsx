@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/useToast';
+import { localizeUserError } from '@/lib/ui/localizeError';
 import { Loader2, Eye, EyeOff, ShieldAlert, LogOut, KeyRound } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 
@@ -36,7 +37,7 @@ export default function ProfileSecurityTab() {
     setPwdLoading(true);
     try {
       const { error } = await supabase.auth.updateUser({ password: pwd.new });
-      if (error) toast.error('Thất bại', error.message);
+      if (error) toast.error('Thất bại', localizeUserError(error, 'Không thể cập nhật mật khẩu'));
       else {
         toast.success('Đã cập nhật', 'Mật khẩu mới đã có hiệu lực ngay bây giờ.');
         setPwd({ new: '', confirm: '' });
@@ -70,8 +71,9 @@ export default function ProfileSecurityTab() {
     setLoggingOut(true);
     try {
       const { error } = await supabase.auth.signOut({ scope: 'others' });
-      if (error) toast.error('Thất bại', error.message);
-      else toast.success('Thành công', 'Tất cả phiên đăng nhập khác đã bị thu hồi.');
+      if (error) {
+        toast.error('Thất bại', localizeUserError(error, 'Không thể đăng xuất các thiết bị khác'));
+      } else toast.success('Thành công', 'Tất cả phiên đăng nhập khác đã bị thu hồi.');
     } finally {
       setLoggingOut(false);
     }

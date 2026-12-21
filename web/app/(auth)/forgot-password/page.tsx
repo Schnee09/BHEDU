@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import GuestGuard from '@/components/GuestGuard';
+import { localizeUserError } from '@/lib/ui/localizeError';
 import {
   KeyRound,
   Mail,
@@ -44,7 +45,7 @@ export default function ForgotPasswordPage() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Không thể gửi yêu cầu đặt lại mật khẩu.');
+        throw new Error(localizeUserError(data.error, 'Không thể gửi yêu cầu đặt lại mật khẩu.'));
       }
 
       if (data.data?.requiresAdminContact) {
@@ -55,7 +56,7 @@ export default function ForgotPasswordPage() {
         );
       }
     } catch (err: any) {
-      setError(err.message || 'Đã xảy ra lỗi khi gửi yêu cầu khôi phục.');
+      setError(localizeUserError(err, 'Đã xảy ra lỗi khi gửi yêu cầu khôi phục.'));
     } finally {
       setLoading(false);
     }

@@ -5,6 +5,7 @@ import { Modal, Button, Input } from '@/components/ui';
 import { Icons } from '@/components/ui/Icons';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/useToast';
+import { localizeUserError } from '@/lib/ui/localizeError';
 import { Eye, EyeOff } from 'lucide-react';
 
 interface PasswordSettingsModalProps {
@@ -45,7 +46,7 @@ export default function PasswordSettingsModal({ isOpen, onClose }: PasswordSetti
       });
 
       if (error) {
-        toast.error('Lỗi', error.message);
+        toast.error('Lỗi', localizeUserError(error, 'Không thể cập nhật mật khẩu'));
       } else {
         toast.success('Thành công', 'Mật khẩu đã được cập nhật');
         setFormData({ new_password: '', confirm_password: '' });

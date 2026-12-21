@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api/client';
 import { getTTL, requestCache } from '@/lib/api/requestCache';
 import { logger } from '@/lib/logger';
+import { localizeUserError } from '@/lib/ui/localizeError';
 
 type AnyRecord = Record<string, any>;
 
@@ -365,12 +366,16 @@ export function useFetch<T = any>(
       // Ignore stale responses (including abort errors from a newer request).
       if (requestId !== requestIdRef.current) return;
 
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      safeSetError(errorMsg);
-      onErrorRef.current?.(errorMsg);
+      const rawErrorMsg = err instanceof Error ? err.message : String(err);
+      const userErrorMsg = localizeUserError(
+        rawErrorMsg,
+        'Không thể tải dữ liệu. Vui lòng thử lại.'
+      );
+      safeSetError(userErrorMsg);
+      onErrorRef.current?.(userErrorMsg);
 
       // Don't log rate limit errors - they're expected and handled gracefully
-      if (!errorMsg.includes('Rate limit exceeded')) {
+      if (!rawErrorMsg.includes('Rate limit exceeded')) {
         logger.error('Fetch error', err, { url });
       }
     } finally {
@@ -505,10 +510,11 @@ export function useMutation<TData = any, TResult = any>(
         logger.info('Mutation successful', { url, method });
         return result as TResult;
       } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : 'An error occurred';
+        const rawErrorMsg = err instanceof Error ? err.message : '';
+        const errorMsg = localizeUserError(rawErrorMsg, 'Đã xảy ra lỗi. Vui lòng thử lại.');
         setError(errorMsg);
-        logger.error('Mutation error', { url, method, error: errorMsg });
-        throw err;
+        logger.error('Mutation error', { url, method, error: rawErrorMsg || errorMsg });
+        throw err instanceof Error && errorMsg === err.message ? err : new Error(errorMsg);
       } finally {
         setLoading(false);
       }
