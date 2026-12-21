@@ -39,7 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         *,
         guardians:guardians(*),
         student_accounts(*),
-        enrollments:enrollments(*, class:classes(id,name,code,grade_level,academic_year:academic_years(id,name)))
+        enrollments:enrollments(*, class:classes(id,name,grade_level,academic_year:academic_years(id,name)))
       `
       )
       .eq('id', id)

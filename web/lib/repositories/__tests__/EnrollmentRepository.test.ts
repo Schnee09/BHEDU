@@ -128,6 +128,7 @@ describe('EnrollmentRepository', () => {
       expect(selectMock).toHaveBeenCalledWith(
         expect.stringContaining('teacher:profiles!classes_teacher_id_fkey')
       );
+      expect(selectMock.mock.calls[0][0]).not.toMatch(/\bcode\b/);
       expect(eqMock).toHaveBeenCalledWith('student_id', studentId);
     });
 

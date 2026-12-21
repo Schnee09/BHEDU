@@ -94,4 +94,45 @@ describe('GET /api/admin/details/students/[id] authorization', () => {
       'student-1'
     );
   });
+
+  it('does not select nonexistent classes.code when fetching student details', async () => {
+    jest
+      .mocked(getAuthContext)
+      .mockResolvedValueOnce({
+        authorized: true,
+        profile: { id: 'admin-1' },
+        role: 'admin',
+      } as Awaited<ReturnType<typeof getAuthContext>>)
+      .mockResolvedValueOnce({
+        authorized: true,
+        profile: { id: 'admin-1' },
+        role: 'admin',
+      } as Awaited<ReturnType<typeof getAuthContext>>);
+    jest.mocked(canAccessStudent).mockResolvedValue(true);
+
+    const profileQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: 'student-1', role: 'student', enrollments: [] },
+        error: null,
+      }),
+    };
+    const listQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockResolvedValue({ data: [], error: null }),
+    };
+    jest.mocked(getDataClient).mockResolvedValue({
+      supabase: {
+        from: jest.fn((table: string) => (table === 'profiles' ? profileQuery : listQuery)),
+      },
+    } as unknown as Awaited<ReturnType<typeof getDataClient>>);
+
+    const response = await GET(request, context);
+
+    expect(response.status).toBe(200);
+    expect(profileQuery.select.mock.calls[0][0]).not.toContain('code,grade_level');
+  });
 });

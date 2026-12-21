@@ -42,6 +42,7 @@ describe('GET /api/admin/details/grades/[id]', () => {
     });
 
     expect(response.status).toBe(200);
+    expect(query.select.mock.calls[0][0]).not.toContain('classes(id,name,code)');
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
     await expect(response.json()).resolves.toMatchObject({
       success: true,

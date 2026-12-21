@@ -21,7 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         `
         *,
         student:profiles(id, full_name, email),
-        assignment:assignments(*, class:classes(id,name,code), category:assignment_categories(id,name))
+        assignment:assignments(*, class:classes(id,name), category:assignment_categories(id,name))
       `
       )
       .eq('id', id)
