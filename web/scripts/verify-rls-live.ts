@@ -109,7 +109,8 @@ async function main() {
     .eq('role', 'student')
     .not('user_id', 'is', null)
     .not('email', 'is', null)
-    .limit(2);
+    .is('deleted_at', null)
+    .limit(10);
   const { data: approvedLinks } = await serviceClient
     .from('parent_student_links')
     .select('parent_id, student_id')
@@ -119,25 +120,47 @@ async function main() {
     .select('id, email')
     .eq('role', 'parent')
     .not('user_id', 'is', null)
-    .not('email', 'is', null);
+    .not('email', 'is', null)
+    .is('deleted_at', null);
   const { data: classRows } = await serviceClient
     .from('classes')
     .select('id, teacher_id')
-    .not('teacher_id', 'is', null);
+    .not('teacher_id', 'is', null)
+    .is('deleted_at', null);
   const { data: teacherProfiles } = await serviceClient
     .from('profiles')
     .select('id, email')
     .eq('role', 'teacher')
     .not('user_id', 'is', null)
-    .not('email', 'is', null);
+    .not('email', 'is', null)
+    .is('deleted_at', null);
 
   const approvedParentIdSet = new Set((approvedLinks || []).map((l) => l.parent_id));
+  const parentChildMap = new Map<string, Set<string>>();
+  for (const link of approvedLinks || []) {
+    const set = parentChildMap.get(link.parent_id) || new Set<string>();
+    set.add(link.student_id);
+    parentChildMap.set(link.parent_id, set);
+  }
+
   const linkedPair = (approvedLinks || []).find((link) => {
     const p = (parentProfiles || []).find((x) => x.id === link.parent_id);
-    const s = (studentProfiles || []).find((x) => x.id === link.student_id) || link.student_id;
-    return Boolean(p?.email && s);
+    return Boolean(p?.email && link.student_id);
   });
   const unlinkedParent = (parentProfiles || []).find((p) => !approvedParentIdSet.has(p.id));
+  const secondApprovedParent = linkedPair
+    ? (parentProfiles || []).find((p) => {
+        if (p.id === linkedPair.parent_id || !approvedParentIdSet.has(p.id)) return false;
+        const pChildren = parentChildMap.get(p.id);
+        return Boolean(pChildren && pChildren.size > 0 && !pChildren.has(linkedPair.student_id));
+      })
+    : undefined;
+  const parent2Mode: 'unlinked' | 'paired' | null = unlinkedParent?.email
+    ? 'unlinked'
+    : secondApprovedParent?.email
+      ? 'paired'
+      : null;
+
   const teacherWithClasses = (teacherProfiles || []).filter((t) =>
     (classRows || []).some((c) => c.teacher_id === t.id)
   );
@@ -146,11 +169,11 @@ async function main() {
     !studentProfiles ||
     studentProfiles.length < 2 ||
     !linkedPair ||
-    !unlinkedParent?.email ||
+    !parent2Mode ||
     teacherWithClasses.length < 2
   ) {
     throw new Error(
-      'Không đủ dữ liệu mẫu có user_id (2 học sinh, 1 phụ huynh đã duyệt + 1 phụ huynh chưa duyệt, 2 giáo viên có lớp) để kiểm thử chéo RLS.'
+      'Không đủ dữ liệu có user_id (2 học sinh, 2 giáo viên có lớp, và 1 phụ huynh đã duyệt + 1 phụ huynh khác) để kiểm thử chéo RLS.'
     );
   }
 
@@ -159,7 +182,11 @@ async function main() {
   const student2Row = studentProfiles.find((s) => s.id !== student1Row.id) || studentProfiles[1]!;
   const student1Id = student1Row.id;
   const student2Id = student2Row.id;
+  const parent1ChildId = linkedPair.student_id;
   const parent1Row = (parentProfiles || []).find((p) => p.id === linkedPair.parent_id)!;
+  const parent2Row = parent2Mode === 'unlinked' ? unlinkedParent! : secondApprovedParent!;
+  const parent2ChildId =
+    parent2Mode === 'paired' ? [...(parentChildMap.get(parent2Row.id) || [])][0]! : null;
   const teacher1Row = teacherWithClasses[0]!;
   const teacher2Row = teacherWithClasses[1]!;
   const classTeacher1Id = (classRows || []).find((c) => c.teacher_id === teacher1Row.id)!.id;
@@ -169,7 +196,7 @@ async function main() {
     impersonateUser(student1Row.email!),
     impersonateUser(student2Row.email!),
     impersonateUser(parent1Row.email!),
-    impersonateUser(unlinkedParent.email!),
+    impersonateUser(parent2Row.email!),
     impersonateUser(teacher1Row.email!),
     impersonateUser(teacher2Row.email!),
   ]);
@@ -216,40 +243,84 @@ async function main() {
     );
   }
 
-  // Parent 1 (linked to student1 only) cannot read student2; Parent 2 (0 links) reads 0 students
+  // Parent 1 (linked to parent1ChildId only) cannot read other students; Parent 2 either has 0 links or is linked to a DIFFERENT child
   for (const table of ['grades', 'attendance', 'enrollments', 'invoices'] as const) {
+    const crossTargetForParent1 =
+      parent2Mode === 'paired' && parent2ChildId ? parent2ChildId : student2Id;
     const { data: p1Cross, error: p1Err } = await parent1
       .from(table)
       .select('id')
-      .eq('student_id', student2Id);
+      .eq('student_id', crossTargetForParent1);
     record(
-      `parent1 cannot read unlinked student2 ${table}`,
+      `parent1 cannot read unlinked child ${table}`,
       Boolean(p1Err) || (p1Cross || []).length === 0,
       p1Err ? `error: ${p1Err.message}` : `rows=${(p1Cross || []).length}`
     );
 
-    const { data: p2Any, error: p2Err } = await parent2.from(table).select('id').limit(5);
-    record(
-      `parent2 (0 approved links) reads 0 rows in ${table}`,
-      Boolean(p2Err) || (p2Any || []).length === 0,
-      p2Err ? `error: ${p2Err.message}` : `rows=${(p2Any || []).length}`
-    );
+    if (parent2Mode === 'unlinked') {
+      const { data: p2Any, error: p2Err } = await parent2.from(table).select('id').limit(5);
+      record(
+        `parent2 (0 approved links) reads 0 rows in ${table}`,
+        Boolean(p2Err) || (p2Any || []).length === 0,
+        p2Err ? `error: ${p2Err.message}` : `rows=${(p2Any || []).length}`
+      );
+    } else {
+      const { data: p2Cross, error: p2Err } = await parent2
+        .from(table)
+        .select('id')
+        .eq('student_id', parent1ChildId);
+      record(
+        `parent2 cannot read parent1 child ${table}`,
+        Boolean(p2Err) || (p2Cross || []).length === 0,
+        p2Err ? `error: ${p2Err.message}` : `rows=${(p2Cross || []).length}`
+      );
+    }
   }
 
-  // Parent 1 CAN read linked approved child (student1) via RLS is_parent_of_student, while direct parent_student_links table stays restricted
+  // Parent 1 CAN read linked approved child via RLS is_parent_of_student
   const { data: p1ChildProfile, error: p1ChildErr } = await parent1
     .from('profiles')
     .select('id, role')
-    .eq('id', student1Id);
+    .eq('id', parent1ChildId);
   const { data: p1ChildEnrollments } = await parent1
     .from('enrollments')
     .select('id, student_id')
-    .eq('student_id', student1Id);
+    .eq('student_id', parent1ChildId);
   record(
-    'parent1 sees approved linked student1 profile & enrollments',
+    'parent1 sees approved linked child profile & enrollments',
     !p1ChildErr && (p1ChildProfile || []).length === 1 && (p1ChildEnrollments || []).length > 0,
     `profiles=${(p1ChildProfile || []).length}, enrollments=${(p1ChildEnrollments || []).length}`
   );
+
+  if (parent2Mode === 'paired' && parent2ChildId) {
+    const { data: p1CrossProfile } = await parent1
+      .from('profiles')
+      .select('id')
+      .eq('id', parent2ChildId);
+    const { data: p2CrossProfile } = await parent2
+      .from('profiles')
+      .select('id')
+      .eq('id', parent1ChildId);
+    record(
+      'parents cannot read each other child profile',
+      (p1CrossProfile || []).length === 0 && (p2CrossProfile || []).length === 0,
+      `p1Cross=${(p1CrossProfile || []).length}, p2Cross=${(p2CrossProfile || []).length}`
+    );
+
+    for (const rpcName of [
+      'record_student_payment_atomic',
+      'allocate_student_payment_atomic',
+      'refund_payment_atomic',
+      'enroll_student_atomic',
+    ]) {
+      const { error } = await parent1.rpc(rpcName, {});
+      record(
+        `parent1 cannot execute ${rpcName}`,
+        Boolean(error),
+        error ? `blocked (${error.code || error.message})` : 'ALLOWED unexpectedly!'
+      );
+    }
+  }
 
   // Student 1 cannot read Student 2 profile
   const { data: s1CrossProfile } = await student1
