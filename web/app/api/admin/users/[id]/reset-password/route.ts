@@ -9,6 +9,7 @@ import { getAuthContext } from '@/lib/auth/guard';
 import { generatePasswordResetEmail, sendEmail } from '@/lib/email/emailService';
 import { logger } from '@/lib/logger';
 import { canManageUserPermissions } from '@/lib/auth/permissionManagement';
+import { getAppBaseUrl } from '@/lib/config/appUrl';
 import type { UserRole } from '@/lib/auth/core';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -102,7 +103,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const emailEligible = Boolean(send_email && userProfile.email && !userProfile.is_managed);
 
     if (send_email && userProfile?.email && !userProfile.is_managed) {
-      const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/login`;
+      const loginUrl = `${getAppBaseUrl()}/login`;
       const emailContent = generatePasswordResetEmail({
         firstName: userProfile.full_name || 'User',
         newPassword: new_password,

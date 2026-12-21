@@ -18,6 +18,7 @@ import { generateUserEmailSlug, splitFullName, formatVietnameseName } from '@/li
 import { generateStudentCode } from '@/lib/students/studentCode';
 import { logger } from '@/lib/logger';
 import { assertAssignableCustomRole } from '@/lib/auth/roleAssignment';
+import { getAppBaseUrl } from '@/lib/config/appUrl';
 
 const MANAGED_DOMAINS = [
   '@bhedu.vn',
@@ -307,7 +308,7 @@ export class UserService {
 
       if (recipientEmail) {
         try {
-          const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/login`;
+          const loginUrl = `${getAppBaseUrl()}/login`;
           const emailContent = generateWelcomeEmail({
             firstName: firstName,
             email: email,

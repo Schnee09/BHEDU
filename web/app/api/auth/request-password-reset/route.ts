@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { sendEmail } from '@/lib/email/emailService';
 import { z } from 'zod';
 import { checkRateLimit, getRateLimitIdentifier } from '@/lib/auth/rateLimit';
+import { getAppBaseUrl } from '@/lib/config/appUrl';
 
 const resetRequestSchema = z.object({
   identifier: z
@@ -53,7 +54,7 @@ export const POST = createApiHandler(
 
     const raw = body.identifier.trim();
     const supabase = createServiceClient();
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://bhedu.vn').replace(/\/$/, '');
+    const appUrl = getAppBaseUrl('https://bhedu.vercel.app');
 
     // 1. Find profile by identifier (email, personal_email, student_code, teacher_code, student_id, phone)
     let profile: any = null;
