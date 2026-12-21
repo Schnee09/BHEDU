@@ -3,6 +3,7 @@ import {
   getEffectivePermissions,
   getEffectiveRolePermissions,
   resolveServerPermission,
+  resolveServerPermissionWithSource,
 } from '@/lib/auth/permissionResolver';
 
 jest.mock('@/lib/supabase/server', () => ({
@@ -54,7 +55,47 @@ describe('permissionResolver', () => {
     >);
 
     await expect(resolveServerPermission('staff-1', 'staff', 'finance.view')).resolves.toBe(false);
-    expect(from).not.toHaveBeenCalledWith('role_permissions');
+  });
+
+  it('reports custom override metadata from resolveServerPermissionWithSource', async () => {
+    const queries = {
+      user_permissions: singleQuery({ is_denied: false }),
+      role_permission_overrides: singleQuery(null),
+      role_permissions: singleQuery(null),
+    };
+    mockCreateServiceClient.mockReturnValue({
+      from: jest.fn((table: keyof typeof queries) => queries[table]),
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    await expect(
+      resolveServerPermissionWithSource('staff-1', 'staff', 'finance.manage')
+    ).resolves.toEqual({ allowed: true, isCustomOverride: true });
+
+    const denyQueries = {
+      user_permissions: singleQuery({ is_denied: true }),
+      role_permission_overrides: singleQuery({ is_denied: false }),
+      role_permissions: singleQuery({ permission_code: 'finance.view' }),
+    };
+    mockCreateServiceClient.mockReturnValue({
+      from: jest.fn((table: keyof typeof denyQueries) => denyQueries[table]),
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    await expect(
+      resolveServerPermissionWithSource('staff-1', 'staff', 'finance.view')
+    ).resolves.toEqual({ allowed: false, isCustomOverride: false });
+
+    const defaultQueries = {
+      user_permissions: singleQuery(null),
+      role_permission_overrides: singleQuery(null),
+      role_permissions: singleQuery({ permission_code: 'finance.view' }),
+    };
+    mockCreateServiceClient.mockReturnValue({
+      from: jest.fn((table: keyof typeof defaultQueries) => defaultQueries[table]),
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    await expect(
+      resolveServerPermissionWithSource('staff-1', 'staff', 'finance.view')
+    ).resolves.toEqual({ allowed: true, isCustomOverride: false });
   });
 
   it('includes database role defaults in the effective permission set', async () => {

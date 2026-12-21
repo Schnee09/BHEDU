@@ -63,8 +63,79 @@ export async function getEffectiveRolePermissions(role: UserRole): Promise<Resol
   return { granted, denied };
 }
 
+export interface ServerPermissionResolution {
+  allowed: boolean;
+  isCustomOverride: boolean;
+}
+
 /**
- * Check if a user has a specific permission using 3-layer resolution.
+ * Check if a user has a specific permission using 4-layer resolution,
+ * executing the 3 database lookups concurrently for low latency.
+ * Falls back to code-only check if DB is unreachable.
+ */
+export async function resolveServerPermissionWithSource(
+  userId: string,
+  role: UserRole,
+  permission: PermissionCode
+): Promise<ServerPermissionResolution> {
+  if (role === 'super_admin') {
+    return { allowed: true, isCustomOverride: false };
+  }
+
+  try {
+    const supabase = createServiceClient();
+    const nowIso = new Date().toISOString();
+
+    const [{ data: userPerm }, { data: rolePerm }, { data: roleDefault }] = await Promise.all([
+      // ── Layer 1: User-level overrides ──
+      supabase
+        .from('user_permissions')
+        .select('is_denied')
+        .eq('user_id', userId)
+        .eq('permission_code', permission)
+        .or('expires_at.is.null,expires_at.gt.' + nowIso)
+        .maybeSingle(),
+      // ── Layer 2: Role-level DB overrides ──
+      supabase
+        .from('role_permission_overrides')
+        .select('is_denied')
+        .eq('role', role)
+        .eq('permission_code', permission)
+        .maybeSingle(),
+      // ── Layer 3: Database defaults assigned to the role ──
+      supabase
+        .from('role_permissions')
+        .select('permission_code')
+        .eq('role', role)
+        .eq('permission_code', permission)
+        .maybeSingle(),
+    ]);
+
+    if (userPerm !== null) {
+      return {
+        allowed: !userPerm.is_denied,
+        isCustomOverride: !userPerm.is_denied,
+      };
+    }
+
+    if (rolePerm !== null) {
+      return { allowed: !rolePerm.is_denied, isCustomOverride: false };
+    }
+
+    if (roleDefault !== null) {
+      return { allowed: true, isCustomOverride: false };
+    }
+  } catch (err) {
+    // DB unavailable — fall back to code defaults
+    console.warn('[resolveServerPermission] DB check failed, falling back to code defaults:', err);
+  }
+
+  // ── Layer 4: Code defaults ──
+  return { allowed: hasPermission(role, permission), isCustomOverride: false };
+}
+
+/**
+ * Check if a user has a specific permission using 4-layer resolution.
  * Falls back to code-only check if DB is unreachable.
  */
 export async function resolveServerPermission(
@@ -72,54 +143,8 @@ export async function resolveServerPermission(
   role: UserRole,
   permission: PermissionCode
 ): Promise<boolean> {
-  if (role === 'super_admin') return true;
-
-  try {
-    const supabase = createServiceClient();
-
-    // ── Layer 1: User-level overrides ──
-    const { data: userPerm } = await supabase
-      .from('user_permissions')
-      .select('is_denied')
-      .eq('user_id', userId)
-      .eq('permission_code', permission)
-      .or('expires_at.is.null,expires_at.gt.' + new Date().toISOString())
-      .maybeSingle();
-
-    if (userPerm !== null) {
-      return !userPerm.is_denied;
-    }
-
-    // ── Layer 2: Role-level DB overrides ──
-    const { data: rolePerm } = await supabase
-      .from('role_permission_overrides')
-      .select('is_denied')
-      .eq('role', role)
-      .eq('permission_code', permission)
-      .maybeSingle();
-
-    if (rolePerm !== null) {
-      return !rolePerm.is_denied;
-    }
-
-    // Layer 3: database defaults assigned to the role.
-    const { data: roleDefault } = await supabase
-      .from('role_permissions')
-      .select('permission_code')
-      .eq('role', role)
-      .eq('permission_code', permission)
-      .maybeSingle();
-
-    if (roleDefault !== null) {
-      return true;
-    }
-  } catch (err) {
-    // DB unavailable — fall back to code defaults
-    console.warn('[resolveServerPermission] DB check failed, falling back to code defaults:', err);
-  }
-
-  // ── Layer 3: Code defaults ──
-  return hasPermission(role, permission);
+  const result = await resolveServerPermissionWithSource(userId, role, permission);
+  return result.allowed;
 }
 
 /**
@@ -141,22 +166,28 @@ export async function getEffectivePermissions(
 
   try {
     const supabase = createServiceClient();
+    const nowIso = new Date().toISOString();
 
-    // Add database role defaults before applying explicit overrides.
-    const { data: roleDefaults } = await supabase
-      .from('role_permissions')
-      .select('permission_code')
-      .eq('role', role);
+    const [{ data: roleDefaults }, { data: roleOverrides }, { data: userOverrides }] =
+      await Promise.all([
+        // Add database role defaults before applying explicit overrides.
+        supabase.from('role_permissions').select('permission_code').eq('role', role),
+        // Fetch role overrides
+        supabase
+          .from('role_permission_overrides')
+          .select('permission_code, is_denied')
+          .eq('role', role),
+        // Fetch user overrides (highest priority — can override role overrides)
+        supabase
+          .from('user_permissions')
+          .select('permission_code, is_denied')
+          .eq('user_id', userId)
+          .or('expires_at.is.null,expires_at.gt.' + nowIso),
+      ]);
 
     for (const permission of roleDefaults || []) {
       granted.add(permission.permission_code as PermissionCode);
     }
-
-    // Fetch role overrides
-    const { data: roleOverrides } = await supabase
-      .from('role_permission_overrides')
-      .select('permission_code, is_denied')
-      .eq('role', role);
 
     for (const override of roleOverrides || []) {
       const code = override.permission_code as PermissionCode;
@@ -168,13 +199,6 @@ export async function getEffectivePermissions(
         denied.delete(code);
       }
     }
-
-    // Fetch user overrides (highest priority — can override role overrides)
-    const { data: userOverrides } = await supabase
-      .from('user_permissions')
-      .select('permission_code, is_denied')
-      .eq('user_id', userId)
-      .or('expires_at.is.null,expires_at.gt.' + new Date().toISOString());
 
     for (const override of userOverrides || []) {
       const code = override.permission_code as PermissionCode;

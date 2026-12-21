@@ -25,14 +25,8 @@ export async function GET(request: NextRequest) {
     const serviceClient = createServiceClient();
     const profileId = auth.profile.id;
     const authUserId = auth.user.id;
-    const canApproveParentLinks = await resolveServerPermission(
-      profileId,
-      auth.role,
-      'parent_links.approve'
-    );
-
-    // Run actionable badge queries in parallel for minimum latency
-    const [notificationsResult, parentLinksResult] = await Promise.allSettled([
+    // Run permission resolution and unread notification count in parallel
+    const [notificationsResult, canApproveResult] = await Promise.allSettled([
       // 1. Unread notifications count
       serviceClient
         .from('notifications')
@@ -40,14 +34,19 @@ export async function GET(request: NextRequest) {
         .or(`user_id.eq.${profileId},user_id.eq.${authUserId}`)
         .eq('is_read', false),
 
-      // 2. Pending parent links for users with the effective approval permission.
-      canApproveParentLinks
-        ? serviceClient
-            .from('parent_student_links')
-            .select('*', { count: 'exact', head: true })
-            .eq('status', 'pending')
-        : Promise.resolve({ count: 0, error: null }),
+      // 2. Effective approval permission check
+      resolveServerPermission(profileId, auth.role, 'parent_links.approve'),
     ]);
+
+    const canApproveParentLinks =
+      canApproveResult.status === 'fulfilled' ? canApproveResult.value : false;
+
+    const parentLinksResult = canApproveParentLinks
+      ? await serviceClient
+          .from('parent_student_links')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'pending')
+      : { count: 0, error: null };
 
     const counts: Record<string, number> = {};
 
@@ -55,8 +54,8 @@ export async function GET(request: NextRequest) {
       counts.notifications = notificationsResult.value.count ?? 0;
     }
 
-    if (parentLinksResult.status === 'fulfilled' && !parentLinksResult.value.error) {
-      counts.pendingParentLinks = parentLinksResult.value.count ?? 0;
+    if (!parentLinksResult.error) {
+      counts.pendingParentLinks = parentLinksResult.count ?? 0;
     }
 
     return NextResponse.json({ success: true, counts });

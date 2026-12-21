@@ -6,7 +6,7 @@
 import { NextRequest } from 'next/server';
 import { createClientFromRequest, createServiceClient } from '@/lib/supabase/server';
 import { PermissionCode, UserRole } from './core';
-import { resolveServerPermission } from './permissionResolver';
+import { resolveServerPermissionWithSource } from './permissionResolver';
 
 export interface AuthContext {
   user: any | null;
@@ -92,17 +92,11 @@ export async function getAuthContext(
 
     // 3. Permission check (if requested) uses the database-aware resolver.
     if (requiredPermission) {
-      // Check if there is a custom user-level database override (not denied, not expired)
-      const { data: customGrant } = await serviceClient
-        .from('user_permissions')
-        .select('id')
-        .eq('user_id', profile.id)
-        .eq('permission_code', requiredPermission)
-        .eq('is_denied', false)
-        .or('expires_at.is.null,expires_at.gt.' + new Date().toISOString())
-        .maybeSingle();
-
-      const allowed = await resolveServerPermission(profile.id, role, requiredPermission);
+      const { allowed, isCustomOverride } = await resolveServerPermissionWithSource(
+        profile.id,
+        role,
+        requiredPermission
+      );
       if (!allowed) {
         return {
           user,
@@ -118,7 +112,7 @@ export async function getAuthContext(
         profile,
         role,
         authorized: true,
-        isCustomOverride: !!customGrant,
+        isCustomOverride,
       };
     }
 
