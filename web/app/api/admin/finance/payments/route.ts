@@ -24,47 +24,57 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
   let paymentIds: string[] | null = null;
 
   if (academicYearId) {
-    const { data: academicYear, error: yearError } = await supabase
-      .from('academic_years')
-      .select('id, start_date, end_date')
-      .eq('id', academicYearId)
-      .maybeSingle();
-    if (yearError) throw new Error(`Failed to fetch academic year: ${yearError.message}`);
-    if (!academicYear) return apiPaginated([], { page, pageSize, total: 0 });
-
-    let allocations: Array<{ payment_id: string }>;
-    try {
-      allocations = await fetchAllPages((from, to) =>
+    const [yearResult, allocationsResult, directPaymentsResult] = await Promise.all([
+      supabase
+        .from('academic_years')
+        .select('id, start_date, end_date')
+        .eq('id', academicYearId)
+        .maybeSingle(),
+      fetchAllPages<{ payment_id: string }>((from, to) =>
         supabase
           .from('payment_allocations')
           .select('payment_id, invoice:invoices!inner(academic_year_id)')
           .eq('invoice.academic_year_id', academicYearId)
           .order('id', { ascending: true })
           .range(from, to)
-      );
-    } catch (allocationError) {
-      const message =
-        allocationError instanceof Error ? allocationError.message : String(allocationError);
-      throw new Error(`Failed to filter payments: ${message}`);
-    }
-
-    const yearPaymentIds = new Set(allocations.map((row) => row.payment_id));
-
-    let directPayments: Array<{ id: string }>;
-    try {
-      directPayments = await fetchAllPages((from, to) =>
+      ).then(
+        (data) => ({ data, error: null as string | null }),
+        (err) => ({
+          data: [] as Array<{ payment_id: string }>,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      ),
+      fetchAllPages<{ id: string }>((from, to) =>
         supabase
           .from('payments')
           .select('id, invoice:invoices!inner(academic_year_id)')
           .eq('invoice.academic_year_id', academicYearId)
           .order('id', { ascending: true })
           .range(from, to)
-      );
-    } catch (directError) {
-      const message = directError instanceof Error ? directError.message : String(directError);
-      throw new Error(`Failed to filter direct payments: ${message}`);
+      ).then(
+        (data) => ({ data, error: null as string | null }),
+        (err) => ({
+          data: [] as Array<{ id: string }>,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      ),
+    ]);
+
+    if (yearResult.error) {
+      throw new Error(`Failed to fetch academic year: ${yearResult.error.message}`);
     }
-    directPayments.forEach((row) => yearPaymentIds.add(row.id));
+    const academicYear = yearResult.data;
+    if (!academicYear) return apiPaginated([], { page, pageSize, total: 0 });
+
+    if (allocationsResult.error !== null) {
+      throw new Error(`Failed to filter payments: ${allocationsResult.error}`);
+    }
+    if (directPaymentsResult.error !== null) {
+      throw new Error(`Failed to filter direct payments: ${directPaymentsResult.error}`);
+    }
+
+    const yearPaymentIds = new Set(allocationsResult.data.map((row) => row.payment_id));
+    directPaymentsResult.data.forEach((row) => yearPaymentIds.add(row.id));
 
     let unallocatedCandidates: Array<{ id: string; allocations: Array<{ id: string }> | null }>;
     try {

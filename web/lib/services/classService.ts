@@ -10,6 +10,7 @@ import { createLazyService } from './lazyService';
  */
 
 import { createServiceClient } from '@/lib/supabase/server';
+import { fetchAllPages } from '@/lib/supabase/paginate';
 import { NotFoundError, ValidationError } from '@/lib/api/errors';
 import type { CreateClassInput, UpdateClassInput } from '@/lib/schemas';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -191,25 +192,31 @@ export class ClassService {
   }
 
   /**
-   * Batch fetch active enrollment counts for multiple class IDs in one query.
+   * Batch fetch active enrollment counts for multiple class IDs across all pages.
    */
   async getEnrollmentCountsByClassIds(classIds: string[]): Promise<Map<string, number>> {
     const counts = new Map<string, number>();
     if (classIds.length === 0) return counts;
 
-    const { data, error } = await this.supabase
-      .from('enrollments')
-      .select('class_id')
-      .in('class_id', classIds)
-      .eq('status', 'enrolled')
-      .is('deleted_at', null);
-
-    if (error) {
-      throw new Error(`Failed to fetch class enrollment counts: ${error.message}`);
+    let data: Array<{ class_id: string | null }>;
+    try {
+      data = await fetchAllPages((from, to) =>
+        this.supabase
+          .from('enrollments')
+          .select('class_id')
+          .in('class_id', classIds)
+          .eq('status', 'enrolled')
+          .is('deleted_at', null)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to fetch class enrollment counts: ${message}`);
     }
 
-    for (const row of data || []) {
-      const id = row.class_id as string | null;
+    for (const row of data) {
+      const id = row.class_id;
       if (!id) continue;
       counts.set(id, (counts.get(id) || 0) + 1);
     }

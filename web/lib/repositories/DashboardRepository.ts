@@ -547,29 +547,27 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
   }> {
     const today = getCurrentDateOnly();
 
-    // 1. Get Student Profiles count and creation date across all pages (avoid 1,000-row cap)
-    let studentsData: Array<{ created_at: string | null; is_active: boolean | null }>;
-    try {
-      studentsData = await fetchAllPages((from, to) =>
+    // Run all 5 independent owner dashboard queries concurrently
+    const [studentsSettled, classesRes, announcementsRes, teachersRes, tutorsRes] =
+      await Promise.all([
+        // 1. Get Student Profiles count and creation date across all pages (avoid 1,000-row cap)
+        fetchAllPages<{ created_at: string | null; is_active: boolean | null }>((from, to) =>
+          this.supabase
+            .from('profiles')
+            .select('created_at, is_active')
+            .eq('role', 'student')
+            .is('deleted_at', null)
+            .order('id', { ascending: true })
+            .range(from, to)
+        ).then(
+          (data) => ({ data, error: null as string | null }),
+          (err) => ({ data: null as null, error: err instanceof Error ? err.message : String(err) })
+        ),
+        // 2. Get classes list with capacity and enrolled count
         this.supabase
-          .from('profiles')
-          .select('created_at, is_active')
-          .eq('role', 'student')
-          .is('deleted_at', null)
-          .order('id', { ascending: true })
-          .range(from, to)
-      );
-    } catch (studentsError) {
-      const message =
-        studentsError instanceof Error ? studentsError.message : String(studentsError);
-      throw new Error(`Failed to fetch owner student metrics: ${message}`);
-    }
-
-    // 2. Get classes list with capacity and enrolled count
-    const { data: classesData, error: classesError } = await this.supabase
-      .from('classes')
-      .select(
-        `
+          .from('classes')
+          .select(
+            `
         id,
         name,
         max_capacity,
@@ -578,39 +576,50 @@ export class DashboardRepository extends BaseRepository<any, any, any> {
         subject:subjects(name),
         enrollments(id, student_id, status, enrollment_date, end_date, deleted_at)
       `
-      )
-      .is('deleted_at', null);
-    if (classesError) {
-      throw new Error(`Failed to fetch owner class metrics: ${classesError.message}`);
-    }
+          )
+          .is('deleted_at', null),
+        // 3. Get announcements
+        this.supabase.from('announcements').select('is_published'),
+        // 4. Get exact count of teachers
+        this.supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true })
+          .eq('role', 'teacher')
+          .is('deleted_at', null),
+        // 5. Get exact count of tutors
+        this.supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true })
+          .eq('role', 'tutor')
+          .is('deleted_at', null),
+      ]);
 
-    // 3. Get announcements
-    const { data: announcementsData, error: announcementsError } = await this.supabase
-      .from('announcements')
-      .select('is_published');
-    if (announcementsError) {
-      throw new Error(`Failed to fetch owner announcement metrics: ${announcementsError.message}`);
+    if (studentsSettled.error !== null) {
+      throw new Error(`Failed to fetch owner student metrics: ${studentsSettled.error}`);
     }
+    const studentsData = studentsSettled.data || [];
 
-    // 4. Get exact count of teachers
-    const { count: teachersCount, error: teachersError } = await this.supabase
-      .from('profiles')
-      .select('*', { count: 'exact', head: true })
-      .eq('role', 'teacher')
-      .is('deleted_at', null);
-    if (teachersError) {
-      throw new Error(`Failed to fetch owner teacher metrics: ${teachersError.message}`);
+    if (classesRes.error) {
+      throw new Error(`Failed to fetch owner class metrics: ${classesRes.error.message}`);
     }
+    const classesData = classesRes.data;
 
-    // 5. Get exact count of tutors
-    const { count: tutorsCount, error: tutorsError } = await this.supabase
-      .from('profiles')
-      .select('*', { count: 'exact', head: true })
-      .eq('role', 'tutor')
-      .is('deleted_at', null);
-    if (tutorsError) {
-      throw new Error(`Failed to fetch owner tutor metrics: ${tutorsError.message}`);
+    if (announcementsRes.error) {
+      throw new Error(
+        `Failed to fetch owner announcement metrics: ${announcementsRes.error.message}`
+      );
     }
+    const announcementsData = announcementsRes.data;
+
+    if (teachersRes.error) {
+      throw new Error(`Failed to fetch owner teacher metrics: ${teachersRes.error.message}`);
+    }
+    const teachersCount = teachersRes.count;
+
+    if (tutorsRes.error) {
+      throw new Error(`Failed to fetch owner tutor metrics: ${tutorsRes.error.message}`);
+    }
+    const tutorsCount = tutorsRes.count;
 
     // STUDENT GROWTH TREND
     const months = [];

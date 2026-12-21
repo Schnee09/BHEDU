@@ -357,11 +357,13 @@ describe('ClassService', () => {
       expect(result.classes).toEqual([]);
     });
 
-    it('should batch count active enrollments by class IDs', async () => {
-      const isMock = jest.fn().mockResolvedValue({
+    it('should batch count active enrollments by class IDs across pages', async () => {
+      const rangeMock = jest.fn().mockResolvedValue({
         data: [{ class_id: 'c1' }, { class_id: 'c1' }, { class_id: 'c2' }],
         error: null,
       });
+      const orderMock = jest.fn().mockReturnValue({ range: rangeMock });
+      const isMock = jest.fn().mockReturnValue({ order: orderMock });
       mockSupabase.from.mockReturnValue({
         select: jest.fn().mockReturnValue({
           in: jest.fn().mockReturnValue({
@@ -371,6 +373,8 @@ describe('ClassService', () => {
       });
 
       const counts = await ClassService.getEnrollmentCountsByClassIds(['c1', 'c2', 'c3']);
+      expect(orderMock).toHaveBeenCalledWith('id', { ascending: true });
+      expect(rangeMock).toHaveBeenCalledWith(0, 999);
       expect(counts.get('c1')).toBe(2);
       expect(counts.get('c2')).toBe(1);
       expect(counts.get('c3')).toBeUndefined();
