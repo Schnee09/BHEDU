@@ -2,6 +2,10 @@
 
 Tài liệu hướng dẫn thao tác cốt lõi hằng ngày cho các vai trò tại trung tâm.
 
+### Đăng nhập & bảo mật tài khoản lần đầu
+- Truy cập `/login` bằng email do trung tâm cấp. Nếu chưa có mật khẩu hoặc quên mật khẩu, chọn `/forgot-password` để nhận liên kết đặt lại an toàn.
+- Khi dùng thiết bị chung tại quầy lễ tân hoặc phòng giáo viên, luôn **Đăng xuất** sau khi hoàn tất ca làm việc.
+
 ---
 
 ## 1. Chủ trung tâm (Owner)
@@ -39,9 +43,9 @@ Tài liệu hướng dẫn thao tác cốt lõi hằng ngày cho các vai trò t
 ## 4. Giáo viên (Teacher)
 - **Mục tiêu chính**: Theo dõi lớp được phân công, điểm danh buổi học và nhập điểm cho học sinh.
 - **Các màn hình chính**:
-  - **Lớp của tôi & lịch dạy**: `/dashboard/teacher`, `/dashboard/classes`, `/dashboard/my-schedule`.
+  - **Tổng quan & lớp phụ trách**: `/dashboard`, `/dashboard/teacher/classes`, `/dashboard/classes`, `/dashboard/my-schedule`.
   - **Điểm danh**: `/dashboard/attendance/mark` — chọn đúng lớp và ngày học để ghi nhận có mặt / vắng / đi trễ / có phép.
-  - **Nhập điểm**: `/dashboard/grades` — nhập và cập nhật các cột điểm của lớp mình phụ trách.
+  - **Nhập điểm**: `/dashboard/grades/entry` — nhập và cập nhật các cột điểm của lớp mình phụ trách.
 - **Lưu ý bảo mật**: Giáo viên chỉ xem và thao tác trên các lớp được phân công; không xem dữ liệu tài chính học phí của học sinh.
 
 ---
@@ -58,7 +62,7 @@ Tài liệu hướng dẫn thao tác cốt lõi hằng ngày cho các vai trò t
 ## 6. Học sinh (Student)
 - **Mục tiêu chính**: Xem thời khóa biểu cá nhân, kết quả điểm danh, điểm số và gửi đơn xin phép khi cần.
 - **Các màn hình chính**:
-  - **Trang cá nhân học tập**: `/dashboard/student`, `/dashboard/my-schedule`.
-  - **Điểm danh & kết quả học tập**: `/dashboard/attendance`, `/dashboard/grades`.
+  - **Trang cá nhân học tập**: `/dashboard`, `/dashboard/my-schedule`.
+  - **Điểm danh & bảng điểm cá nhân**: `/dashboard/attendance`, `/dashboard/grades` (liên kết thẳng tới bảng điểm cá nhân).
   - **Gửi đơn xin phép**: `/dashboard/requests`.
 - **Lưu ý**: Học sinh chỉ xem được dữ liệu học tập của chính mình.

@@ -26,7 +26,29 @@ npx.cmd supabase db dump --linked -f C:\bh-edu-backups\schema_$(Get-Date -Format
 npx.cmd supabase db dump --linked --data-only -f C:\bh-edu-backups\data_$(Get-Date -Format 'yyyyMMdd_HHmm').sql
 ```
 
+### Cách 3 (Windows không cài Docker): Script sao lưu JSON kèm kiểm tra SHA-256
+Chạy từ thư mục `E:\TTGDBH\BH-EDU\web`. Script tự động phân trang `1.000` dòng/lượt cho toàn bộ bảng vận hành, từ chối ghi vào trong thư mục Git và kiểm tra lại mã băm `SHA-256` sau khi ghi đĩa:
+
+```powershell
+Set-Location E:\TTGDBH\BH-EDU\web
+npx.cmd tsx scripts/backup-production-snapshot.ts
+# Hoặc chỉ định thư mục ngoài repo:
+npx.cmd tsx scripts/backup-production-snapshot.ts --out-dir=C:\bh-edu-backups\truoc_chot_thang_01
+```
+
+Mỗi lần chạy sinh ra 3 file tại `C:\bh-edu-backups\snapshot_YYYYMMDD_HHmmss\`:
+- `snapshot.json` — toàn bộ bản ghi các bảng nghiệp vụ.
+- `snapshot.json.sha256` — mã kiểm tra toàn vẹn.
+- `manifest.json` — thống kê số dòng theo bảng, vai trò và tổng công nợ (không chứa thông tin cá nhân).
+
 > Lưu ý: Không lưu file dump chứa dữ liệu học sinh/phụ huynh vào trong thư mục repository Git.
+
+### Mốc dữ liệu chuẩn sau import toàn bộ 58 lớp hoạt động
+- **58 lớp hoạt động** (đã bỏ qua 2 lớp `Ngừng sử dụng`: `8T3`, `9T7`).
+- **467 học sinh** (`144` học nhiều lớp: `118` học 2 lớp, `26` học 3+ lớp).
+- **14 giáo viên**, **392 phụ huynh / 425 liên kết đã duyệt**, **644 ghi danh**, **128 tiết thời khóa biểu**.
+- **1.504 hóa đơn** (`1.710.165.000 đ` phải thu, `1.608.950.000 đ` đã thu, `101.215.000 đ` công nợ mở trên **95** hóa đơn).
+- **Đối chiếu `Tong_Hop_HP`**: khớp 100% (`0` sai lệch trên toàn bộ `169` cặp lớp × tháng).
 
 ---
 
@@ -48,7 +70,7 @@ Script tự động bảo vệ tài khoản `owner`, `super_admin`, `admin`, `st
 
 ---
 
-## 3. Quy trình Pilot & Đối chiếu song song
+## 3. Quy trình Pilot, Bàn giao Tài khoản & Đối chiếu song song
 
 Không chuyển cắt hoàn toàn ngay trong ngày đầu:
 
@@ -58,9 +80,16 @@ Không chuyển cắt hoàn toàn ngay trong ngày đầu:
    - Bấm **Xem trước (Dry-Run)** để kiểm tra lỗi dòng, cảnh báo SĐT, cảnh báo trùng học sinh và tab **Hóa đơn & Công nợ**.
    - Nếu cần đưa kèm khoản phải thu/công nợ đã chốt từ `PROD LẬP HỌC PHÍ` & `PROD THU TIỀN`, tick tùy chọn **Nhập kèm hóa đơn & công nợ mới**, sau đó bấm **Chạy Import Pilot**.
    - Ghi lại **Batch ID** để truy vết.
-2. **Chạy song song 1–2 chu kỳ thu học phí**:
-   - Đối chiếu tổng phải thu, đã thu, còn nợ theo từng lớp/từng học sinh giữa màn hình `/dashboard/admin/finance` và file `Tong_Hop_HP`.
-   - Chỉ ngừng cập nhật file Excel/Sheet cũ sau khi số liệu 1–2 chu kỳ khớp hoàn toàn và đội ngũ lễ tân/giáo viên thao tác ổn định.
+2. **Bàn giao tài khoản & đổi mật khẩu lần đầu**:
+   - Toàn bộ tài khoản thật đã được gắn `user_id` an toàn; không gửi mật khẩu mặc định qua chat nhóm.
+   - Chủ trung tâm/Quản trị viên cấp lại mật khẩu hoặc gửi link mời theo từng người tại `/dashboard/users`, hoặc hướng dẫn người dùng tự đặt lại tại `/forgot-password`.
+   - Với phụ huynh và học sinh, nên kích hoạt dần theo từng lớp pilot trước khi mở rộng toàn trung tâm.
+3. **Checklist chạy song song 1–2 chu kỳ thu học phí**:
+   - [ ] Chụp bản sao lưu đầu kỳ bằng `scripts/backup-production-snapshot.ts` (hoặc Supabase Dashboard).
+   - [ ] Đối chiếu tổng phải thu, đã thu, còn nợ theo từng lớp/từng tháng giữa `/dashboard/admin/finance` và `Tong_Hop_HP`.
+   - [ ] Kiểm tra kỹ học sinh học 2–3 lớp khi thu tiền và phân bổ vào nhiều hóa đơn.
+   - [ ] Đối soát sao kê ngân hàng tối thiểu 1 chu kỳ không còn giao dịch lệch.
+   - [ ] Chỉ ngừng cập nhật file Excel/Sheet cũ sau khi số liệu 1–2 chu kỳ khớp hoàn toàn và đội ngũ lễ tân/giáo viên thao tác ổn định.
 
 ---
 
