@@ -1127,6 +1127,7 @@ function parseFinanceInvoicesAndPreview(
 } {
   const invoiceSheet = workbook.getWorksheet('PROD LẬP HỌC PHÍ');
   const paymentSheet = workbook.getWorksheet('PROD THU TIỀN');
+  const accountingSheet = workbook.getWorksheet('PROD KẾ TOÁN VẬN HÀNH');
 
   if (!invoiceSheet && !paymentSheet) {
     return {
@@ -1141,6 +1142,33 @@ function parseFinanceInvoicesAndPreview(
       },
       invoices: [],
     };
+  }
+
+  // Authoritative post-adjustment tuition amounts ([KT17] cancellations & adjustments)
+  const accountingByItemCode = new Map<string, { amount: number; note: string | null }>();
+  if (accountingSheet) {
+    const accHeader = findHeaderRow(accountingSheet, ['Mã khoản', 'Phải thu']);
+    if (accHeader) {
+      for (let r = accHeader.rowNumber + 1; r <= accountingSheet.rowCount; r++) {
+        const itemCode = asTrimmedString(
+          cellByCol(accountingSheet, r, accHeader.colMap, 'Mã khoản')
+        );
+        if (!itemCode) continue;
+        const rawAmount = cellByCol(accountingSheet, r, accHeader.colMap, 'Phải thu');
+        const parsedAmount =
+          rawAmount === null || rawAmount === undefined || rawAmount === ''
+            ? Number.NaN
+            : Number(rawAmount);
+        if (!Number.isFinite(parsedAmount) || parsedAmount < 0) continue;
+        const accNote = asTrimmedString(
+          cellByCol(accountingSheet, r, accHeader.colMap, 'Cảnh báo / ghi chú')
+        ).replace(/\s+/g, ' ');
+        accountingByItemCode.set(itemCode, {
+          amount: parsedAmount,
+          note: accNote || null,
+        });
+      }
+    }
   }
 
   const confirmedByItemCode = new Map<string, number>();
@@ -1200,7 +1228,10 @@ function parseFinanceInvoicesAndPreview(
         const approval = normalizeVietnameseText(
           asTrimmedString(cellByCol(invoiceSheet, r, header.colMap, 'Duyệt học phí'))
         );
-        const amount = Number(cellByCol(invoiceSheet, r, header.colMap, 'Phải thu đã duyệt')) || 0;
+        const accounting = itemCode ? accountingByItemCode.get(itemCode) : undefined;
+        const amount = accounting
+          ? accounting.amount
+          : Number(cellByCol(invoiceSheet, r, header.colMap, 'Phải thu đã duyệt')) || 0;
         if (approval === 'chot' && amount > 0 && itemCode) {
           approvedInvoiceCount += 1;
           totalApprovedTuition += amount;
@@ -1219,6 +1250,13 @@ function parseFinanceInvoicesAndPreview(
             const remainingDebt = Math.max(0, amount - paidAmount);
             const status: ParsedInvoiceRecord['status'] =
               remainingDebt === 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'pending';
+            const baseNote = asTrimmedString(cellByCol(invoiceSheet, r, header.colMap, 'Ghi chú'));
+            const mergedNote =
+              accounting?.note && !baseNote.includes(accounting.note)
+                ? baseNote
+                  ? `${baseNote} — ${accounting.note}`
+                  : accounting.note
+                : baseNote || null;
             invoices.push({
               rowNumber: r,
               itemCode,
@@ -1233,9 +1271,12 @@ function parseFinanceInvoicesAndPreview(
               paidAmount,
               remainingDebt,
               status,
-              note: asTrimmedString(cellByCol(invoiceSheet, r, header.colMap, 'Ghi chú')) || null,
+              note: mergedNote,
             });
           }
+        } else if (approval === 'chot' && accounting && accounting.amount === 0 && itemCode) {
+          // Cancelled via [KT17] in PROD KẾ TOÁN VẬN HÀNH — intentionally excluded
+          continue;
         } else if (classCode) {
           unapprovedInvoiceCount += 1;
         }

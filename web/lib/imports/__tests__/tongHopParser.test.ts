@@ -493,4 +493,127 @@ describe('tongHopParser', () => {
       'khong-hop-le'
     );
   });
+
+  it('applies post-adjustment amounts and cancellations from PROD KẾ TOÁN VẬN HÀNH', async () => {
+    const wb = new ExcelJS.Workbook();
+    const dm = wb.addWorksheet('DANH MỤC LỚP');
+    dm.addRow(['Mã lớp', 'Năm học', 'Môn', 'Giáo viên', 'Tình trạng mapping']);
+    dm.addRow(['9T1', '2026-2027', 'Toán', 'Cô Dung', 'Đã chốt']);
+
+    const hs = wb.addWorksheet('HỌC SINH');
+    hs.addRow(['Mã HS', 'Họ và tên', 'SĐT PH']);
+    hs.addRow(['HS260001', 'Học sinh Thường', '0912345671']);
+    hs.addRow(['HS260002', 'Học sinh Hủy', '0912345672']);
+    hs.addRow(['HS260003', 'Học sinh Giảm', '0912345673']);
+
+    const dk = wb.addWorksheet('ĐĂNG KÝ HỌC');
+    dk.addRow(['Mã HS', 'Họ và tên', 'Mã lớp', 'Giáo viên', 'Nhập học', 'Kết thúc', 'Trạng thái']);
+    dk.addRow(['HS260001', 'Học sinh Thường', '9T1', 'Cô Dung', '2026-06-01', '', 'Đang học']);
+    dk.addRow(['HS260002', 'Học sinh Hủy', '9T1', 'Cô Dung', '2026-06-01', '', 'Đã nghỉ']);
+    dk.addRow(['HS260003', 'Học sinh Giảm', '9T1', 'Cô Dung', '2026-06-01', '', 'Đang học']);
+
+    const lp = wb.addWorksheet('PROD LẬP HỌC PHÍ');
+    lp.addRow([
+      'Tháng',
+      'Mã HS',
+      'Họ và tên',
+      'Lớp',
+      'Giáo viên',
+      'Phải thu đã duyệt',
+      'Ghi chú',
+      'Duyệt học phí',
+      'Mã khoản',
+    ]);
+    lp.addRow([
+      '11/2026',
+      'HS260001',
+      'Học sinh Thường',
+      '9T1',
+      'Cô Dung',
+      1_000_000,
+      '',
+      'Chốt',
+      'HP-202611-HS260001-9T1',
+    ]);
+    lp.addRow([
+      '11/2026',
+      'HS260002',
+      'Học sinh Hủy',
+      '9T1',
+      'Cô Dung',
+      1_000_000,
+      '',
+      'Chốt',
+      'HP-202611-HS260002-9T1',
+    ]);
+    lp.addRow([
+      '11/2026',
+      'HS260003',
+      'Học sinh Giảm',
+      '9T1',
+      'Cô Dung',
+      1_000_000,
+      '',
+      'Chốt',
+      'HP-202611-HS260003-9T1',
+    ]);
+
+    const tt = wb.addWorksheet('PROD THU TIỀN');
+    tt.addRow(['Mã giao dịch', 'Mã khoản', 'Số tiền nhận', 'Trạng thái']);
+    tt.addRow(['PT-1', 'HP-202611-HS260003-9T1', 500_000, 'Đã chốt']);
+
+    const kt = wb.addWorksheet('PROD KẾ TOÁN VẬN HÀNH');
+    kt.addRow([
+      'Mã khoản',
+      'Tháng',
+      'Mã HS',
+      'Họ và tên',
+      'Mã lớp',
+      'Phải thu',
+      'Cảnh báo / ghi chú',
+    ]);
+    kt.addRow([
+      'HP-202611-HS260001-9T1',
+      '11/2026',
+      'HS260001',
+      'Học sinh Thường',
+      '9T1',
+      1_000_000,
+      '',
+    ]);
+    kt.addRow([
+      'HP-202611-HS260002-9T1',
+      '11/2026',
+      'HS260002',
+      'Học sinh Hủy',
+      '9T1',
+      0,
+      '[KT17] Hủy khoản; Đã nghỉ',
+    ]);
+    kt.addRow([
+      'HP-202611-HS260003-9T1',
+      '11/2026',
+      'HS260003',
+      'Học sinh Giảm',
+      '9T1',
+      500_000,
+      '[KT17] Điều chỉnh; Giảm hp',
+    ]);
+
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const parsed = await parseTongHopWorkbook(buf);
+
+    expect(parsed.invoices).toHaveLength(2);
+    expect(parsed.invoices.find((i) => i.itemCode === 'HP-202611-HS260002-9T1')).toBeUndefined();
+    expect(parsed.invoices.find((i) => i.itemCode === 'HP-202611-HS260003-9T1')).toMatchObject({
+      totalAmount: 500_000,
+      paidAmount: 500_000,
+      remainingDebt: 0,
+      status: 'paid',
+      note: '[KT17] Điều chỉnh; Giảm hp',
+    });
+    expect(parsed.financePreview.approvedInvoiceCount).toBe(2);
+    expect(parsed.financePreview.totalApprovedTuition).toBe(1_500_000);
+    expect(parsed.financePreview.estimatedOutstanding).toBe(1_000_000);
+  });
 });
