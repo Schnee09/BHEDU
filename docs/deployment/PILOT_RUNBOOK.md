@@ -1,8 +1,8 @@
 # Sổ tay Chạy Pilot Nội bộ Song song (BH-EDU)
 
 - **Địa chỉ vận hành chính thức**: https://bhedu.vercel.app (Function region: Singapore `sin1`)
-- **Mốc dữ liệu đầu kỳ**: **58 lớp hoạt động**, **467 học sinh** (`144` học sinh học nhiều lớp), **644 ghi danh**, **128 tiết thời khóa biểu**, **1.504 hóa đơn** (`1.710.165.000 đ` phải thu / `1.608.950.000 đ` đã thu / `101.215.000 đ` công nợ mở trên **95** hóa đơn), **58 đơn giá chuẩn (`class_tuition_rates`)**, **2 mức giảm giá cố định 50%** (`HS20260124`).
-- **Bản sao lưu chuẩn đầu kỳ**: lưu ngoài Git tại `C:\bh-edu-backups\snapshot_20261221_114448\snapshot.json` (có kiểm tra `SHA-256`).
+- **Mốc dữ liệu đầu kỳ**: **58 lớp hoạt động**, **467 học sinh** (`144` học sinh học nhiều lớp), **644 ghi danh**, **128 tiết thời khóa biểu**, **1.481 hóa đơn hiệu lực** (`23` hóa đơn hủy `[KT17]` giữ lịch sử; `1.680.985.000 đ` phải thu / `1.608.950.000 đ` đã thu / `72.035.000 đ` công nợ mở trên **68** hóa đơn — riêng `12/2026` là **50** hóa đơn / `53.235.000 đ`), **58 đơn giá chuẩn (`class_tuition_rates`)**, **2 mức giảm giá cố định 50%** (`HS20260124`).
+- **Bản sao lưu chuẩn đầu kỳ**: lưu ngoài Git tại `C:\bh-edu-backups\snapshot_20261222_122124\snapshot.json` (có kiểm tra `SHA-256`).
 
 ---
 
@@ -36,7 +36,7 @@ Hiện các tài khoản `@bhedu.vn` và `@teacher.bhedu.vn` chưa gắn email c
 ### Ngày 0 — Trước khi bắt đầu
 - [ ] Xác nhận bản sao lưu đầu kỳ mới nhất bằng `npx.cmd tsx scripts/backup-production-snapshot.ts` (lưu ngoài Git).
 - [ ] Hoàn tất bàn giao mật khẩu tạm và xác nhận mọi thành viên Pilot đăng nhập được trên cả máy tính và điện thoại.
-- [ ] Lễ tân rà soát và xác nhận 2 hóa đơn lịch sử tháng `11/2026` của **`HS20260124` (Nguyễn Thị Kim Ngân)**: tháng `10/2026` và `12/2026` đã trừ 50% (`500k` / `700k`), riêng tháng `11/2026` file gốc đang ghi chưa trừ 50% (`1.000k` / `1.400k`, treo nợ `1.200k`).
+- [ ] Đã đồng bộ xong 28 hóa đơn điều chỉnh/hủy `[KT17]` từ `PROD KẾ TOÁN VẬN HÀNH` (bao gồm 2 hóa đơn tháng `11/2026` giảm 50% của `HS20260124` — đã đóng đủ `0 đ` nợ).
 
 ### Tuần 1 — Vận hành học vụ hằng ngày
 - [ ] Giáo viên Pilot mở `/dashboard/teacher/classes`, kiểm tra đúng danh sách lớp và học sinh.

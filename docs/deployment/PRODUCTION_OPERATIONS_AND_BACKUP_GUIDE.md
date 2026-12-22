@@ -47,8 +47,9 @@ Mỗi lần chạy sinh ra 3 file tại `C:\bh-edu-backups\snapshot_YYYYMMDD_HHm
 - **58 lớp hoạt động** (đã bỏ qua 2 lớp `Ngừng sử dụng`: `8T3`, `9T7`).
 - **467 học sinh** (`144` học nhiều lớp: `118` học 2 lớp, `26` học 3+ lớp).
 - **14 giáo viên**, **392 phụ huynh / 425 liên kết đã duyệt**, **644 ghi danh**, **128 tiết thời khóa biểu**.
-- **1.504 hóa đơn** (`1.710.165.000 đ` phải thu, `1.608.950.000 đ` đã thu, `101.215.000 đ` công nợ mở trên **95** hóa đơn).
-- **Đối chiếu `Tong_Hop_HP`**: khớp 100% (`0` sai lệch trên toàn bộ `169` cặp lớp × tháng).
+- **1.481 hóa đơn hiệu lực** (`23` hóa đơn hủy `[KT17]` giữ lịch sử; `1.680.985.000 đ` phải thu, `1.608.950.000 đ` đã thu, `72.035.000 đ` công nợ mở trên **68** hóa đơn — riêng `12/2026` là **50** / `53.235.000 đ`).
+- **58 đơn giá chuẩn (`class_tuition_rates`)** và **2 mức giảm giá cố định 50%** (`HS20260124`: lớp `9E2`, `9T1`).
+- **Đối chiếu `Tong_Hop_HP` (sau đồng bộ `[KT17]`)**: khớp 100% (`0` sai lệch trên toàn bộ `169` cặp lớp × tháng).
 
 ---
 
