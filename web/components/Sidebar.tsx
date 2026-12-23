@@ -1,15 +1,15 @@
 'use client';
 
-import { useMemo, useState, useEffect, memo } from 'react';
+import { useMemo, memo } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useSidebarBadges } from '@/hooks/useSidebarBadges';
 import { getNavigationForPermissions } from '@/lib/auth/navigation.config';
 import { createClient } from '@/lib/supabase/client';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSwipe } from '@/hooks/useSwipe';
-import { apiFetch } from '@/lib/api/client';
 
 // Sub-components
 import { SidebarHeader } from './sidebar/SidebarHeader';
@@ -31,30 +31,7 @@ const Sidebar = memo(function Sidebar({
   const { permissions, loading: permissionsLoading } = usePermissions();
   const router = useRouter();
 
-  const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    if (!profile) return;
-
-    const fetchBadgeCounts = async () => {
-      try {
-        const res = await apiFetch('/api/sidebar/badge-counts');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.counts) {
-            setBadgeCounts(data.counts);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to fetch badge counts:', err);
-      }
-    };
-
-    fetchBadgeCounts();
-
-    const interval = setInterval(fetchBadgeCounts, 120_000);
-    return () => clearInterval(interval);
-  }, [profile]);
+  const badgeCounts = useSidebarBadges(Boolean(profile));
 
   const navSectionsWithBadges = useMemo(() => {
     if (permissionsLoading || !profile) return [];

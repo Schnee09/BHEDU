@@ -31,9 +31,9 @@ import { cn } from '@/lib/utils';
 import { useProfile } from '@/hooks/useProfile';
 import { useCustomization } from '@/contexts/CustomizationContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useSidebarBadges } from '@/hooks/useSidebarBadges';
 import { PermissionCode } from '@/lib/auth/core';
 import { createClient } from '@/lib/supabase/client';
-import { apiFetch } from '@/lib/api/client';
 import { getUserInitials, getUserAvatarSrc } from '@/lib/utils/names';
 import { getRoleAvatarGradient } from '@/lib/role-utils';
 
@@ -43,11 +43,7 @@ export default function MobileBottomNav() {
   const { profile } = useProfile();
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
-  const [badgeCounts, setBadgeCounts] = useState<{
-    notifications?: number;
-    pendingParentLinks?: number;
-    classes?: number;
-  }>({});
+  const badgeCounts = useSidebarBadges(Boolean(profile));
   const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null);
   const { theme, setTheme } = useCustomization();
   const { can } = usePermissions();
@@ -109,28 +105,6 @@ export default function MobileBottomNav() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showMoreMenu]);
-
-  // Fetch real-time badge counts
-  useEffect(() => {
-    if (!profile) return;
-    const fetchBadgeCounts = async () => {
-      try {
-        const res = await apiFetch('/api/sidebar/badge-counts');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.counts) {
-            setBadgeCounts(data.counts);
-          }
-        }
-      } catch {
-        // Silently ignore
-      }
-    };
-
-    fetchBadgeCounts();
-    const interval = setInterval(fetchBadgeCounts, 120_000);
-    return () => clearInterval(interval);
-  }, [profile]);
 
   const handleLogout = async () => {
     setShowMoreMenu(false);

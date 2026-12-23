@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import MobileBottomNav from '@/components/MobileBottomNav';
+import { resetSidebarBadgesStore } from '@/hooks/useSidebarBadges';
 import '@testing-library/jest-dom';
 
 let mockProfile: { full_name: string; email: string; role: string } = {
@@ -49,6 +50,7 @@ jest.mock('@/lib/api/client', () => ({
 describe('MobileBottomNav', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetSidebarBadgesStore();
     mockProfile = { full_name: 'Admin User', email: 'admin@bhedu.vn', role: 'admin' };
     mockAllowedPermissions = new Set(['finance.view', 'students.view', 'classes.manage']);
   });
