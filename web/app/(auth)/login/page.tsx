@@ -295,7 +295,7 @@ function LoginContent() {
             <span className="inline-flex items-center gap-1 text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400 bg-amber-500/10 dark:bg-amber-500/15 px-2.5 py-0.5 rounded-full border border-amber-500/20">
               TRUNG TÂM GIÁO DỤC BÙI HOÀNG
             </span>
-            <h1 className="text-xl sm:text-3xl font-black tracking-tight text-stone-950 dark:text-white pt-0.5">
+            <h1 className="!text-2xl sm:!text-3xl !leading-tight font-black tracking-tight text-stone-950 dark:text-white pt-0.5">
               Đăng Nhập BH-EDU
             </h1>
             <p className="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400">
@@ -332,14 +332,14 @@ function LoginContent() {
               setError(null);
             }}
             className={cn(
-              'py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer',
+              'whitespace-nowrap py-2.5 px-2 min-h-[44px] rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer',
               authMethod === 'standard'
                 ? 'bg-white dark:bg-[#25221D] text-amber-600 dark:text-amber-400 shadow-xs'
                 : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
             )}
           >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>Mã UID / Mật khẩu</span>
+            <KeyRound className="w-3.5 h-3.5 shrink-0" />
+            <span>Tài khoản / MK</span>
           </button>
 
           <button
@@ -349,13 +349,13 @@ function LoginContent() {
               setError(null);
             }}
             className={cn(
-              'py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer',
+              'whitespace-nowrap py-2.5 px-2 min-h-[44px] rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer',
               authMethod === 'phone_otp'
                 ? 'bg-white dark:bg-[#25221D] text-amber-600 dark:text-amber-400 shadow-xs'
                 : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
             )}
           >
-            <Phone className="w-3.5 h-3.5" />
+            <Phone className="w-3.5 h-3.5 shrink-0" />
             <span>Mã OTP (SĐT)</span>
           </button>
         </div>
@@ -364,13 +364,18 @@ function LoginContent() {
         {authMethod === 'standard' && (
           <form onSubmit={handleStandardSignIn} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+              <label
+                htmlFor="login-identifier"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
                 Tên đăng nhập / Mã định danh
               </label>
               <div className="relative">
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="login-identifier"
                   type="text"
+                  autoComplete="username"
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
@@ -387,7 +392,10 @@ function LoginContent() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+                >
                   Mật khẩu
                 </label>
                 <Link
@@ -400,17 +408,20 @@ function LoginContent() {
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Nhập mật khẩu của bạn..."
-                  className="w-full h-11 pl-10 pr-10 rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-xs font-semibold placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                  className="w-full h-11 pl-10 pr-12 rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-xs font-semibold placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-1 cursor-pointer"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -544,7 +555,7 @@ function LoginContent() {
           </p>
 
           <p className="text-[10px] text-stone-400 dark:text-stone-500">
-            © {new Date().getFullYear()} Trung tâm Giáo dục BH. Bảo mật đa lớp chuẩn EdTech.
+            © {new Date().getFullYear()} Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
           </p>
         </div>
       </div>

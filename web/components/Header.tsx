@@ -195,7 +195,8 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           <button
             onClick={onMenuToggle}
             aria-label="Mở menu"
-            className="lg:hidden p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 transition-all active:scale-95 flex items-center justify-center border border-stone-200/80 dark:border-stone-700 shrink-0"
+            aria-expanded={Boolean(isMenuOpen)}
+            className="lg:hidden w-11 h-11 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 transition-all active:scale-95 flex items-center justify-center border border-stone-200/80 dark:border-stone-700 shrink-0"
           >
             {isMenuOpen ? (
               <XMarkIcon className="w-5 h-5 stroke-[2.5px]" />
@@ -274,7 +275,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
               onClick={() => setOpenPanel(openPanel === 'notifications' ? null : 'notifications')}
               aria-label="Thông báo"
               className={cn(
-                'w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer relative border shrink-0',
+                'w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer relative border shrink-0',
                 showNotifications
                   ? 'bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/20 scale-105'
                   : 'bg-stone-100 dark:bg-[#1C1A16] text-stone-600 dark:text-stone-300 border-stone-200/80 dark:border-stone-800 hover:border-amber-500/30 hover:bg-stone-50 dark:hover:bg-[#25221D] hover:shadow-xs'
