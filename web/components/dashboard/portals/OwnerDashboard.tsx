@@ -7,7 +7,7 @@ import { SkeletonStatCard, SkeletonCard } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { AnalyticsWidget } from '@/components/dashboard/AnalyticsWidget';
 import ActivityFeed from '@/components/dashboard/ActivityFeed';
-import { Users, Building, Shield, Bell, UserPlus, ArrowUpRight } from 'lucide-react';
+import { Users, Building, Shield, Bell, UserPlus, ArrowUpRight, Banknote } from 'lucide-react';
 
 interface OwnerStats {
   studentsCount: number;
@@ -85,6 +85,7 @@ export default function OwnerDashboard() {
     tutorsCount: 0,
     announcements: { total: 0, published: 0, draft: 0 },
   };
+  const showTutorsCard = currentStats.tutorsCount > 0;
 
   return (
     <div className="min-h-screen bg-transparent relative overflow-x-hidden">
@@ -94,14 +95,14 @@ export default function OwnerDashboard() {
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
               <div className="w-1 h-5 bg-amber-500 rounded-full" />
-              <h1 className="text-lg sm:text-2xl font-black text-stone-900 dark:text-stone-100 tracking-tight flex flex-wrap items-center gap-2">
-                Dashboard <span className="text-amber-500">Chủ trung tâm</span>
+              <h1 className="!text-xl sm:!text-2xl !leading-tight font-black text-stone-900 dark:text-stone-100 tracking-tight flex flex-wrap items-center gap-2">
+                Tổng quan <span className="text-amber-500">Chủ trung tâm</span>
               </h1>
             </div>
             <p className="text-xs text-stone-500 dark:text-stone-400 pl-3">
               Chào mừng trở lại,{' '}
               <span className="text-stone-800 dark:text-stone-200 font-bold">
-                {profile?.full_name ?? 'User'}
+                {profile?.full_name ?? 'Quản trị'}
               </span>
             </p>
           </div>
@@ -123,9 +124,15 @@ export default function OwnerDashboard() {
         </div>
 
         {/* Top Stats Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+        <div
+          className={
+            showTutorsCard
+              ? 'grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4'
+              : 'grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4'
+          }
+        >
           <StatCard
-            label="Học sinh hoạt động"
+            label="Học sinh đang học"
             value={String(currentStats.studentsCount)}
             icon={<Users className="w-4 h-4 text-blue-500" />}
             subtitle="Đang theo học"
@@ -148,25 +155,29 @@ export default function OwnerDashboard() {
             trend={{ value: 'Giảng dạy', isPositive: true }}
             color="amber"
           />
-          <StatCard
-            label="Đội ngũ gia sư"
-            value={String(currentStats.tutorsCount)}
-            icon={<Users className="w-4 h-4 text-orange-500" />}
-            subtitle="Hỗ trợ kèm 1-1"
-            trend={{ value: 'Hỗ trợ', isPositive: true }}
-            color="orange"
-          />
-          <StatCard
-            label="Tối ưu lớp học"
-            value={`${averageUtilization}%`}
-            icon={<Building className="w-4 h-4 text-stone-500" />}
-            subtitle="Lấp đầy TB"
-            trend={{
-              value: averageUtilization >= 80 ? 'Cao' : 'Bình thường',
-              isPositive: averageUtilization >= 80,
-            }}
-            color="slate"
-          />
+          {showTutorsCard && (
+            <StatCard
+              label="Đội ngũ gia sư"
+              value={String(currentStats.tutorsCount)}
+              icon={<Users className="w-4 h-4 text-orange-500" />}
+              subtitle="Hỗ trợ kèm 1-1"
+              trend={{ value: 'Hỗ trợ', isPositive: true }}
+              color="orange"
+            />
+          )}
+          <div className={showTutorsCard ? 'col-span-2 lg:col-span-1' : ''}>
+            <StatCard
+              label="Tối ưu lớp học"
+              value={`${averageUtilization}%`}
+              icon={<Building className="w-4 h-4 text-stone-500" />}
+              subtitle="Lấp đầy TB"
+              trend={{
+                value: averageUtilization >= 80 ? 'Cao' : 'Bình thường',
+                isPositive: averageUtilization >= 80,
+              }}
+              color="slate"
+            />
+          </div>
         </div>
 
         {/* Main Content Grid */}
@@ -261,6 +272,21 @@ export default function OwnerDashboard() {
               </h3>
 
               <div className="grid grid-cols-1 gap-4">
+                <Link
+                  href="/dashboard/admin/finance"
+                  className="flex items-center justify-between p-4 bg-white/60 dark:bg-stone-800/60 hover:bg-emerald-500/10 rounded-2xl border border-stone-200/50 dark:border-white/5 transition-all group hover:scale-[1.02]"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <Banknote className="w-5 h-5" />
+                    </div>
+                    <span className="text-sm font-black text-stone-800 dark:text-white uppercase tracking-tight">
+                      Quản lý Tài chính & Học phí
+                    </span>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-stone-400 group-hover:text-emerald-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                </Link>
+
                 <Link
                   href="/dashboard/students"
                   className="flex items-center justify-between p-4 bg-white/60 dark:bg-stone-800/60 hover:bg-amber-500/10 rounded-2xl border border-stone-200/50 dark:border-white/5 transition-all group hover:scale-[1.02]"

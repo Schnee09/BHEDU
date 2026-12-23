@@ -82,7 +82,7 @@ const navCards: NavCard[] = [
   },
   {
     href: '/dashboard/grades/reports',
-    title: 'Báo cáo & Xuất file',
+    title: 'Báo cáo & Xuất bảng điểm',
     description: 'Tạo và xuất báo cáo điểm số chi tiết',
     icon: DocumentTextIcon,
     permissions: ['reports.view', 'classes.view', 'grades.view'],
@@ -234,7 +234,7 @@ export default function GradesPageModern() {
         <div className="mb-4 sm:mb-6">
           <div className="flex items-center gap-2.5 mb-1">
             <div className="w-1.5 h-6 bg-amber-500 rounded-full" />
-            <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-stone-100 uppercase tracking-tight">
+            <h1 className="!text-xl sm:!text-2xl !leading-tight font-black text-stone-900 dark:text-stone-100 uppercase tracking-tight">
               Điểm <span className="text-amber-500">&amp; Bài tập</span>
             </h1>
           </div>
@@ -318,7 +318,7 @@ export default function GradesPageModern() {
             <h2 className="text-[11px] font-black text-stone-400 dark:text-stone-500 uppercase tracking-[0.3em] mb-4 pl-1">
               Chức năng
             </h2>
-            <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
               {availableCards.map((card) => {
                 const colors = colorClasses[card.color];
                 return (
@@ -335,7 +335,7 @@ export default function GradesPageModern() {
                           )}
                           <div className="flex-1 min-w-0">
                             <h3
-                              className={`text-lg font-black text-stone-900 dark:text-stone-100 mb-1.5 group-hover:${colors?.text ?? ''} transition-colors duration-200 uppercase tracking-tight`}
+                              className={`!text-base sm:!text-lg !leading-snug font-black text-stone-900 dark:text-stone-100 mb-1.5 group-hover:${colors?.text ?? ''} transition-colors duration-200 uppercase tracking-tight`}
                             >
                               {card.title}
                             </h3>

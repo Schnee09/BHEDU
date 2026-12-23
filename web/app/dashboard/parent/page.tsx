@@ -25,6 +25,22 @@ interface LinkedStudent {
   relationship: string;
 }
 
+const RELATIONSHIP_LABELS: Record<string, string> = {
+  guardian: 'Phụ huynh / Giám hộ',
+  parent: 'Phụ huynh',
+  father: 'Bố',
+  mother: 'Mẹ',
+  grandparent: 'Ông / Bà',
+  sibling: 'Anh / Chị',
+  other: 'Người thân',
+};
+
+function formatRelationshipLabel(relationship?: string | null): string {
+  const normalized = (relationship || '').trim().toLowerCase();
+  if (!normalized) return 'Phụ huynh';
+  return RELATIONSHIP_LABELS[normalized] || relationship!.trim();
+}
+
 export default function ParentDashboardPage() {
   const { profile, loading: profileLoading } = useProfile();
   const [selectedChildId, setSelectedChildId] = useState<string>('');
@@ -88,7 +104,7 @@ export default function ParentDashboardPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200/60 dark:border-white/5">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-white uppercase tracking-tight">
+          <h1 className="!text-xl sm:!text-2xl !leading-tight font-black text-stone-900 dark:text-white uppercase tracking-tight">
             Cổng thông tin Phụ huynh
           </h1>
           <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 font-medium">
@@ -154,7 +170,7 @@ export default function ParentDashboardPage() {
                   <span>
                     Quan hệ:{' '}
                     <strong className="text-stone-900 dark:text-white">
-                      {selectedChild.relationship || 'Phụ huynh'}
+                      {formatRelationshipLabel(selectedChild.relationship)}
                     </strong>
                   </span>
                 </div>
@@ -266,7 +282,7 @@ export default function ParentDashboardPage() {
                     {student.student_name}
                   </p>
                   <p className="text-[10px] text-stone-400 font-mono mt-0.5">
-                    {student.student_code} • {student.relationship}
+                    {student.student_code} • {formatRelationshipLabel(student.relationship)}
                   </p>
                 </div>
               </div>
