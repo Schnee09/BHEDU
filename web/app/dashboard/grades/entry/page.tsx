@@ -201,7 +201,7 @@ function GradeEntryPageContent() {
     };
   }, [selectedClassId]);
 
-  // Load students when class changes
+  // Load students once per class change (avoids duplicate fetch when subject/semester resolves)
   useEffect(() => {
     if (!selectedClassId) {
       return;
@@ -211,36 +211,60 @@ function GradeEntryPageContent() {
     const loadStudents = async () => {
       try {
         console.log(`🔄 Loading students for class ${selectedClassId}...`);
-
-        // Fetch students and grades in parallel
-        const [studentsData, gradesRes] = await Promise.all([
-          getClassStudents(selectedClassId),
-          selectedSubjectId
-            ? getGrades({
-                class_id: selectedClassId,
-                subject_id: selectedSubjectId,
-                semester: selectedSemester,
-                limit: 1000,
-              })
-            : Promise.resolve({ data: [] }),
-        ]);
-
+        const studentsData = await getClassStudents(selectedClassId);
         if (cancelled) return;
-        // Students might be raw array (from my client.ts)
+
         const studentList = studentsData
           .map((s: any) => ({
-            id: s.student_id || s.id, // Support both student_id and id
+            id: s.student_id || s.id,
             name: s.full_name || s.name,
             full_name: s.full_name || s.name,
           }))
-          .filter((s) => s.id && typeof s.id === 'string'); // Ensure we have a valid ID
+          .filter((s) => s.id && typeof s.id === 'string');
         setStudents(studentList);
+        setGrades({});
+        setErrors({});
+      } catch (error) {
+        console.error('❌ Students error:', error);
+        if (!cancelled) {
+          toast.error('Không thể tải danh sách học sinh');
+          setStudents([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
 
-        // Map grades
+    void loadStudents();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedClassId]);
+
+  // Load grades when class, subject, semester, or student list changes
+  useEffect(() => {
+    if (!selectedClassId || !selectedSubjectId || students.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const loadGrades = async () => {
+      try {
+        const gradesRes = await getGrades({
+          class_id: selectedClassId,
+          subject_id: selectedSubjectId,
+          semester: selectedSemester,
+          limit: 1000,
+        });
+        if (cancelled) return;
+
         const fetchedGrades = gradesRes.data || [];
         const initialGrades: Record<string, Partial<GradeRow>> = {};
 
-        studentList.forEach((s: Student) => {
+        students.forEach((s: Student) => {
           const studentGradesList = fetchedGrades.filter((g: any) => g.student_id === s.id);
 
           const midtermGrade = studentGradesList.find(
@@ -265,24 +289,19 @@ function GradeEntryPageContent() {
         setGrades(initialGrades);
         setErrors({});
       } catch (error) {
-        console.error('❌ Students error:', error);
+        console.error('❌ Grades error:', error);
         if (!cancelled) {
-          toast.error('Không thể tải danh sách học sinh');
-          setStudents([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
+          toast.error('Không thể tải bảng điểm');
         }
       }
     };
 
-    void loadStudents();
+    void loadGrades();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedClassId, selectedSemester, selectedSubjectId]);
+  }, [selectedClassId, selectedSemester, selectedSubjectId, students]);
 
   // Handle save
   const handleSave = async () => {
@@ -428,7 +447,7 @@ function GradeEntryPageContent() {
         }
 
         setGrades(newGrades);
-        toast.success(`Đã import ${preview.length} dòng dữ liệu`);
+        toast.success(`Đã nhập ${preview.length} dòng dữ liệu`);
       } catch (err) {
         console.error('Import error:', err);
         toast.error('Không thể đọc file. Vui lòng kiểm tra định dạng CSV.');
@@ -444,7 +463,7 @@ function GradeEntryPageContent() {
         {/* Compact Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-stone-900 dark:text-white">
+            <h1 className="!text-lg sm:!text-2xl !leading-tight font-black tracking-tight text-stone-900 dark:text-white">
               Theo dõi điểm số (GK & CK)
             </h1>
             <p className="text-xs text-stone-500 dark:text-stone-400">
@@ -464,7 +483,7 @@ function GradeEntryPageContent() {
             </Button>
             <label className="h-8 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-xs text-xs">
               <Icons.Upload className="w-3.5 h-3.5" />
-              Import CSV
+              Nhập CSV
               <input
                 type="file"
                 accept=".csv,.txt"
@@ -485,7 +504,7 @@ function GradeEntryPageContent() {
               className="rounded-xl h-8 px-2.5 text-xs font-bold border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/5"
               leftIcon={<Icons.Chart className="w-3.5 h-3.5" />}
             >
-              Import Excel
+              Nhập Excel
             </Button>
           </div>
         </div>
@@ -500,7 +519,7 @@ function GradeEntryPageContent() {
               <Select
                 value={selectedClassId || ''}
                 onChange={(e) => setSelectedClassId(e.target.value || null)}
-                className="h-9 rounded-xl border-stone-200 dark:border-white/10 text-xs font-semibold"
+                className="min-h-[42px] py-2 leading-normal rounded-xl border-stone-200 dark:border-white/10 text-xs font-semibold"
               >
                 <option value="">Chọn lớp...</option>
                 {classes.map((c) => (
@@ -518,7 +537,7 @@ function GradeEntryPageContent() {
               <Select
                 value={selectedSemester}
                 onChange={(e) => setSelectedSemester(e.target.value as Semester)}
-                className="h-9 rounded-xl border-stone-200 dark:border-white/10 text-xs font-semibold"
+                className="min-h-[42px] py-2 leading-normal rounded-xl border-stone-200 dark:border-white/10 text-xs font-semibold"
               >
                 {semesters.length > 0 ? (
                   semesters.map((s) => (
@@ -543,7 +562,7 @@ function GradeEntryPageContent() {
                 value={selectedSubjectId || ''}
                 onChange={(e) => setSelectedSubjectId(e.target.value || null)}
                 disabled={classSubjects.length === 0}
-                className="h-9 rounded-xl border-stone-200 dark:border-white/10 text-xs font-semibold"
+                className="min-h-[42px] py-2 leading-normal rounded-xl border-stone-200 dark:border-white/10 text-xs font-semibold"
               >
                 <option value="">Chọn môn học...</option>
                 {classSubjects.map((s) => (
@@ -570,7 +589,7 @@ function GradeEntryPageContent() {
         ) : (
           <>
             {/* Status & Error notification bar */}
-            <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="text-xs text-stone-500 font-medium">
                 Đang hiển thị{' '}
                 <strong className="text-stone-900 dark:text-white font-bold">
@@ -579,12 +598,19 @@ function GradeEntryPageContent() {
                 học sinh — Lớp{' '}
                 <span className="text-amber-600 font-bold">{selectedClass?.name}</span>
               </div>
-              {hasErrors && (
-                <div className="text-[11px] bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-900/50 font-bold flex items-center gap-1.5">
-                  <Icons.Error className="w-3.5 h-3.5" />
-                  {Object.values(errors).reduce((acc, e) => acc + e.length, 0)} lỗi nhập liệu
-                </div>
-              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                {!hasErrors && (
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 px-2.5 py-1 rounded-lg font-medium">
+                    Bấm &quot;Lưu bảng điểm&quot; bên dưới để lưu thay đổi
+                  </span>
+                )}
+                {hasErrors && (
+                  <div className="text-[11px] bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-900/50 font-bold flex items-center gap-1.5">
+                    <Icons.Error className="w-3.5 h-3.5" />
+                    {Object.values(errors).reduce((acc, e) => acc + e.length, 0)} lỗi nhập liệu
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* 1. MOBILE TOUCH CARDS VIEW (< md) */}

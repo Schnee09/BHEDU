@@ -486,7 +486,7 @@ function AttendanceMarkingPageContent() {
                   <ClipboardDocumentCheckIcon className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-base sm:text-lg font-black tracking-tight text-stone-900 dark:text-white uppercase leading-tight sm:leading-none break-words">
+                  <h1 className="!text-base sm:!text-lg !leading-tight font-black tracking-tight text-stone-900 dark:text-white uppercase break-words">
                     {t('attendance.mark.title')}
                   </h1>
                 </div>
@@ -522,71 +522,77 @@ function AttendanceMarkingPageContent() {
 
           {/* Row 2: Live Summary Stats Pill Bar (Compact & Mobile-friendly) */}
           {summary && (
-            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 pt-1 border-t border-stone-100 dark:border-white/5 text-xs font-black no-scrollbar [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <div className="px-2.5 py-1 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <UserGroupIcon className="w-3.5 h-3.5 text-stone-500" />
-                <span>
-                  {t('attendance.mark.summary.total')}:{' '}
-                  <strong className="font-mono text-stone-900 dark:text-white">
-                    {summary.totalStudents}
-                  </strong>
-                </span>
-              </div>
-              <div className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200/50 dark:border-emerald-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <CheckBadgeIcon className="w-3.5 h-3.5 text-emerald-600" />
-                <span>
-                  {t('attendance.mark.summary.present')}:{' '}
-                  <strong className="font-mono text-emerald-800 dark:text-emerald-200">
-                    {summary.presentCount}
-                  </strong>
-                </span>
-              </div>
-              <div className="px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200/50 dark:border-rose-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <XCircleIcon className="w-3.5 h-3.5 text-rose-600" />
-                <span>
-                  {t('attendance.mark.summary.absent')}:{' '}
-                  <strong className="font-mono text-rose-800 dark:text-rose-200">
-                    {summary.absentCount}
-                  </strong>
-                </span>
-              </div>
-              {summary.lateCount > 0 && (
-                <div className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                  <ClockIcon className="w-3.5 h-3.5" />
+            <div className="relative">
+              <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 pt-1 pr-6 sm:pr-0 border-t border-stone-100 dark:border-white/5 text-xs font-black no-scrollbar [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="px-2.5 py-1 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                  <UserGroupIcon className="w-3.5 h-3.5 text-stone-500" />
                   <span>
-                    Đi muộn:{' '}
-                    <strong className="font-mono text-amber-800 dark:text-amber-200">
-                      {summary.lateCount}
+                    {t('attendance.mark.summary.total')}:{' '}
+                    <strong className="font-mono text-stone-900 dark:text-white">
+                      {summary.totalStudents}
                     </strong>
                   </span>
                 </div>
-              )}
-              {summary.excusedCount > 0 && (
-                <div className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                  <ShieldCheckIcon className="w-3.5 h-3.5" />
+                <div className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200/50 dark:border-emerald-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                  <CheckBadgeIcon className="w-3.5 h-3.5 text-emerald-600" />
                   <span>
-                    Có phép:{' '}
-                    <strong className="font-mono text-blue-800 dark:text-blue-200">
-                      {summary.excusedCount}
+                    {t('attendance.mark.summary.present')}:{' '}
+                    <strong className="font-mono text-emerald-800 dark:text-emerald-200">
+                      {summary.presentCount}
                     </strong>
                   </span>
                 </div>
-              )}
-              {summary.unmarkedCount > 0 && (
-                <div className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                  <ExclamationCircleIcon className="w-3.5 h-3.5 text-amber-600" />
+                <div className="px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200/50 dark:border-rose-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                  <XCircleIcon className="w-3.5 h-3.5 text-rose-600" />
                   <span>
-                    {t('attendance.mark.summary.unmarked')}:{' '}
-                    <strong className="font-mono text-amber-800 dark:text-amber-200">
-                      {summary.unmarkedCount}
+                    {t('attendance.mark.summary.absent')}:{' '}
+                    <strong className="font-mono text-rose-800 dark:text-rose-200">
+                      {summary.absentCount}
                     </strong>
                   </span>
                 </div>
-              )}
-              <div className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/30 flex items-center gap-1.5 shrink-0 ml-auto whitespace-nowrap">
-                <ChartBarIcon className="w-3.5 h-3.5 text-blue-600" />
-                <span>{summary.attendanceRate}%</span>
+                {summary.lateCount > 0 && (
+                  <div className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                    <ClockIcon className="w-3.5 h-3.5" />
+                    <span>
+                      Đi muộn:{' '}
+                      <strong className="font-mono text-amber-800 dark:text-amber-200">
+                        {summary.lateCount}
+                      </strong>
+                    </span>
+                  </div>
+                )}
+                {summary.excusedCount > 0 && (
+                  <div className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                    <ShieldCheckIcon className="w-3.5 h-3.5" />
+                    <span>
+                      Có phép:{' '}
+                      <strong className="font-mono text-blue-800 dark:text-blue-200">
+                        {summary.excusedCount}
+                      </strong>
+                    </span>
+                  </div>
+                )}
+                {summary.unmarkedCount > 0 && (
+                  <div className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/30 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                    <ExclamationCircleIcon className="w-3.5 h-3.5 text-amber-600" />
+                    <span>
+                      {t('attendance.mark.summary.unmarked')}:{' '}
+                      <strong className="font-mono text-amber-800 dark:text-amber-200">
+                        {summary.unmarkedCount}
+                      </strong>
+                    </span>
+                  </div>
+                )}
+                <div className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/30 flex items-center gap-1.5 shrink-0 ml-auto whitespace-nowrap">
+                  <ChartBarIcon className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{summary.attendanceRate}%</span>
+                </div>
               </div>
+              <div
+                className="pointer-events-none sm:hidden absolute right-0 top-1 bottom-1 w-6 bg-gradient-to-l from-white dark:from-stone-900 to-transparent"
+                aria-hidden="true"
+              />
             </div>
           )}
         </div>
@@ -870,8 +876,18 @@ function AttendanceMarkingPageContent() {
                         </div>
                       </div>
 
-                      {/* Current Status Pill */}
-                      <div>
+                      {/* Current Status Pill + Optional Reset */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!isUnmarked && !student.recordId && (
+                          <button
+                            type="button"
+                            onClick={() => updateStudentStatus(student.studentId, 'unmarked')}
+                            className="icon-only !min-h-0 px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 hover:text-stone-800 dark:text-stone-400 text-[10px] font-bold border border-stone-200/70 dark:border-white/10 cursor-pointer"
+                            title="Bỏ chọn trạng thái"
+                          >
+                            Chưa
+                          </button>
+                        )}
                         {isPresent && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-black uppercase">
                             Có mặt
@@ -900,14 +916,14 @@ function AttendanceMarkingPageContent() {
                       </div>
                     </div>
 
-                    {/* Touch controls: labels and icons avoid relying on color alone. */}
-                    <div className="grid grid-cols-2 gap-2 p-1.5 bg-stone-100 dark:bg-stone-800/80 rounded-xl">
+                    {/* Touch controls: compact single row with labels and icons. */}
+                    <div className="grid grid-cols-4 gap-1.5 p-1 bg-stone-100 dark:bg-stone-800/80 rounded-xl">
                       <button
                         type="button"
                         onClick={() =>
                           updateStudentStatus(student.studentId, AttendanceStatus.PRESENT)
                         }
-                        className={`min-h-11 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-1 py-1.5 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                           isPresent
                             ? 'bg-emerald-600 text-white shadow-sm'
                             : 'text-stone-600 dark:text-stone-300 hover:text-emerald-600'
@@ -921,7 +937,7 @@ function AttendanceMarkingPageContent() {
                         onClick={() =>
                           updateStudentStatus(student.studentId, AttendanceStatus.ABSENT)
                         }
-                        className={`min-h-11 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-1 py-1.5 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                           isAbsent
                             ? 'bg-rose-600 text-white shadow-sm'
                             : 'text-stone-600 dark:text-stone-300 hover:text-rose-600'
@@ -935,46 +951,28 @@ function AttendanceMarkingPageContent() {
                         onClick={() =>
                           updateStudentStatus(student.studentId, AttendanceStatus.LATE)
                         }
-                        className={`min-h-11 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-1 py-1.5 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                           isLate
                             ? 'bg-amber-500 text-white shadow-sm'
                             : 'text-stone-600 dark:text-stone-300 hover:text-amber-700'
                         }`}
                       >
                         <ClockIcon className="w-4 h-4 shrink-0" />
-                        <span>Đi muộn</span>
+                        <span>Muộn</span>
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           updateStudentStatus(student.studentId, AttendanceStatus.EXCUSED)
                         }
-                        className={`min-h-11 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-1 py-1.5 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                           isExcused
                             ? 'bg-blue-600 text-white shadow-sm'
                             : 'text-stone-600 dark:text-stone-300 hover:text-blue-700'
                         }`}
                       >
                         <ShieldCheckIcon className="w-4 h-4 shrink-0" />
-                        <span>Có phép</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateStudentStatus(student.studentId, 'unmarked')}
-                        disabled={Boolean(student.recordId)}
-                        title={
-                          student.recordId
-                            ? 'Bản ghi đã lưu cần chọn một trạng thái điểm danh'
-                            : undefined
-                        }
-                        className={`col-span-2 min-h-11 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                          isUnmarked
-                            ? 'bg-stone-600 text-white shadow-sm'
-                            : 'text-stone-600 dark:text-stone-300 hover:text-stone-900'
-                        }`}
-                      >
-                        <Squares2X2Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span>Chưa</span>
+                        <span>Phép</span>
                       </button>
                     </div>
 
@@ -1157,6 +1155,25 @@ function AttendanceMarkingPageContent() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile Floating Sticky Save Bar */}
+        {hasUnsavedChanges && students.length > 0 && (
+          <div className="md:hidden fixed bottom-[84px] left-3 right-3 z-40">
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-stone-900/95 dark:bg-stone-100/95 backdrop-blur-md px-4 py-2.5 shadow-xl shadow-stone-900/25 border border-white/10 dark:border-stone-300">
+              <span className="text-xs font-bold text-white dark:text-stone-900">
+                Chưa lưu thay đổi
+              </span>
+              <Button
+                type="button"
+                onClick={saveAttendance}
+                disabled={saving || loading}
+                className="min-h-[42px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black uppercase text-xs whitespace-nowrap shrink-0"
+              >
+                {saving ? 'Đang lưu...' : 'Lưu điểm danh'}
+              </Button>
             </div>
           </div>
         )}
