@@ -30,6 +30,18 @@ const mockSupabase = {
     })),
   })),
 };
+jest.mock('@/hooks/usePermissions', () => ({
+  usePermissions: () => ({
+    can: () => true,
+    isAdmin: true,
+    isOwner: false,
+    isStaff: false,
+    isTeacher: false,
+    isStudent: false,
+    isParent: false,
+  }),
+}));
+
 jest.mock('@/lib/supabase/client', () => ({
   createClient: () => mockSupabase,
 }));
@@ -49,8 +61,10 @@ describe('Header smoke', () => {
       </CustomizationProvider>
     );
 
-    // Brand title should be present (for admin it is 'Hệ thống')
-    expect(screen.getByText(/Hệ thống/i)).toBeInTheDocument();
+    // Brand title should be present (for admin it is 'Cổng Quản trị' / 'HỆ THỐNG')
+    expect(screen.getByText(/Cổng Quản trị/i)).toBeInTheDocument();
+    expect(screen.getByText(/HỆ THỐNG/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tìm học sinh, lớp học, hóa đơn/i)).toBeInTheDocument();
 
     // Quick actions button exists (toggled content loads on click normally) - ensure Search/Quick Actions present
     expect(screen.getAllByRole('button').length).toBeGreaterThan(0);

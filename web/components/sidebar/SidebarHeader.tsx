@@ -8,8 +8,24 @@ import { Badge } from '@/components/ui/badge';
 import { getDisplayName, getUserInitials, getUserAvatarSrc } from '@/lib/utils/names';
 import { Profile } from '@/contexts/ProfileContext';
 import type { UserRole } from '@/lib/auth/core';
-import { getRoleAvatarGradient } from '@/lib/role-utils';
+import { getRoleAvatarGradient, getRoleLabel } from '@/lib/role-utils';
 import { ChevronLeft } from 'lucide-react';
+
+const GENERIC_ACCOUNT_NAMES = [
+  /^chủ\s+trung\s+tâm$/i,
+  /^quản\s+trị(\s+viên)?$/i,
+  /^nhân\s+viên(\s+vận\s+hành)?$/i,
+  /^lễ\s+tân$/i,
+  /^admin/i,
+];
+
+function getGreetingName(fullName?: string | null): string {
+  const trimmed = (fullName || '').trim();
+  if (!trimmed || trimmed === 'Chưa có') return '';
+  if (GENERIC_ACCOUNT_NAMES.some((pattern) => pattern.test(trimmed))) return '';
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  return parts[parts.length - 1] || '';
+}
 
 interface SidebarHeaderProps {
   profile: Profile;
@@ -74,12 +90,6 @@ export const SidebarHeader = memo(function SidebarHeader({
             </Link>
 
             <div className="flex items-center gap-2">
-              <div className="hidden sm:block px-2 py-0.5 bg-amber-500/10 rounded-md border border-amber-500/20 shadow-2xs">
-                <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider leading-none">
-                  HKII-2025
-                </span>
-              </div>
-
               {/* Mobile close button integrated smoothly */}
               {onClose && (
                 <button
@@ -147,15 +157,18 @@ export const SidebarHeader = memo(function SidebarHeader({
                 {profile.full_name || 'NGƯỜI DÙNG'}
               </span>
             </Link>
-            <div className="flex items-center gap-1.5 mt-0.5 overflow-hidden">
+            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
               <Badge
                 variant="gold"
-                className="text-[7.5px] font-black uppercase px-1.5 py-0.2 rounded-md shadow-2xs shrink-0 h-[15px] flex items-center"
+                className="text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow-2xs shrink-0 h-auto flex items-center leading-none"
               >
-                {role}
+                {getRoleLabel(role)}
               </Badge>
-              <span className="text-[9.5px] font-medium text-stone-500 dark:text-stone-400 opacity-80 italic tracking-tight truncate flex-1">
-                {greeting} {getDisplayName(profile).split(' ').pop()}!
+              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 italic tracking-tight truncate flex-1">
+                {(() => {
+                  const shortName = getGreetingName(getDisplayName(profile));
+                  return shortName ? `${greeting} ${shortName}!` : `${greeting}!`;
+                })()}
               </span>
             </div>
           </div>

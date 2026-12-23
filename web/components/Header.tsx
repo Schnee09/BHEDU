@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, memo } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import ThemeToggle from './ThemeToggle';
@@ -143,7 +144,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           sub: 'Tạo hóa đơn học phí mới',
           category: 'Tài chính & Học phí',
           icon: BanknotesIcon,
-          href: '/dashboard/finance',
+          href: '/dashboard/admin/finance',
           show: can('finance.manage'),
         },
 
@@ -203,10 +204,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
             )}
           </button>
 
-          <div
-            className="flex items-center gap-2 sm:gap-3 group cursor-pointer min-w-0"
-            onClick={() => router.push('/dashboard')}
-          >
+          <Link href="/dashboard" className="flex items-center gap-2 sm:gap-3 group min-w-0">
             <div className="relative w-8 h-8 rounded-lg bg-stone-100 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 p-0.5 flex items-center justify-center shrink-0 lg:hidden overflow-hidden shadow-xs group-hover:scale-105 transition-transform">
               <Image
                 src="/logo.png"
@@ -217,7 +215,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
               />
             </div>
             <div className="flex flex-col min-w-0">
-              <h1 className="text-sm sm:text-base md:text-xl font-bold tracking-tight leading-none flex items-center gap-1.5">
+              <h1 className="!text-base sm:!text-lg md:!text-xl !leading-tight font-bold tracking-tight flex items-center gap-1.5">
                 <span className="text-stone-900 dark:text-stone-100 font-serif italic whitespace-nowrap transition-colors group-hover:text-amber-600">
                   {portalTitle.main}
                 </span>
@@ -225,14 +223,8 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
                   {portalTitle.sub}
                 </span>
               </h1>
-              <div className="hidden lg:flex items-center gap-1.5 mt-1 opacity-40 group-hover:opacity-100 transition-opacity">
-                <div className="h-0.5 w-4 bg-amber-500 rounded-full"></div>
-                <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
-                  BH-EDU CORE SYSTEM
-                </p>
-              </div>
             </div>
-          </div>
+          </Link>
         </div>
 
         {/* Central Search Bar - Desktop Only */}
@@ -240,16 +232,16 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           <div className="relative group w-full max-w-[520px]">
             <button
               onClick={() => setOpenPanel('search')}
-              className="flex items-center gap-4 px-6 h-11 w-full rounded-2xl transition-all duration-200 cursor-pointer relative
+              className="flex items-center gap-3 px-4 h-11 w-full rounded-2xl transition-all duration-200 cursor-pointer relative
               bg-stone-100/90 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800
               hover:border-amber-500/50 hover:bg-white dark:hover:bg-[#25221D] hover:shadow-xs
               text-stone-600 dark:text-stone-300 group-hover:text-amber-600 shadow-xs"
             >
-              <MagnifyingGlassIcon className="w-4 h-4 text-stone-400 group-hover:scale-110 transition-transform duration-200" />
-              <span className="text-xs font-black uppercase tracking-widest opacity-80 group-hover:opacity-100 transition-opacity">
-                Truy vấn hệ thống...
+              <MagnifyingGlassIcon className="w-4 h-4 shrink-0 text-stone-400 group-hover:scale-110 transition-transform duration-200" />
+              <span className="text-xs font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap truncate">
+                Tìm học sinh, lớp học, hóa đơn...
               </span>
-              <div className="ml-auto flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity duration-200">
+              <div className="ml-auto shrink-0 flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity duration-200">
                 <span className="text-[10px] bg-white dark:bg-[#12110E] border border-stone-200 dark:border-stone-800 px-2 py-0.5 rounded-lg shadow-xs font-black text-stone-500 dark:text-stone-300 flex items-center gap-0.5">
                   <kbd>CTRL</kbd>+<kbd>K</kbd>
                 </span>
