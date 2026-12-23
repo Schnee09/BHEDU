@@ -56,6 +56,7 @@ export interface ClassWithDetails extends Class {
 export interface ClassFilters {
   teacherId?: string;
   academicYearId?: string;
+  status?: 'active' | 'inactive' | 'completed';
   search?: string;
   page?: number;
   pageSize?: number;
@@ -137,6 +138,9 @@ export class ClassService {
     }
     if (filters?.academicYearId) {
       query = query.eq('academic_year_id', filters.academicYearId);
+    }
+    if (filters?.status) {
+      query = query.eq('status', filters.status);
     }
     if (filters?.search) {
       query = query.ilike('name', `%${filters.search}%`);

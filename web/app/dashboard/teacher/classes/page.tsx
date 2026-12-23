@@ -14,6 +14,8 @@ interface ClassItem {
   schedule: string | null;
   status: string;
   capacity: number | null;
+  subject?: { id: string; name: string; code: string } | null;
+  enrollment_count?: number;
   teacher: {
     id: string;
     first_name: string;
@@ -21,6 +23,7 @@ interface ClassItem {
     subjects?: { id: string; name: string; code: string };
   };
   academic_years: { id: string; name: string };
+  academic_year?: { id: string; name: string } | null;
   _count?: { enrollments: number };
 }
 
@@ -56,8 +59,9 @@ function StatPill({
 
 function ClassCard({ cls }: { cls: ClassItem }) {
   const router = useRouter();
-  const subject = cls.teacher?.subjects?.name ?? 'Môn học';
-  const studentCount = cls._count?.enrollments ?? 0;
+  const subject = cls.subject?.name ?? cls.teacher?.subjects?.name ?? 'Chưa gắn môn học';
+  const studentCount = cls._count?.enrollments ?? cls.enrollment_count ?? 0;
+  const academicYearName = cls.academic_years?.name ?? cls.academic_year?.name ?? 'Năm học';
   const capacity = cls.capacity ?? '—';
   const fillPct = cls.capacity
     ? Math.min(100, Math.round((studentCount / cls.capacity) * 100))
@@ -89,7 +93,7 @@ function ClassCard({ cls }: { cls: ClassItem }) {
               )}
             />
             <span className="text-xs font-semibold uppercase tracking-widest text-stone-500 dark:text-stone-400">
-              {cls.academic_years?.name ?? 'Năm học'}
+              {academicYearName}
             </span>
           </div>
           <h3
@@ -219,7 +223,7 @@ function TeacherClassesPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-stone-50 via-amber-50/20 to-stone-100 dark:from-stone-950 dark:via-stone-900 dark:to-stone-950">
-      <div className="max-w-6xl mx-auto px-4 md:px-8 py-10 space-y-10">
+      <div className="max-w-6xl mx-auto px-3 sm:px-4 md:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
         {/* Page Header */}
         <div className="animate-in fade-in slide-in-from-top-4 duration-500">
           <div className="flex items-center justify-between">
@@ -227,7 +231,7 @@ function TeacherClassesPage() {
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400 mb-2">
                 Giáo viên
               </p>
-              <h1 className="text-3xl md:text-4xl font-black text-stone-900 dark:text-stone-50 tracking-tight">
+              <h1 className="!text-2xl sm:!text-3xl md:!text-4xl font-black text-stone-900 dark:text-stone-50 tracking-tight">
                 Lớp dạy của tôi
               </h1>
               <p className="text-stone-500 dark:text-stone-400 mt-1">
