@@ -434,13 +434,13 @@ export default function UnifiedTimetableBoard({
         {/* Row 1: Title & Main Quick Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           {/* Left: Title + Role + Total slots */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <div className="p-1.5 bg-amber-500/10 rounded-xl text-amber-500 shrink-0">
                 <CalendarIcon className="w-4 h-4" />
               </div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-sm sm:text-base font-black tracking-tight text-stone-900 dark:text-white uppercase leading-none whitespace-nowrap">
+              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <h1 className="!text-base sm:!text-lg !leading-tight font-black tracking-tight text-stone-900 dark:text-white uppercase whitespace-nowrap">
                   Thời Khóa Biểu
                 </h1>
                 {isAdmin ? (
@@ -470,7 +470,7 @@ export default function UnifiedTimetableBoard({
               <button
                 type="button"
                 onClick={() => onCreateSlot(0, undefined, '')}
-                className="sm:hidden px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                className="sm:hidden min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Xếp lịch</span>
@@ -479,12 +479,12 @@ export default function UnifiedTimetableBoard({
           </div>
 
           {/* Right: Actions on Desktop & Filters */}
-          <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
+          <div className="flex items-center justify-start sm:justify-end flex-wrap gap-2 shrink-0">
             {isTeacherUser && onAttendanceClick && (
               <button
                 type="button"
                 onClick={onAttendanceClick}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-black uppercase border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-black uppercase border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap"
               >
                 <ClipboardCheck className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Điểm danh</span>
@@ -495,7 +495,7 @@ export default function UnifiedTimetableBoard({
               <button
                 type="button"
                 onClick={() => onCreateSlot(0, undefined, '')}
-                className="hidden sm:flex px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="hidden sm:flex min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Xếp lịch</span>
@@ -506,7 +506,7 @@ export default function UnifiedTimetableBoard({
             <button
               type="button"
               onClick={() => setShowFilters((prev) => !prev)}
-              className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-black border transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+              className={`min-h-[40px] min-w-[44px] px-3 py-2 rounded-xl text-xs font-black border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 showFilters || hasActiveFilters
                   ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700'
                   : 'bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-white/10 hover:border-amber-400'
@@ -514,7 +514,7 @@ export default function UnifiedTimetableBoard({
               title="Tìm kiếm & Bộ lọc"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Bộ lọc</span>
+              <span>Bộ lọc</span>
               {hasActiveFilters && (
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
               )}
@@ -524,16 +524,16 @@ export default function UnifiedTimetableBoard({
             <button
               type="button"
               onClick={handleExportExcel}
-              className="p-1.5 sm:px-2.5 sm:py-1.5 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-black border border-stone-200 dark:border-white/10 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] min-w-[44px] px-3 py-2 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-black border border-stone-200 dark:border-white/10 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               title="Xuất file Excel"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="hidden md:inline">Excel</span>
+              <span className="inline">Excel</span>
             </button>
             <button
               type="button"
               onClick={onPrint}
-              className="p-1.5 sm:px-2.5 sm:py-1.5 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-black border border-stone-200 dark:border-white/10 hidden md:flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] px-3 py-2 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-black border border-stone-200 dark:border-white/10 hidden md:flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               title="In lịch"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -549,7 +549,8 @@ export default function UnifiedTimetableBoard({
             <button
               type="button"
               onClick={handlePrevWeek}
-              className="p-1 hover:bg-white dark:hover:bg-stone-700 rounded-lg text-stone-600 dark:text-stone-300 transition-all cursor-pointer shrink-0"
+              className="p-2 min-w-[36px] flex items-center justify-center hover:bg-white dark:hover:bg-stone-700 rounded-lg text-stone-600 dark:text-stone-300 transition-all cursor-pointer shrink-0"
+              aria-label="Tuần trước"
               title="Tuần trước"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -565,7 +566,8 @@ export default function UnifiedTimetableBoard({
             <button
               type="button"
               onClick={handleNextWeek}
-              className="p-1 hover:bg-white dark:hover:bg-stone-700 rounded-lg text-stone-600 dark:text-stone-300 transition-all cursor-pointer shrink-0"
+              className="p-2 min-w-[36px] flex items-center justify-center hover:bg-white dark:hover:bg-stone-700 rounded-lg text-stone-600 dark:text-stone-300 transition-all cursor-pointer shrink-0"
+              aria-label="Tuần sau"
               title="Tuần sau"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -1076,10 +1078,10 @@ export default function UnifiedTimetableBoard({
         {viewMode === 'week' && (
           <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/80 dark:border-white/10 shadow-sm overflow-hidden animate-fade-in">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse min-w-[960px]">
+              <table className="w-full table-fixed border-collapse min-w-[880px]">
                 <thead>
                   <tr className="border-b border-stone-200 dark:border-white/10 bg-stone-50/90 dark:bg-stone-800/80">
-                    <th className="w-28 p-3 text-left text-[10.5px] font-black uppercase tracking-wider text-stone-400 border-r border-stone-200 dark:border-white/10 sticky left-0 bg-stone-50 dark:bg-stone-800 z-20">
+                    <th className="w-[96px] p-2.5 text-left text-[10.5px] font-black uppercase tracking-wider text-stone-400 border-r border-stone-200 dark:border-white/10 sticky left-0 bg-stone-50 dark:bg-stone-800 z-20">
                       Ca học
                     </th>
                     {DAYS.map((dayName, dayIndex) => {
@@ -1090,7 +1092,7 @@ export default function UnifiedTimetableBoard({
                       return (
                         <th
                           key={dayIndex}
-                          className={`p-2.5 text-center border-r border-stone-200 dark:border-white/10 last:border-r-0 transition-colors ${
+                          className={`p-2 text-center border-r border-stone-200 dark:border-white/10 last:border-r-0 transition-colors ${
                             isToday ? 'bg-amber-500/10' : ''
                           }`}
                         >
@@ -1239,8 +1241,11 @@ export default function UnifiedTimetableBoard({
                                         </div>
 
                                         {/* Class Name */}
-                                        <div className="text-xs font-black text-stone-900 dark:text-white uppercase tracking-tight line-clamp-1">
-                                          Lớp {slot.class?.name || 'Chưa gán'}
+                                        <div
+                                          className="text-xs font-black text-stone-900 dark:text-white uppercase tracking-tight line-clamp-2 leading-snug"
+                                          title={slot.class?.name || 'Chưa gán'}
+                                        >
+                                          {slot.class?.name || 'Chưa gán'}
                                         </div>
 
                                         {/* Teacher & Room Meta */}
