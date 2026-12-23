@@ -89,7 +89,7 @@ export default function MobileStudentList({
                   <h3
                     onClick={() => (onViewDetails ? onViewDetails(student) : onSelect(student.id))}
                     className={cn(
-                      'font-black text-base uppercase tracking-tight truncate cursor-pointer transition-colors',
+                      'font-black !text-sm sm:!text-base !leading-snug uppercase tracking-tight truncate cursor-pointer transition-colors',
                       !isActive
                         ? 'text-stone-400 dark:text-stone-500 line-through hover:text-stone-600 dark:hover:text-stone-300'
                         : 'text-stone-900 dark:text-white hover:text-amber-500'
@@ -167,11 +167,12 @@ export default function MobileStudentList({
                   onSelect(student.id);
                 }}
                 className={cn(
-                  'w-6 h-6 shrink-0 aspect-square rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer mt-0.5',
+                  'icon-only !w-7 !h-7 !min-h-0 !p-0 shrink-0 aspect-square rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer mt-0.5',
                   isSelected
                     ? 'bg-amber-500 border-amber-500 text-white shadow-xs'
                     : 'border-stone-300 dark:border-stone-600 bg-stone-50 dark:bg-stone-800/60 hover:border-amber-400'
                 )}
+                aria-label={`Chọn ${student.full_name || 'học sinh'}`}
                 title="Chọn học sinh"
               >
                 {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}

@@ -602,7 +602,7 @@ function StudentsPage() {
                 <Icons.Students className="w-4 h-4" />
               </div>
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                <h1 className="text-base sm:text-lg font-bold text-stone-900 dark:text-white leading-none whitespace-nowrap">
+                <h1 className="!text-lg sm:!text-xl !leading-tight font-bold text-stone-900 dark:text-white whitespace-nowrap">
                   Quản lý Học sinh
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold whitespace-nowrap">
@@ -679,12 +679,13 @@ function StudentsPage() {
                 type="button"
                 onClick={() => setShowFilters((prev) => !prev)}
                 className={cn(
-                  'p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+                  'px-2.5 py-2 min-h-[40px] min-w-[40px] rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap',
                   showFilters || filters.gradeLevel || filters.status || filters.gender
                     ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700'
                     : 'bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-white/10 hover:border-amber-400'
                 )}
                 title="Lọc nâng cao"
+                aria-label="Lọc nâng cao"
               >
                 <Icons.Filter className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Bộ lọc</span>
@@ -698,8 +699,9 @@ function StudentsPage() {
                   type="button"
                   onClick={handleExportCSV}
                   disabled={students.length === 0}
-                  className="p-1.5 sm:px-2.5 sm:py-1.5 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-semibold border border-stone-200 dark:border-white/10 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-2 min-h-[40px] min-w-[40px] bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-semibold border border-stone-200 dark:border-white/10 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                   title="Trích xuất file CSV"
+                  aria-label="Trích xuất file CSV"
                 >
                   <Icons.Download className="w-3.5 h-3.5 text-emerald-600" />
                   <span className="hidden md:inline">Xuất CSV</span>
@@ -749,8 +751,9 @@ function StudentsPage() {
               type="button"
               onClick={refetch}
               disabled={loading}
-              className="p-1.5 sm:px-2.5 sm:py-1.5 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-semibold border border-stone-200 dark:border-white/10 flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="px-2.5 py-2 min-h-[40px] min-w-[40px] bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-semibold border border-stone-200 dark:border-white/10 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               title="Làm mới dữ liệu"
+              aria-label="Làm mới dữ liệu"
             >
               <Icons.Refresh className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Làm mới</span>
@@ -965,7 +968,7 @@ function StudentsPage() {
                             const displayName = getStudentDisplayName(student);
                             const initial = (displayName.charAt(0) || 'H').toUpperCase();
                             return (
-                              <div className="flex items-center gap-2.5 py-1">
+                              <div className="flex items-center gap-2.5 py-1 max-w-[220px]">
                                 <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-600 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0 uppercase">
                                   {initial}
                                 </div>
@@ -994,38 +997,36 @@ function StudentsPage() {
                         },
                         {
                           key: 'student_code',
-                          header: 'Mã UID',
+                          header: 'Mã HS',
                           render: (student) => (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCopy(student.student_code || '', 'UID');
-                              }}
-                              className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-mono text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-md border border-blue-200/60 dark:border-blue-800/40 hover:bg-blue-100 transition-colors cursor-pointer"
-                              title="Click sao chép UID"
-                            >
-                              <span>{student.student_code || '—'}</span>
-                              <Copy className="w-2.5 h-2.5 opacity-60" />
-                            </button>
-                          ),
-                        },
-                        {
-                          key: 'student_id',
-                          header: 'Mã CID',
-                          render: (student) => (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCopy(student.student_id || '', 'CID');
-                              }}
-                              className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-mono text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-800/40 hover:bg-amber-100 transition-colors cursor-pointer"
-                              title="Click sao chép CID"
-                            >
-                              <span>{student.student_id || '—'}</span>
-                              <Copy className="w-2.5 h-2.5 opacity-60" />
-                            </button>
+                            <div className="flex flex-col items-start gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCopy(student.student_code || '', 'UID');
+                                }}
+                                className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-mono text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-md border border-blue-200/60 dark:border-blue-800/40 hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap"
+                                title="Click sao chép UID"
+                              >
+                                <span>{student.student_code || '—'}</span>
+                                <Copy className="w-2.5 h-2.5 opacity-60" />
+                              </button>
+                              {student.student_id && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleCopy(student.student_id || '', 'CID');
+                                  }}
+                                  className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-800/40 hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap"
+                                  title="Click sao chép CID"
+                                >
+                                  <span>CID: {student.student_id}</span>
+                                  <Copy className="w-2.5 h-2.5 opacity-60" />
+                                </button>
+                              )}
+                            </div>
                           ),
                         },
                         {
@@ -1037,10 +1038,10 @@ function StudentsPage() {
                                 trigger={
                                   <button
                                     onClick={(e) => e.stopPropagation()}
-                                    className="cursor-pointer active:scale-95 transition-all px-2.5 py-1 rounded-lg border border-stone-200 dark:border-white/10 font-bold text-xs bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:border-amber-400"
+                                    className="cursor-pointer active:scale-95 transition-all px-2.5 py-1 rounded-lg border border-stone-200 dark:border-white/10 font-bold text-xs bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:border-amber-400 whitespace-nowrap"
                                     title="Click đổi khối lớp nhanh"
                                   >
-                                    {student.grade_level || 'Chưa xếp khối'}
+                                    {student.grade_level || 'Chưa xếp'}
                                   </button>
                                 }
                               >
@@ -1055,8 +1056,8 @@ function StudentsPage() {
                                 ))}
                               </DropdownMenu>
                             ) : (
-                              <span className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-bold text-stone-700 dark:border-white/10 dark:bg-stone-800 dark:text-stone-300">
-                                {student.grade_level || 'Chưa xếp khối'}
+                              <span className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-bold text-stone-700 dark:border-white/10 dark:bg-stone-800 dark:text-stone-300 whitespace-nowrap">
+                                {student.grade_level || 'Chưa xếp'}
                               </span>
                             ),
                         },
@@ -1070,7 +1071,7 @@ function StudentsPage() {
                             const cleanPhone = student.phone.replace(/[^0-9+]/g, '');
                             return (
                               <div
-                                className="flex items-center gap-1.5"
+                                className="flex items-center gap-1.5 whitespace-nowrap"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <a
