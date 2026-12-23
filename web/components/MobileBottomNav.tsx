@@ -24,6 +24,8 @@ import {
   CheckCircle2,
   BarChart3,
   Globe,
+  Banknote,
+  UserPlus,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useProfile } from '@/hooks/useProfile';
@@ -96,6 +98,18 @@ export default function MobileBottomNav() {
     };
   }, []);
 
+  // Close More sheet on Escape key
+  useEffect(() => {
+    if (!showMoreMenu) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMoreMenu(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showMoreMenu]);
+
   // Fetch real-time badge counts
   useEffect(() => {
     if (!profile) return;
@@ -146,7 +160,13 @@ export default function MobileBottomNav() {
         { name: 'Lịch học', href: '/dashboard/my-schedule', icon: CalendarCheck, badge: 0 },
         { name: 'Lớp học', href: '/dashboard/classes', icon: BookOpen, badge: 0 }
       );
-    } else if (role === 'teacher' || role === 'tutor') {
+    } else if (role === 'teacher') {
+      items.push(
+        { name: 'Lớp dạy', href: '/dashboard/teacher/classes', icon: BookOpen, badge: 0 },
+        { name: 'Điểm danh', href: '/dashboard/attendance/mark', icon: CheckCircle2, badge: 0 },
+        { name: 'Nhập điểm', href: '/dashboard/grades/entry', icon: ClipboardList, badge: 0 }
+      );
+    } else if (role === 'tutor') {
       items.push(
         { name: 'Lịch dạy', href: '/dashboard/my-schedule', icon: CalendarCheck, badge: 0 },
         { name: 'Điểm danh', href: '/dashboard/attendance', icon: CheckCircle2, badge: 0 },
@@ -158,44 +178,96 @@ export default function MobileBottomNav() {
         }
       );
     } else {
-      // Admin/Staff/Super_admin default
-      items.push(
-        {
-          name: 'Học sinh',
-          href: '/dashboard/students',
-          icon: Users,
-          badge: badgeCounts.pendingParentLinks || 0,
-        },
-        {
-          name: 'Lớp học',
-          href: '/dashboard/classes',
-          icon: BookOpen,
-          badge: 0,
-        },
-        { name: 'Điểm danh', href: '/dashboard/attendance', icon: CheckCircle2, badge: 0 }
-      );
+      // Admin/Owner/Staff/Super_admin default
+      if (can('finance.view')) {
+        items.push(
+          {
+            name: 'Học sinh',
+            href: '/dashboard/students',
+            icon: Users,
+            badge: badgeCounts.pendingParentLinks || 0,
+          },
+          {
+            name: 'Tài chính',
+            href: '/dashboard/admin/finance',
+            icon: Banknote,
+            badge: 0,
+          },
+          {
+            name: 'Lớp học',
+            href: '/dashboard/classes',
+            icon: BookOpen,
+            badge: 0,
+          }
+        );
+      } else {
+        items.push(
+          {
+            name: 'Học sinh',
+            href: '/dashboard/students',
+            icon: Users,
+            badge: badgeCounts.pendingParentLinks || 0,
+          },
+          {
+            name: 'Lớp học',
+            href: '/dashboard/classes',
+            icon: BookOpen,
+            badge: 0,
+          },
+          { name: 'Điểm danh', href: '/dashboard/attendance', icon: CheckCircle2, badge: 0 }
+        );
+      }
     }
 
     return items;
-  }, [role, badgeCounts]);
+  }, [role, badgeCounts, can]);
 
   // Extended More Services Menu
   const moreMenuItems = useMemo(() => {
-    const items = [
+    const mainHrefs = new Set(mainNavItems.map((item) => item.href));
+    const items: Array<{
+      name: string;
+      href: string;
+      icon: typeof Globe;
+      desc: string;
+      badge: number;
+      permission?: PermissionCode;
+    }> = [
       {
-        name: 'Trang giới thiệu',
-        href: '/',
-        icon: Globe,
-        desc: 'Cổng thông tin & tin tức công khai',
+        name: 'Tài chính & Học phí',
+        href: '/dashboard/admin/finance',
+        icon: Banknote,
+        desc: 'Hóa đơn, thu phí & đối soát',
         badge: 0,
+        permission: 'finance.view',
       },
       {
-        name: 'Hồ sơ cá nhân',
-        href: '/dashboard/profile',
-        icon: User,
-        desc: 'Thông tin tài khoản & bảo mật',
+        name: 'Tiếp nhận học sinh',
+        href: '/dashboard/admin/reception',
+        icon: UserPlus,
+        desc: 'Tra cứu nhanh hồ sơ & học phí',
         badge: 0,
+        permission: 'students.view',
       },
+      {
+        name: 'Đăng ký lớp',
+        href: '/dashboard/admin/enrollments',
+        icon: ClipboardList,
+        desc: 'Xếp lớp, chuyển lớp, nghỉ học',
+        badge: 0,
+        permission: 'classes.manage',
+      },
+      ...(role === 'teacher' || role === 'tutor'
+        ? [
+            {
+              name: 'Lịch dạy của tôi',
+              href: '/dashboard/my-schedule',
+              icon: CalendarCheck,
+              desc: 'Xem lịch giảng dạy theo tuần',
+              badge: 0,
+            },
+          ]
+        : []),
       {
         name: 'Thông báo',
         href: '/dashboard/notifications',
@@ -209,7 +281,7 @@ export default function MobileBottomNav() {
         icon: CalendarCheck,
         desc: 'Xem lịch tuần & phòng học',
         badge: 0,
-        permission: 'timetable.view' as PermissionCode,
+        permission: 'timetable.view',
       },
       {
         name: 'Báo cáo & Điểm',
@@ -217,7 +289,7 @@ export default function MobileBottomNav() {
         icon: BarChart3,
         desc: 'Bảng điểm & thống kê học lực',
         badge: 0,
-        permission: 'grades.view' as PermissionCode,
+        permission: 'grades.view',
       },
       {
         name: 'Tìm kiếm',
@@ -227,17 +299,33 @@ export default function MobileBottomNav() {
         badge: 0,
       },
       {
+        name: 'Hồ sơ cá nhân',
+        href: '/dashboard/profile',
+        icon: User,
+        desc: 'Thông tin tài khoản & bảo mật',
+        badge: 0,
+      },
+      {
         name: 'Cài đặt hệ thống',
         href: '/dashboard/settings',
         icon: Settings,
         desc: 'Cấu hình & quản trị',
         badge: 0,
-        permission: 'system.settings' as PermissionCode,
+        permission: 'system.settings',
+      },
+      {
+        name: 'Trang giới thiệu',
+        href: '/',
+        icon: Globe,
+        desc: 'Cổng thông tin & tin tức công khai',
+        badge: 0,
       },
     ];
 
-    return items.filter((item) => !item.permission || can(item.permission));
-  }, [can, badgeCounts]);
+    return items.filter(
+      (item) => (!item.permission || can(item.permission)) && !mainHrefs.has(item.href)
+    );
+  }, [can, badgeCounts, mainNavItems, role]);
 
   const isActive = (href: string) => {
     if (href === '/dashboard') return pathname === '/dashboard';
@@ -260,9 +348,10 @@ export default function MobileBottomNav() {
 
       {/* More Services Bottom Sheet */}
       <div
+        aria-hidden={!showMoreMenu}
         className={cn(
           'fixed bottom-0 left-0 right-0 z-[110] transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] px-3 pb-8 max-h-[85vh] overflow-y-auto',
-          showMoreMenu ? 'translate-y-0' : 'translate-y-full'
+          showMoreMenu ? 'translate-y-0 visible' : 'translate-y-full invisible pointer-events-none'
         )}
       >
         <div className="bg-white dark:bg-[#14120E] rounded-t-[32px] rounded-b-[24px] shadow-2xl pb-safe overflow-hidden border border-stone-200 dark:border-stone-800 relative">
@@ -378,7 +467,7 @@ export default function MobileBottomNav() {
                     : 'text-stone-500 dark:text-stone-400'
                 )}
               >
-                <Laptop className="w-3 h-3" /> Auto
+                <Laptop className="w-3 h-3" /> Hệ thống
               </button>
             </div>
           </div>
@@ -444,6 +533,7 @@ export default function MobileBottomNav() {
           {/* More / Services Button */}
           <button
             onClick={() => setShowMoreMenu(true)}
+            aria-expanded={showMoreMenu}
             className={cn(
               'relative flex flex-col items-center justify-center flex-1 h-full py-1 transition-all press-effect',
               showMoreMenu
