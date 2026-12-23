@@ -80,7 +80,7 @@ export default function FinanceWorkQueue({
 
   return (
     <section aria-labelledby="finance-work-queue-title" className="space-y-4">
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex items-start sm:items-end justify-between gap-4">
         <div>
           <h2
             id="finance-work-queue-title"
@@ -92,7 +92,7 @@ export default function FinanceWorkQueue({
             Những việc đang ảnh hưởng đến đối soát và công nợ của trung tâm.
           </p>
         </div>
-        <span className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-bold text-white dark:bg-white dark:text-stone-900">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-stone-900 px-3 py-1.5 text-xs font-bold text-white dark:bg-white dark:text-stone-900">
           {loading ? 'Đang tải' : `${summary.totalTasks} việc`}
         </span>
       </div>

@@ -404,31 +404,31 @@ Trung tâm xin gửi thông báo học phí:
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-12">
+    <div className="p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="space-y-1.5 sm:space-y-2 min-w-0">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-600/20">
-              <Icons.Finance className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 bg-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-600/20">
+              <Icons.Finance className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </div>
-            <h1 className="text-4xl font-black text-stone-900 dark:text-white uppercase tracking-tight">
+            <h1 className="!text-xl sm:!text-2xl lg:!text-3xl font-black text-stone-900 dark:text-white uppercase tracking-tight leading-tight">
               Quản lý Tài chính & Học phí
             </h1>
           </div>
-          <p className="text-sm text-stone-500 max-w-2xl">
+          <p className="text-xs sm:text-sm text-stone-500 max-w-2xl">
             Trung tâm BHEDU: Quản lý học phí học sinh, tự động phát hành hóa đơn hàng tháng và quản
             lý dòng tiền.
           </p>
         </div>
 
         {/* Dropdowns & Actions */}
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
           <select
             aria-label="Chọn năm học"
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
-            className="px-4 py-2 bg-white/80 dark:bg-stone-900/80 border border-stone-200 dark:border-white/10 rounded-xl text-sm font-bold focus:outline-none"
+            className="col-span-2 sm:col-span-1 w-full sm:w-auto pl-3.5 pr-9 py-2 min-h-[42px] bg-white/80 dark:bg-stone-900/80 border border-stone-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold focus:outline-none"
           >
             {years.map((y) => (
               <option key={y.id} value={y.id}>
@@ -442,31 +442,31 @@ Trung tâm xin gửi thông báo học phí:
               <Button
                 onClick={() => setShowStatementImport(true)}
                 variant="outline"
-                className="rounded-xl text-sm font-bold flex items-center gap-2"
+                className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Icons.Upload className="w-4 h-4" />
+                <Icons.Upload className="w-4 h-4 shrink-0" />
                 Nhập sao kê
               </Button>
 
               <Button
                 onClick={() => setShowReceivePayment(true)}
-                className="bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl text-sm font-bold flex items-center gap-2"
+                className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 min-h-[42px] bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Icons.Finance className="w-4 h-4" />
+                <Icons.Finance className="w-4 h-4 shrink-0" />
                 Ghi nhận khoản thu
               </Button>
 
               <Button
                 onClick={() => setShowBulkGenModal(true)}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold flex items-center gap-2"
+                className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 min-h-[42px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Icons.Add className="w-4 h-4" />
+                <Icons.Add className="w-4 h-4 shrink-0" />
                 Tạo hóa đơn tháng
               </Button>
 
-              <a href="/dashboard/admin/finance/tuition-matrix">
-                <Button className="bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:opacity-90 rounded-xl text-sm font-bold flex items-center gap-2">
-                  <Icons.Layout className="w-4 h-4" />
+              <a href="/dashboard/admin/finance/tuition-matrix" className="w-full sm:w-auto">
+                <Button className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 min-h-[42px] bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:opacity-90 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
+                  <Icons.Layout className="w-4 h-4 shrink-0" />
                   Học phí theo lớp
                 </Button>
               </a>
@@ -493,51 +493,61 @@ Trung tâm xin gửi thông báo học phí:
       )}
 
       {/* Tabs */}
-      <div className="flex gap-4 border-b border-stone-200 dark:border-white/10">
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`pb-4 px-2 font-bold text-sm uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === 'overview'
-              ? 'border-emerald-600 text-emerald-600'
-              : 'border-transparent text-stone-500 hover:text-stone-700'
-          }`}
+      <div className="relative">
+        <div
+          className="flex gap-1 sm:gap-4 overflow-x-auto no-scrollbar border-b border-stone-200 dark:border-white/10 -mx-1 px-1"
+          role="tablist"
+          aria-label="Các mục quản lý tài chính"
         >
-          Tổng quan
-        </button>
-        <button
-          onClick={() => setActiveTab('invoices')}
-          className={`pb-4 px-2 font-bold text-sm uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === 'invoices'
-              ? 'border-emerald-600 text-emerald-600'
-              : 'border-transparent text-stone-500 hover:text-stone-700'
-          }`}
-        >
-          Danh sách hóa đơn
-        </button>
-        <button
-          onClick={() => setActiveTab('payments')}
-          className={`pb-4 px-2 font-bold text-sm uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === 'payments'
-              ? 'border-emerald-600 text-emerald-600'
-              : 'border-transparent text-stone-500 hover:text-stone-700'
-          }`}
-        >
-          Phiếu thu & hoàn tiền
-        </button>
-        <button
-          onClick={() => setActiveTab('reconciliation')}
-          className={`pb-4 px-2 font-bold text-sm uppercase tracking-wider border-b-2 transition-all ${
-            activeTab === 'reconciliation'
-              ? 'border-emerald-600 text-emerald-600'
-              : 'border-transparent text-stone-500 hover:text-stone-700'
-          }`}
-        >
-          Đối soát ngân hàng
-        </button>
+          <button
+            onClick={() => setActiveTab('overview')}
+            className={`whitespace-nowrap shrink-0 pb-3 px-2.5 sm:px-2 font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition-all ${
+              activeTab === 'overview'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-stone-500 hover:text-stone-700'
+            }`}
+          >
+            Tổng quan
+          </button>
+          <button
+            onClick={() => setActiveTab('invoices')}
+            className={`whitespace-nowrap shrink-0 pb-3 px-2.5 sm:px-2 font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition-all ${
+              activeTab === 'invoices'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-stone-500 hover:text-stone-700'
+            }`}
+          >
+            Danh sách hóa đơn
+          </button>
+          <button
+            onClick={() => setActiveTab('payments')}
+            className={`whitespace-nowrap shrink-0 pb-3 px-2.5 sm:px-2 font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition-all ${
+              activeTab === 'payments'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-stone-500 hover:text-stone-700'
+            }`}
+          >
+            Phiếu thu & hoàn tiền
+          </button>
+          <button
+            onClick={() => setActiveTab('reconciliation')}
+            className={`whitespace-nowrap shrink-0 pb-3 px-2.5 sm:px-2 font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition-all ${
+              activeTab === 'reconciliation'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-stone-500 hover:text-stone-700'
+            }`}
+          >
+            Đối soát ngân hàng
+          </button>
+        </div>
+        <div
+          className="pointer-events-none sm:hidden absolute right-0 top-0 bottom-px w-8 bg-gradient-to-l from-stone-50 dark:from-[#0e0c0a] to-transparent"
+          aria-hidden="true"
+        />
       </div>
 
       {activeTab === 'overview' ? (
-        <div className="space-y-12 animate-fadeIn">
+        <div className="space-y-6 sm:space-y-10 animate-fadeIn">
           <FinanceWorkQueue
             academicYearId={selectedYear}
             onOpenReconciliation={() => setActiveTab('reconciliation')}
