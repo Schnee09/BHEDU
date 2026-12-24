@@ -23,6 +23,7 @@ interface FinanceInvoicesTabProps {
   onPageChange: (nextPage: number) => void;
   onCopyZalo: (invoice: Invoice) => void;
   onOpenQr: (invoice: Invoice) => void;
+  onOpenBatchPrint: () => void;
   onOpenPayModal: (invoice: Invoice) => void;
   onCancelInvoice: (invoice: Invoice) => void;
 }
@@ -45,6 +46,7 @@ export default function FinanceInvoicesTab({
   onPageChange,
   onCopyZalo,
   onOpenQr,
+  onOpenBatchPrint,
   onOpenPayModal,
   onCancelInvoice,
 }: FinanceInvoicesTabProps) {
@@ -102,6 +104,13 @@ export default function FinanceInvoicesTab({
           className="bg-stone-200 hover:bg-stone-300 dark:bg-stone-850 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 rounded-xl text-sm font-bold"
         >
           Xóa lọc
+        </Button>
+
+        <Button
+          onClick={onOpenBatchPrint}
+          className="bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-bold"
+        >
+          In phiếu báo
         </Button>
       </Card>
 

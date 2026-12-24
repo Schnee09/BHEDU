@@ -13,6 +13,8 @@ import FinanceInvoicesTab from '@/components/finance/FinanceInvoicesTab';
 import FinancePaymentsTab from '@/components/finance/FinancePaymentsTab';
 import VietQrModal, { type CenterBankInfo } from '@/components/finance/VietQrModal';
 import PaymentReceiptModal from '@/components/finance/PaymentReceiptModal';
+import BatchTuitionNoticeModal from '@/components/finance/BatchTuitionNoticeModal';
+import { buildZaloTuitionMessage } from '@/lib/finance/tuitionNotice';
 import {
   BulkGenerateInvoicesModal,
   CancelInvoiceModal,
@@ -95,6 +97,7 @@ function FinanceDashboardContent() {
 
   const [qrInvoice, setQrInvoice] = useState<Invoice | null>(null);
   const [receiptPayment, setReceiptPayment] = useState<PaymentRecord | null>(null);
+  const [showBatchPrint, setShowBatchPrint] = useState(false);
 
   // Fetch lookups
   const { data: yearsRes } = useFetch<{ success: boolean; data: AcademicYear[] }>(
@@ -385,18 +388,13 @@ function FinanceDashboardContent() {
   const handleCopyZaloTuition = async (inv: Invoice) => {
     const origin =
       typeof window !== 'undefined' ? window.location.origin : 'https://bhedu.vercel.app';
-    const invoiceUrl = `${origin}/dashboard/parent/finance`;
-    const dueDateStr = new Date(inv.due_date).toLocaleDateString('vi-VN');
-
-    const msg = `[TRUNG TÂM GIÁO DỤC BÙI HOÀNG - THÔNG BÁO HỌC PHÍ]
-Kính gửi Quý Phụ huynh học sinh ${inv.student?.full_name || ''},
-Trung tâm xin gửi thông báo học phí:
-- Mã hóa đơn: ${inv.invoice_number}
-- Số tiền cần đóng: ${(inv.total_amount - inv.paid_amount).toLocaleString('vi-VN')} VNĐ (Tổng: ${inv.total_amount.toLocaleString('vi-VN')} VNĐ)
-- Hạn nộp: ${dueDateStr}
-- Trạng thái: ${inv.status === 'paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
-- Tra cứu chi tiết & mã VietQR: ${invoiceUrl}
-(Mọi thắc mắc xin liên hệ Hotline/Kế toán trung tâm: 0899 060 686).`;
+    const selectedClassObj = classes.find((c) => c.id === selectedClass);
+    const msg = buildZaloTuitionMessage({
+      invoice: inv,
+      className: selectedClassObj?.name,
+      bankInfo,
+      origin,
+    });
 
     try {
       await navigator.clipboard.writeText(msg);
@@ -586,6 +584,7 @@ Trung tâm xin gửi thông báo học phí:
           onPageChange={setInvoicePage}
           onCopyZalo={handleCopyZaloTuition}
           onOpenQr={setQrInvoice}
+          onOpenBatchPrint={() => setShowBatchPrint(true)}
           onOpenPayModal={handleOpenPayModal}
           onCancelInvoice={handleOpenCancelInvoice}
         />
@@ -680,6 +679,17 @@ Trung tâm xin gửi thông báo học phí:
       />
 
       <PaymentReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
+
+      <BatchTuitionNoticeModal
+        isOpen={showBatchPrint}
+        onClose={() => setShowBatchPrint(false)}
+        academicYearId={selectedYear}
+        classId={selectedClass}
+        classNameLabel={classes.find((c) => c.id === selectedClass)?.name}
+        month={selectedMonth}
+        search={invoiceSearch}
+        bankInfo={bankInfo}
+      />
     </div>
   );
 }
