@@ -393,47 +393,49 @@ body {
   background-attachment: fixed;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-  color: inherit;
-}
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: inherit;
+  }
 
-h1 {
-  font-size: 2.5rem;
-}
+  h1 {
+    font-size: 2.5rem;
+  }
 
-h2 {
-  font-size: 2rem;
-}
+  h2 {
+    font-size: 2rem;
+  }
 
-h3 {
-  font-size: 1.75rem;
-}
+  h3 {
+    font-size: 1.75rem;
+  }
 
-h4 {
-  font-size: 1.5rem;
-}
+  h4 {
+    font-size: 1.5rem;
+  }
 
-h5 {
-  font-size: 1.25rem;
-}
+  h5 {
+    font-size: 1.25rem;
+  }
 
-h6 {
-  font-size: 1.125rem;
-}
+  h6 {
+    font-size: 1.125rem;
+  }
 
-p {
-  line-height: 1.7;
-  max-width: 70ch;
-  color: inherit;
+  p {
+    line-height: 1.7;
+    max-width: 70ch;
+    color: inherit;
+  }
 }
 
 :focus-visible {
@@ -915,55 +917,57 @@ p {
   box-shadow: var(--shadow-glass-sm);
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
+@layer base {
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
 
-thead {
-  background: var(--surface-hover);
-}
+  thead {
+    background: var(--surface-hover);
+  }
 
-.dark thead {
-  background: rgba(0, 0, 0, 0.3);
-}
+  .dark thead {
+    background: rgba(0, 0, 0, 0.3);
+  }
 
-th {
-  padding: 1rem 1.25rem;
-  text-align: left;
-  font-weight: 600;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-tertiary);
-  border-bottom: 1px solid var(--border-light);
-}
+  th {
+    padding: 1rem 1.25rem;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-tertiary);
+    border-bottom: 1px solid var(--border-light);
+  }
 
-.dark th {
-  color: var(--text-muted);
-  border-color: rgba(255, 255, 255, 0.08);
-}
+  .dark th {
+    color: var(--text-muted);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
 
-td {
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-}
+  td {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+  }
 
-.dark td {
-  border-color: rgba(255, 255, 255, 0.04);
-}
+  .dark td {
+    border-color: rgba(255, 255, 255, 0.04);
+  }
 
-tbody tr {
-  transition: background-color var(--duration-fast) var(--easing);
-}
+  tbody tr {
+    transition: background-color var(--duration-fast) var(--easing);
+  }
 
-tbody tr:hover {
-  background: var(--surface-hover);
-}
+  tbody tr:hover {
+    background: var(--surface-hover);
+  }
 
-.dark tbody tr:hover {
-  background: rgba(255, 255, 255, 0.03);
+  .dark tbody tr:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
 }
 
 .sidebar {
@@ -1208,11 +1212,13 @@ tbody tr:hover {
   min-width: var(--touch-target-min);
 }
 
-button:not(.icon-only),
-a:not(.inline-link),
-[role="button"] {
-  min-height: 44px;
-  padding-block: 0.5rem;
+@layer base {
+  button:not(.icon-only),
+  a:not(.inline-link),
+  [role="button"] {
+    min-height: 44px;
+    padding-block: 0.5rem;
+  }
 }
 
 .icon-button {
@@ -1267,19 +1273,23 @@ a:not(.inline-link),
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+@layer base {
+  @media (max-width: 768px) {
+    h1 {
+      font-size: 2rem;
+    }
+
+    h2 {
+      font-size: 1.75rem;
+    }
+
+    h3 {
+      font-size: 1.5rem;
+    }
+  }
+}
+
 @media (max-width: 768px) {
-  h1 {
-    font-size: 2rem;
-  }
-
-  h2 {
-    font-size: 1.75rem;
-  }
-
-  h3 {
-    font-size: 1.5rem;
-  }
-
   .card-body {
     padding: 1rem;
   }
