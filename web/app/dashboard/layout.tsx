@@ -8,6 +8,7 @@ import AuthGuard from '@/components/AuthGuard';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SkipToMainContent } from '@/lib/a11y';
 import MobileBottomNav from '@/components/MobileBottomNav';
+import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
 import { ReactNode, useState } from 'react';
 
 function DashboardContent({ children }: { children: ReactNode }) {
@@ -60,6 +61,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
 
           {/* App-like Mobile Bottom Navigation Bar */}
           <MobileBottomNav />
+          <PwaInstallPrompt />
         </div>
       </div>
     </ErrorBoundary>

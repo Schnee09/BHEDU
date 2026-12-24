@@ -1,4 +1,6 @@
 {
+  "id": "/dashboard",
+  "lang": "vi",
   "name": "BH-EDU – Quản lý Trung tâm Giáo dục Bùi Hoàng",
   "short_name": "BH-EDU",
   "description": "Quản lý học sinh, lớp học, lịch học, điểm danh, kết quả học tập và học phí tại Trung tâm Giáo dục Bùi Hoàng.",
@@ -14,19 +16,31 @@
       "src": "/icons/icon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/icons/icon-384x384.png",
       "sizes": "384x384",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/favicon.ico",
@@ -37,7 +51,7 @@
   "shortcuts": [
     {
       "name": "Thời khóa biểu",
-      "short_name": "Lịch dạy",
+      "short_name": "Lịch học",
       "description": "Xem lịch dạy và lịch học hôm nay",
       "url": "/dashboard/timetable",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
@@ -54,6 +68,13 @@
       "short_name": "Kết quả",
       "description": "Xem và cập nhật kết quả học tập của học sinh",
       "url": "/dashboard/grades",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Hướng dẫn sử dụng",
+      "short_name": "Hướng dẫn",
+      "description": "Xem nhanh các bước sử dụng theo vai trò",
+      "url": "/dashboard/help",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     }
   ]
