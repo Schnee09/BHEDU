@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import Icons from '@/components/ui/Icons';
 import { Button } from '@/components/ui';
 import PageGuard from '@/components/PageGuard';
@@ -10,8 +11,11 @@ import BankReconciliationPanel from '@/components/finance/BankReconciliationPane
 import FinanceOverviewTab from '@/components/finance/FinanceOverviewTab';
 import FinanceInvoicesTab from '@/components/finance/FinanceInvoicesTab';
 import FinancePaymentsTab from '@/components/finance/FinancePaymentsTab';
+import VietQrModal, { type CenterBankInfo } from '@/components/finance/VietQrModal';
+import PaymentReceiptModal from '@/components/finance/PaymentReceiptModal';
 import {
   BulkGenerateInvoicesModal,
+  CancelInvoiceModal,
   RecordInvoicePaymentModal,
   RefundPaymentModal,
 } from '@/components/finance/FinanceModals';
@@ -85,6 +89,13 @@ function FinanceDashboardContent() {
   const [refundReason, setRefundReason] = useState('');
   const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
 
+  const [cancelTargetInvoice, setCancelTargetInvoice] = useState<Invoice | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [isSubmittingCancel, setIsSubmittingCancel] = useState(false);
+
+  const [qrInvoice, setQrInvoice] = useState<Invoice | null>(null);
+  const [receiptPayment, setReceiptPayment] = useState<PaymentRecord | null>(null);
+
   // Fetch lookups
   const { data: yearsRes } = useFetch<{ success: boolean; data: AcademicYear[] }>(
     '/api/admin/academic-years'
@@ -96,7 +107,34 @@ function FinanceDashboardContent() {
     success: boolean;
     data: PaymentMethodOption[];
   }>('/api/admin/finance/payment-methods');
+  const { data: settingsRes } = useFetch<{
+    success?: boolean;
+    settings?: Record<string, string>;
+    data?: Array<{ key: string; value: string }>;
+  }>('/api/settings');
   const paymentMethods = paymentMethodsRes?.data || [];
+
+  const bankInfo = useMemo<CenterBankInfo>(() => {
+    const map = new Map<string, string>();
+    if (settingsRes?.settings && typeof settingsRes.settings === 'object') {
+      for (const [k, v] of Object.entries(settingsRes.settings)) {
+        if (typeof v === 'string') map.set(k, v.trim());
+      }
+    }
+    if (Array.isArray(settingsRes?.data)) {
+      for (const row of settingsRes.data) {
+        if (typeof row?.key === 'string' && typeof row?.value === 'string') {
+          map.set(row.key, row.value.trim());
+        }
+      }
+    }
+    return {
+      bankName: map.get('bank_name') || '',
+      bankBranch: map.get('bank_branch') || '',
+      accountNumber: map.get('bank_account_number') || '',
+      accountHolder: map.get('bank_account_holder') || '',
+    };
+  }, [settingsRes]);
 
   const years = useMemo(() => yearsRes?.data || [], [yearsRes]);
   const classes = classesRes?.data || [];
@@ -185,7 +223,7 @@ function FinanceDashboardContent() {
 
       const data = await res.json();
       if (data.success) {
-        alert(`Tạo thành công ${data.data.generatedCount} hóa đơn học phí!`);
+        toast.success(`Tạo thành công ${data.data.generatedCount} hóa đơn học phí!`);
         setShowBulkGenModal(false);
         setBulkClassId('');
         setBulkMonth('');
@@ -194,11 +232,11 @@ function FinanceDashboardContent() {
         setBulkDesc('');
         refreshAll();
       } else {
-        alert(`Lỗi: ${data.error || 'Không thể tạo hóa đơn hàng loạt'}`);
+        toast.error(data.error || 'Không thể tạo hóa đơn hàng loạt');
       }
     } catch (err) {
       console.error(err);
-      alert('Đã xảy ra lỗi kết nối');
+      toast.error('Đã xảy ra lỗi kết nối');
     } finally {
       setIsSubmittingBulk(false);
     }
@@ -246,16 +284,16 @@ function FinanceDashboardContent() {
       const data = await res.json();
       if (data.success) {
         payIdempotencyKeyRef.current = null;
-        alert('Ghi nhận thanh toán hóa đơn thành công!');
+        toast.success('Ghi nhận thanh toán hóa đơn thành công!');
         setShowPayModal(false);
         setSelectedInvoice(null);
         refreshAll();
       } else {
-        alert(`Lỗi: ${data.error || 'Không thể ghi nhận thanh toán'}`);
+        toast.error(data.error || 'Không thể ghi nhận thanh toán');
       }
     } catch (err) {
       console.error(err);
-      alert('Đã xảy ra lỗi kết nối');
+      toast.error('Đã xảy ra lỗi kết nối');
     } finally {
       setIsSubmittingPay(false);
     }
@@ -296,35 +334,58 @@ function FinanceDashboardContent() {
       if (!response.ok || !result.success) throw new Error(result.error || 'Không thể hoàn tiền');
       refundIdempotencyKeyRef.current = null;
       setRefundPayment(null);
+      toast.success('Đã hoàn tiền phiếu thu thành công');
       refreshAll();
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Không thể hoàn tiền');
+      toast.error(error instanceof Error ? error.message : 'Không thể hoàn tiền');
     } finally {
       setIsSubmittingRefund(false);
     }
   };
 
-  const handleCancelInvoice = async (invoice: Invoice) => {
+  const handleOpenCancelInvoice = (invoice: Invoice) => {
     if (!canManage) return;
-
-    const reason = window.prompt('Nhập lý do hủy hóa đơn (ít nhất 3 ký tự):');
-    if (!reason) return;
-    const response = await fetch(`/api/admin/finance/invoices/${invoice.id}/cancel`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    });
-    const result = await response.json();
-    if (!response.ok || !result.success) {
-      alert(result.error || 'Không thể hủy hóa đơn');
-      return;
-    }
-    refreshAll();
+    setCancelTargetInvoice(invoice);
+    setCancelReason('');
   };
 
-  const handleCopyZaloTuition = (inv: Invoice) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://bhedu.vn';
-    const invoiceUrl = `${origin}/dashboard/students/${inv.student?.id || ''}`;
+  const handleConfirmCancelInvoice = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!canManage || !cancelTargetInvoice || isSubmittingCancel) return;
+    const trimmedReason = cancelReason.trim();
+    if (trimmedReason.length < 3) {
+      toast.error('Vui lòng nhập lý do hủy tối thiểu 3 ký tự');
+      return;
+    }
+
+    setIsSubmittingCancel(true);
+    try {
+      const response = await fetch(`/api/admin/finance/invoices/${cancelTargetInvoice.id}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: trimmedReason }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        toast.error(result.error || 'Không thể hủy hóa đơn');
+        return;
+      }
+      toast.success(`Đã hủy hóa đơn ${cancelTargetInvoice.invoice_number}`);
+      setCancelTargetInvoice(null);
+      setCancelReason('');
+      refreshAll();
+    } catch (error) {
+      console.error(error);
+      toast.error('Đã xảy ra lỗi kết nối khi hủy hóa đơn');
+    } finally {
+      setIsSubmittingCancel(false);
+    }
+  };
+
+  const handleCopyZaloTuition = async (inv: Invoice) => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://bhedu.vercel.app';
+    const invoiceUrl = `${origin}/dashboard/parent/finance`;
     const dueDateStr = new Date(inv.due_date).toLocaleDateString('vi-VN');
 
     const msg = `[TRUNG TÂM GIÁO DỤC BÙI HOÀNG - THÔNG BÁO HỌC PHÍ]
@@ -334,11 +395,15 @@ Trung tâm xin gửi thông báo học phí:
 - Số tiền cần đóng: ${(inv.total_amount - inv.paid_amount).toLocaleString('vi-VN')} VNĐ (Tổng: ${inv.total_amount.toLocaleString('vi-VN')} VNĐ)
 - Hạn nộp: ${dueDateStr}
 - Trạng thái: ${inv.status === 'paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
-- Tra cứu chi tiết hóa đơn: ${invoiceUrl}
+- Tra cứu chi tiết & mã VietQR: ${invoiceUrl}
 (Mọi thắc mắc xin liên hệ Hotline/Kế toán trung tâm: 0899 060 686).`;
 
-    navigator.clipboard.writeText(msg);
-    alert('Đã sao chép tin nhắn Zalo thông báo học phí!');
+    try {
+      await navigator.clipboard.writeText(msg);
+      toast.success('Đã sao chép tin nhắn Zalo thông báo học phí!');
+    } catch {
+      toast.error('Không thể sao chép vào bộ nhớ tạm');
+    }
   };
 
   return (
@@ -520,8 +585,9 @@ Trung tâm xin gửi thông báo học phí:
           }}
           onPageChange={setInvoicePage}
           onCopyZalo={handleCopyZaloTuition}
+          onOpenQr={setQrInvoice}
           onOpenPayModal={handleOpenPayModal}
-          onCancelInvoice={handleCancelInvoice}
+          onCancelInvoice={handleOpenCancelInvoice}
         />
       ) : activeTab === 'payments' ? (
         <FinancePaymentsTab
@@ -531,6 +597,7 @@ Trung tâm xin gửi thông báo học phí:
           canRefund={canRefund}
           onPageChange={setPaymentPage}
           onOpenRefund={handleOpenRefund}
+          onOpenReceipt={setReceiptPayment}
         />
       ) : (
         <BankReconciliationPanel canManage={canManage} />
@@ -590,6 +657,29 @@ Trung tâm xin gửi thông báo học phí:
           onSubmit={handleRefund}
         />
       )}
+
+      {canManage && (
+        <CancelInvoiceModal
+          invoice={cancelTargetInvoice}
+          reason={cancelReason}
+          isSubmitting={isSubmittingCancel}
+          onReasonChange={setCancelReason}
+          onClose={() => setCancelTargetInvoice(null)}
+          onSubmit={handleConfirmCancelInvoice}
+        />
+      )}
+
+      <VietQrModal
+        open={Boolean(qrInvoice)}
+        onClose={() => setQrInvoice(null)}
+        invoiceNumber={qrInvoice?.invoice_number || ''}
+        studentName={qrInvoice?.student?.full_name || 'Học sinh'}
+        studentCode={qrInvoice?.student?.student_code}
+        amount={qrInvoice ? Math.max(0, qrInvoice.total_amount - qrInvoice.paid_amount) : 0}
+        bankInfo={bankInfo}
+      />
+
+      <PaymentReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
     </div>
   );
 }

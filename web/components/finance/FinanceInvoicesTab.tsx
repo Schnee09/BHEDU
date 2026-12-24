@@ -22,6 +22,7 @@ interface FinanceInvoicesTabProps {
   onResetFilters: () => void;
   onPageChange: (nextPage: number) => void;
   onCopyZalo: (invoice: Invoice) => void;
+  onOpenQr: (invoice: Invoice) => void;
   onOpenPayModal: (invoice: Invoice) => void;
   onCancelInvoice: (invoice: Invoice) => void;
 }
@@ -43,6 +44,7 @@ export default function FinanceInvoicesTab({
   onResetFilters,
   onPageChange,
   onCopyZalo,
+  onOpenQr,
   onOpenPayModal,
   onCancelInvoice,
 }: FinanceInvoicesTabProps) {
@@ -176,10 +178,21 @@ export default function FinanceInvoicesTab({
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        {!['paid', 'cancelled'].includes(inv.status) &&
+                          inv.total_amount - inv.paid_amount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenQr(inv)}
+                              className="px-2.5 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                              title="Hiển thị mã VietQR chuyển khoản học phí"
+                            >
+                              Mã QR
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={() => onCopyZalo(inv)}
-                          className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-lg text-xs font-semibold transition-colors"
+                          className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                           title="Sao chép tin nhắn Zalo gửi phụ huynh"
                         >
                           Sao chép Zalo

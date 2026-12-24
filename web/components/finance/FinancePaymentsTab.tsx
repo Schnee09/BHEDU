@@ -12,6 +12,7 @@ interface FinancePaymentsTabProps {
   canRefund: boolean;
   onPageChange: (nextPage: number) => void;
   onOpenRefund: (payment: PaymentRecord) => void;
+  onOpenReceipt: (payment: PaymentRecord) => void;
 }
 
 export default function FinancePaymentsTab({
@@ -21,6 +22,7 @@ export default function FinancePaymentsTab({
   canRefund,
   onPageChange,
   onOpenRefund,
+  onOpenReceipt,
 }: FinancePaymentsTabProps) {
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -101,11 +103,20 @@ export default function FinancePaymentsTab({
                           : '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <FinanceRefundAction
-                          canRefund={canRefund}
-                          refundableAmount={refundable}
-                          onRefund={() => onOpenRefund(payment)}
-                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenReceipt(payment)}
+                            className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-100 dark:border-white/10 dark:bg-stone-800 dark:text-stone-200 whitespace-nowrap cursor-pointer"
+                          >
+                            In biên lai
+                          </button>
+                          <FinanceRefundAction
+                            canRefund={canRefund}
+                            refundableAmount={refundable}
+                            onRefund={() => onOpenRefund(payment)}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );

@@ -389,3 +389,81 @@ export function RefundPaymentModal({
     </div>
   );
 }
+
+interface CancelInvoiceModalProps {
+  invoice: Invoice | null;
+  reason: string;
+  isSubmitting: boolean;
+  onReasonChange: (value: string) => void;
+  onClose: () => void;
+  onSubmit: (event: React.FormEvent) => void;
+}
+
+export function CancelInvoiceModal({
+  invoice,
+  reason,
+  isSubmitting,
+  onReasonChange,
+  onClose,
+  onSubmit,
+}: CancelInvoiceModalProps) {
+  if (!invoice) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cancel-invoice-title"
+    >
+      <Card className="relative w-full max-w-md space-y-5 rounded-3xl bg-white p-7 shadow-2xl dark:bg-stone-950">
+        <button
+          type="button"
+          onClick={onClose}
+          className="icon-only absolute right-4 top-4 cursor-pointer text-stone-500 hover:text-stone-800"
+          aria-label="Đóng"
+        >
+          <Icons.Close className="h-5 w-5" />
+        </button>
+        <div>
+          <h2 id="cancel-invoice-title" className="text-xl font-black text-rose-600">
+            Hủy hóa đơn học phí
+          </h2>
+          <p className="mt-1 text-sm text-stone-500">
+            {invoice.invoice_number} · {invoice.student?.full_name}
+          </p>
+        </div>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <label className="block text-xs font-bold uppercase text-stone-500">
+            Lý do hủy hóa đơn (ít nhất 3 ký tự)
+            <textarea
+              required
+              minLength={3}
+              maxLength={500}
+              value={reason}
+              onChange={(event) => onReasonChange(event.target.value)}
+              className="mt-1.5 h-24 w-full resize-none rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-sm dark:border-white/10 dark:bg-stone-900/50"
+              placeholder="Ví dụ: Học sinh nghỉ học trước kỳ thu hoặc lập nhầm lớp"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl bg-stone-100 text-stone-700"
+            >
+              Đóng
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting || reason.trim().length < 3}
+              className="rounded-xl bg-rose-600 font-bold text-white hover:bg-rose-700"
+            >
+              {isSubmitting ? 'Đang hủy...' : 'Xác nhận hủy'}
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}
