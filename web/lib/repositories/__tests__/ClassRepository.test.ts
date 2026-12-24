@@ -69,4 +69,45 @@ describe('ClassRepository enrollment reads', () => {
     expect(enrollmentQuery.eq).toHaveBeenCalledWith('status', 'enrolled');
     expect(enrollmentQuery.is).toHaveBeenCalledWith('deleted_at', null);
   });
+
+  it('scopes and paginates enrollment counts beyond 1000 rows in findAll', async () => {
+    const classRows = [
+      { id: 'c1', name: '9T1', teacher_id: null, subject_id: null, academic_year_id: null },
+      { id: 'c2', name: '9E2', teacher_id: null, subject_id: null, academic_year_id: null },
+    ];
+    const classesQuery: Record<string, any> = {};
+    for (const method of ['select', 'range']) {
+      classesQuery[method] = jest.fn().mockReturnValue(classesQuery);
+    }
+    classesQuery.order = jest.fn().mockResolvedValue({ data: classRows, count: 2, error: null });
+
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({
+      class_id: i % 2 === 0 ? 'c1' : 'c2',
+    }));
+    const page2 = Array.from({ length: 250 }, () => ({ class_id: 'c1' }));
+    const inMock = jest.fn();
+    const rangeMock = jest
+      .fn()
+      .mockResolvedValueOnce({ data: page1, error: null })
+      .mockResolvedValueOnce({ data: page2, error: null });
+    const enrollmentQuery: Record<string, any> = {};
+    enrollmentQuery.select = jest.fn().mockReturnValue(enrollmentQuery);
+    enrollmentQuery.in = inMock.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.eq = jest.fn().mockReturnValue(enrollmentQuery);
+    enrollmentQuery.is = jest.fn().mockReturnValue(enrollmentQuery);
+    enrollmentQuery.order = jest.fn().mockReturnValue(enrollmentQuery);
+    enrollmentQuery.range = rangeMock;
+
+    const supabase = {
+      from: jest.fn((table: string) => (table === 'enrollments' ? enrollmentQuery : classesQuery)),
+    } as any;
+
+    const result = await new ClassRepository(supabase).findAll({ page: 1, pageSize: 20 });
+
+    expect(inMock).toHaveBeenCalledWith('class_id', ['c1', 'c2']);
+    expect(rangeMock).toHaveBeenNthCalledWith(1, 0, 999);
+    expect(rangeMock).toHaveBeenNthCalledWith(2, 1000, 1999);
+    expect(result.data.find((c) => c.id === 'c1')?._count?.enrollments).toBe(750);
+    expect(result.data.find((c) => c.id === 'c2')?._count?.enrollments).toBe(500);
+  });
 });

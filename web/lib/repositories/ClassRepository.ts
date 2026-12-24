@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+import { fetchAllPages } from '@/lib/supabase/paginate';
 import { BaseRepository, type PaginatedResult, type PaginationParams } from './base';
 
 // ============================================
@@ -201,7 +202,7 @@ export class ClassRepository
     );
     const classIds = classesList.map((c) => c.id);
 
-    const [teachersRes, subjectsRes, yearsRes, enrollmentsRes] = await Promise.all([
+    const [teachersRes, subjectsRes, yearsRes, enrollmentRows] = await Promise.all([
       teacherIds.length > 0
         ? this.supabase
             .from('profiles')
@@ -215,12 +216,17 @@ export class ClassRepository
         ? this.supabase.from('academic_years').select('id, name').in('id', academicYearIds)
         : Promise.resolve({ data: [] }),
       classIds.length > 0
-        ? this.supabase
-            .from('enrollments')
-            .select('class_id')
-            .eq('status', 'enrolled')
-            .is('deleted_at', null)
-        : Promise.resolve({ data: [] }),
+        ? fetchAllPages<{ class_id: string | null }>((from, to) =>
+            this.supabase
+              .from('enrollments')
+              .select('class_id')
+              .in('class_id', classIds)
+              .eq('status', 'enrolled')
+              .is('deleted_at', null)
+              .order('id', { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve([]),
     ]);
 
     const teacherMap = new Map((teachersRes.data || []).map((t: any) => [t.id, t]));
@@ -228,7 +234,8 @@ export class ClassRepository
     const yearMap = new Map((yearsRes.data || []).map((y: any) => [y.id, y]));
 
     const countMap = new Map<string, number>();
-    (enrollmentsRes.data || []).forEach((e: any) => {
+    enrollmentRows.forEach((e) => {
+      if (!e.class_id) return;
       countMap.set(e.class_id, (countMap.get(e.class_id) || 0) + 1);
     });
 
