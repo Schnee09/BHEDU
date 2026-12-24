@@ -20,6 +20,7 @@ import {
   BanknotesIcon,
   MegaphoneIcon,
   BookOpenIcon,
+  QuestionMarkCircleIcon,
 } from '@heroicons/react/24/outline';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -269,6 +270,15 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
               actions={quickActions}
             />
           </div>
+
+          <Link
+            href="/dashboard/help"
+            aria-label="Hướng dẫn sử dụng"
+            title="Hướng dẫn sử dụng"
+            className="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all duration-200 border shrink-0 bg-stone-100 dark:bg-[#1C1A16] text-stone-600 dark:text-stone-300 border-stone-200/80 dark:border-stone-800 hover:border-amber-500/30 hover:bg-stone-50 dark:hover:bg-[#25221D] hover:text-amber-600 dark:hover:text-amber-400 hover:shadow-xs"
+          >
+            <QuestionMarkCircleIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+          </Link>
 
           <div className="relative group">
             <button
