@@ -11,6 +11,7 @@ import BankReconciliationPanel from '@/components/finance/BankReconciliationPane
 import FinanceOverviewTab from '@/components/finance/FinanceOverviewTab';
 import FinanceInvoicesTab from '@/components/finance/FinanceInvoicesTab';
 import FinancePaymentsTab from '@/components/finance/FinancePaymentsTab';
+import FinanceReportsTab from '@/components/finance/FinanceReportsTab';
 import VietQrModal, { type CenterBankInfo } from '@/components/finance/VietQrModal';
 import PaymentReceiptModal from '@/components/finance/PaymentReceiptModal';
 import BatchTuitionNoticeModal from '@/components/finance/BatchTuitionNoticeModal';
@@ -57,7 +58,7 @@ function FinanceDashboardContent() {
 
   const [selectedYearOverride, setSelectedYear] = useState('');
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'invoices' | 'payments' | 'reconciliation'
+    'overview' | 'invoices' | 'payments' | 'reconciliation' | 'reports'
   >('overview');
 
   // Invoice filters
@@ -540,6 +541,16 @@ function FinanceDashboardContent() {
           >
             Đối soát ngân hàng
           </button>
+          <button
+            onClick={() => setActiveTab('reports')}
+            className={`whitespace-nowrap shrink-0 pb-3 px-2.5 sm:px-2 font-bold text-xs sm:text-sm uppercase tracking-wider border-b-2 transition-all ${
+              activeTab === 'reports'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-stone-500 hover:text-stone-700'
+            }`}
+          >
+            Báo cáo lớp / GV
+          </button>
         </div>
         <div
           className="pointer-events-none sm:hidden absolute right-0 top-0 bottom-px w-8 bg-gradient-to-l from-stone-50 dark:from-[#0e0c0a] to-transparent"
@@ -598,8 +609,10 @@ function FinanceDashboardContent() {
           onOpenRefund={handleOpenRefund}
           onOpenReceipt={setReceiptPayment}
         />
-      ) : (
+      ) : activeTab === 'reconciliation' ? (
         <BankReconciliationPanel canManage={canManage} />
+      ) : (
+        <FinanceReportsTab academicYearId={selectedYear} />
       )}
 
       {canManage && (
