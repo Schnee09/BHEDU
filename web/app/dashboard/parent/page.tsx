@@ -234,7 +234,7 @@ export default function ParentDashboardPage() {
             </Link>
 
             <Link
-              href={`/dashboard/admin/finance/invoices?student_id=${selectedChild.student_id}`}
+              href={`/dashboard/parent/finance?child_id=${selectedChild.student_id}`}
               className="p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200/60 dark:border-white/5 hover:border-stone-400 transition-all group flex flex-col justify-between gap-3 shadow-2xs"
             >
               <div className="p-2 rounded-xl bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300 w-fit">
