@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { apiSuccess, createApiHandler } from '@/lib/api/apiHandler';
 import { createServiceClient } from '@/lib/supabase/server';
 import { z } from 'zod';
-import { checkRateLimit, getRateLimitIdentifier, rateLimitConfigs } from '@/lib/auth/rateLimit';
+import {
+  checkRateLimitDistributed,
+  getRateLimitIdentifier,
+  rateLimitConfigs,
+} from '@/lib/auth/rateLimit';
 
 const lookupSchema = z.object({
   identifier: z
@@ -19,7 +23,7 @@ export const POST = createApiHandler(
     bodySchema: lookupSchema,
   },
   async ({ body, request }) => {
-    const rateCheck = checkRateLimit(
+    const rateCheck = await checkRateLimitDistributed(
       `identifier-lookup:${getRateLimitIdentifier(request)}`,
       rateLimitConfigs.authStrict
     );

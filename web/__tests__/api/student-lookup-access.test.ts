@@ -3,12 +3,12 @@
  */
 import { POST } from '@/app/api/auth/student-lookup/route';
 import { getAuthContext } from '@/lib/auth/guard';
-import { checkRateLimit } from '@/lib/auth/rateLimit';
+import { checkRateLimitDistributed } from '@/lib/auth/rateLimit';
 import { studentService } from '@/lib/services/studentService';
 
 jest.mock('@/lib/auth/guard', () => ({ getAuthContext: jest.fn() }));
 jest.mock('@/lib/auth/rateLimit', () => ({
-  checkRateLimit: jest.fn(),
+  checkRateLimitDistributed: jest.fn(),
   rateLimitConfigs: { authStrict: { windowMs: 60_000, maxRequests: 5 } },
 }));
 jest.mock('@/lib/services/studentService', () => ({
@@ -37,7 +37,7 @@ describe('POST /api/auth/student-lookup access control', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     authorize();
-    (checkRateLimit as jest.Mock).mockReturnValue({ allowed: true });
+    (checkRateLimitDistributed as jest.Mock).mockResolvedValue({ allowed: true });
     (studentService.getStudentByCode as jest.Mock).mockResolvedValue({
       id: 'student-1',
       full_name: 'Nguyễn Văn A',
@@ -72,12 +72,15 @@ describe('POST /api/auth/student-lookup access control', () => {
   });
 
   it('rate limits lookups by authenticated account', async () => {
-    (checkRateLimit as jest.Mock).mockReturnValue({ allowed: false });
+    (checkRateLimitDistributed as jest.Mock).mockResolvedValue({ allowed: false });
 
     const response = await POST(request());
 
     expect(response.status).toBe(429);
-    expect(checkRateLimit).toHaveBeenCalledWith('student-lookup:user-1', expect.anything());
+    expect(checkRateLimitDistributed).toHaveBeenCalledWith(
+      'student-lookup:user-1',
+      expect.anything()
+    );
     expect(studentService.getStudentByCode).not.toHaveBeenCalled();
   });
 

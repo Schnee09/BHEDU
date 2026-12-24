@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { apiSuccess, createApiHandler } from '@/lib/api/apiHandler';
-import { checkRateLimit, rateLimitConfigs } from '@/lib/auth/rateLimit';
+import { checkRateLimitDistributed, rateLimitConfigs } from '@/lib/auth/rateLimit';
 import { studentLookupSchema } from '@/lib/schemas';
 import { studentService } from '@/lib/services/studentService';
 
@@ -10,7 +10,10 @@ export const POST = createApiHandler(
     bodySchema: studentLookupSchema,
   },
   async ({ body, user }) => {
-    const rateCheck = checkRateLimit(`student-lookup:${user.id}`, rateLimitConfigs.authStrict);
+    const rateCheck = await checkRateLimitDistributed(
+      `student-lookup:${user.id}`,
+      rateLimitConfigs.authStrict
+    );
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { success: false, error: 'Bạn đã tra cứu quá nhiều lần. Vui lòng thử lại sau.' },

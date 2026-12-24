@@ -3,7 +3,7 @@ import { apiSuccess, createApiHandler } from '@/lib/api/apiHandler';
 import { createServiceClient } from '@/lib/supabase/server';
 import { sendEmail } from '@/lib/email/emailService';
 import { z } from 'zod';
-import { checkRateLimit, getRateLimitIdentifier } from '@/lib/auth/rateLimit';
+import { checkRateLimitDistributed, getRateLimitIdentifier } from '@/lib/auth/rateLimit';
 import { getAppBaseUrl } from '@/lib/config/appUrl';
 
 const resetRequestSchema = z.object({
@@ -44,7 +44,7 @@ export const POST = createApiHandler(
     bodySchema: resetRequestSchema,
   },
   async ({ body, request }) => {
-    const rateCheck = checkRateLimit(
+    const rateCheck = await checkRateLimitDistributed(
       `password-reset:${getRateLimitIdentifier(request)}`,
       PASSWORD_RESET_RATE_LIMIT
     );

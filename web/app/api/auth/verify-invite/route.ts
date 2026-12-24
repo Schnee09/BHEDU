@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { checkRateLimit, getRateLimitIdentifier, rateLimitConfigs } from '@/lib/auth/rateLimit';
+import {
+  checkRateLimitDistributed,
+  getRateLimitIdentifier,
+  rateLimitConfigs,
+} from '@/lib/auth/rateLimit';
 
 export async function GET(request: NextRequest) {
   try {
-    const rateCheck = checkRateLimit(
+    const rateCheck = await checkRateLimitDistributed(
       `verify-invite:${getRateLimitIdentifier(request)}`,
       rateLimitConfigs.authStrict
     );
