@@ -24,6 +24,7 @@ interface FinanceInvoicesTabProps {
   onCopyZalo: (invoice: Invoice) => void;
   onOpenQr: (invoice: Invoice) => void;
   onOpenBatchPrint: () => void;
+  onOpenReminder: () => void;
   onOpenPayModal: (invoice: Invoice) => void;
   onCancelInvoice: (invoice: Invoice) => void;
 }
@@ -47,6 +48,7 @@ export default function FinanceInvoicesTab({
   onCopyZalo,
   onOpenQr,
   onOpenBatchPrint,
+  onOpenReminder,
   onOpenPayModal,
   onCancelInvoice,
 }: FinanceInvoicesTabProps) {
@@ -112,6 +114,15 @@ export default function FinanceInvoicesTab({
         >
           In phiếu báo
         </Button>
+
+        {canManage && (
+          <Button
+            onClick={onOpenReminder}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold"
+          >
+            Nhắc qua app
+          </Button>
+        )}
       </Card>
 
       {/* Invoices Table */}

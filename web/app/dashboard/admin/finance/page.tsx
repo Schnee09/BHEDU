@@ -15,6 +15,7 @@ import FinanceReportsTab from '@/components/finance/FinanceReportsTab';
 import VietQrModal, { type CenterBankInfo } from '@/components/finance/VietQrModal';
 import PaymentReceiptModal from '@/components/finance/PaymentReceiptModal';
 import BatchTuitionNoticeModal from '@/components/finance/BatchTuitionNoticeModal';
+import SendTuitionReminderModal from '@/components/finance/SendTuitionReminderModal';
 import { buildZaloTuitionMessage } from '@/lib/finance/tuitionNotice';
 import {
   BulkGenerateInvoicesModal,
@@ -99,6 +100,7 @@ function FinanceDashboardContent() {
   const [qrInvoice, setQrInvoice] = useState<Invoice | null>(null);
   const [receiptPayment, setReceiptPayment] = useState<PaymentRecord | null>(null);
   const [showBatchPrint, setShowBatchPrint] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
 
   // Fetch lookups
   const { data: yearsRes } = useFetch<{ success: boolean; data: AcademicYear[] }>(
@@ -596,6 +598,7 @@ function FinanceDashboardContent() {
           onCopyZalo={handleCopyZaloTuition}
           onOpenQr={setQrInvoice}
           onOpenBatchPrint={() => setShowBatchPrint(true)}
+          onOpenReminder={() => setShowReminderModal(true)}
           onOpenPayModal={handleOpenPayModal}
           onCancelInvoice={handleOpenCancelInvoice}
         />
@@ -703,6 +706,17 @@ function FinanceDashboardContent() {
         search={invoiceSearch}
         bankInfo={bankInfo}
       />
+
+      {canManage && (
+        <SendTuitionReminderModal
+          isOpen={showReminderModal}
+          onClose={() => setShowReminderModal(false)}
+          academicYearId={selectedYear}
+          classId={selectedClass}
+          classNameLabel={classes.find((c) => c.id === selectedClass)?.name}
+          month={selectedMonth}
+        />
+      )}
     </div>
   );
 }
