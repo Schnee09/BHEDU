@@ -65,6 +65,7 @@ async function fetchStudentWithClient(
       account: null,
       invoices: [],
       payments: [],
+      parentLinks: [],
       error: pErr?.message,
     };
   }
@@ -81,6 +82,7 @@ async function fetchStudentWithClient(
       account: null,
       invoices: [],
       payments: [],
+      parentLinks: [],
       canViewFinance: false,
     };
   }
@@ -94,6 +96,7 @@ async function fetchStudentWithClient(
     { data: account },
     { data: invoices },
     { data: payments },
+    { data: parentLinks },
   ] = await Promise.all([
     supabase
       .from('enrollments')
@@ -130,11 +133,12 @@ async function fetchStudentWithClient(
       ? supabase
           .from('invoices')
           .select(
-            'id, invoice_number, status, total_amount, paid_amount, issue_date, due_date, notes'
+            'id, invoice_number, status, total_amount, paid_amount, issue_date, due_date, notes, class_id, classes(name)'
           )
           .eq('student_id', realId)
+          .neq('status', 'cancelled')
           .order('issue_date', { ascending: false })
-          .limit(10)
+          .limit(50)
       : Promise.resolve({ data: [] }),
     canViewFinance
       ? supabase
@@ -144,6 +148,13 @@ async function fetchStudentWithClient(
           .order('payment_date', { ascending: false })
           .limit(10)
       : Promise.resolve({ data: [] }),
+    supabase
+      .from('parent_student_links')
+      .select(
+        'id, relationship, status, parent:profiles!parent_student_links_parent_id_fkey(id, full_name, phone, email)'
+      )
+      .eq('student_id', realId)
+      .eq('status', 'approved'),
   ]);
 
   return {
@@ -154,6 +165,7 @@ async function fetchStudentWithClient(
     account: (account ?? null) as unknown,
     invoices: (invoices as unknown[]) ?? [],
     payments: (payments as unknown[]) ?? [],
+    parentLinks: (parentLinks as unknown[]) ?? [],
     canViewFinance,
   };
 }
@@ -166,11 +178,20 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
 
   const role = viewerRole as UserRole;
 
-  const { profile, enrollments, attendance, grades, account, invoices, payments, canViewFinance } =
-    await fetchStudentWithClient(dataClient, id, {
-      id: viewerProfileId,
-      role,
-    });
+  const {
+    profile,
+    enrollments,
+    attendance,
+    grades,
+    account,
+    invoices,
+    payments,
+    parentLinks,
+    canViewFinance,
+  } = await fetchStudentWithClient(dataClient, id, {
+    id: viewerProfileId,
+    role,
+  });
 
   if (!profile) return notFound();
 
@@ -196,6 +217,18 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
     issue_date: string | null;
     due_date: string | null;
     notes?: string | null;
+    class_id?: string | null;
+    classes?: { name?: string | null } | Array<{ name?: string | null }> | null;
+  };
+
+  type ApprovedParentLinkRow = {
+    id: string;
+    relationship: string | null;
+    status: string;
+    parent?:
+      | { id: string; full_name: string | null; phone: string | null; email: string | null }
+      | Array<{ id: string; full_name: string | null; phone: string | null; email: string | null }>
+      | null;
   };
 
   type PaymentRow = {
@@ -208,7 +241,55 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
 
   const accountInfo = account as StudentAccount;
   const invoiceRows = (invoices || []) as InvoiceRow[];
+  const approvedParentLinks = (parentLinks || []) as ApprovedParentLinkRow[];
   void (payments as PaymentRow[]);
+
+  const getInvoiceClassName = (inv: InvoiceRow): string | null => {
+    if (!inv.classes) return null;
+    return Array.isArray(inv.classes) ? inv.classes[0]?.name || null : inv.classes.name || null;
+  };
+
+  const computedTotalInvoiced =
+    invoiceRows.length > 0
+      ? invoiceRows.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0)
+      : Number(accountInfo?.total_fees ?? 0);
+  const computedTotalPaid =
+    invoiceRows.length > 0
+      ? invoiceRows.reduce((sum, inv) => sum + Number(inv.paid_amount || 0), 0)
+      : Number(accountInfo?.total_paid ?? 0);
+  const computedTotalDebt =
+    invoiceRows.length > 0
+      ? invoiceRows.reduce(
+          (sum, inv) =>
+            sum + Math.max(0, Number(inv.total_amount || 0) - Number(inv.paid_amount || 0)),
+          0
+        )
+      : Number(accountInfo?.balance ?? 0);
+
+  const classTuitionMap = new Map<
+    string,
+    { className: string; invoiced: number; paid: number; debt: number; count: number }
+  >();
+  for (const inv of invoiceRows) {
+    const className = getInvoiceClassName(inv) || 'Chưa gắn lớp';
+    const key = inv.class_id || className;
+    const prev = classTuitionMap.get(key) || {
+      className,
+      invoiced: 0,
+      paid: 0,
+      debt: 0,
+      count: 0,
+    };
+    const total = Number(inv.total_amount || 0);
+    const paid = Number(inv.paid_amount || 0);
+    prev.invoiced += total;
+    prev.paid += paid;
+    prev.debt += Math.max(0, total - paid);
+    prev.count += 1;
+    classTuitionMap.set(key, prev);
+  }
+  const classTuitionBreakdown = Array.from(classTuitionMap.values());
+  const canManageParentLinks = ['super_admin', 'admin', 'owner', 'staff'].includes(role);
 
   // Calculate statistics
   const attendanceStats = {
@@ -564,12 +645,66 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* 1. Guardians Section */}
       <section className="space-y-3">
-        <h3 className="text-sm font-black text-stone-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-          <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-            <Icons.Users className="w-4 h-4" />
-          </span>
-          Thông tin Phụ huynh liên kết
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-black text-stone-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Icons.Users className="w-4 h-4" />
+            </span>
+            Tài khoản Phụ huynh đã liên kết ({approvedParentLinks.length})
+          </h3>
+          {canManageParentLinks && (
+            <Link
+              href="/dashboard/admin/parent-links"
+              className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors"
+            >
+              Quản lý liên kết PH →
+            </Link>
+          )}
+        </div>
+
+        {approvedParentLinks.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {approvedParentLinks.map((link) => {
+              const parentObj = Array.isArray(link.parent) ? link.parent[0] : link.parent;
+              return (
+                <div
+                  key={link.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-emerald-200/70 dark:border-emerald-900/40 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-stone-900 dark:text-white truncate">
+                      {parentObj?.full_name || 'Phụ huynh'}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 mt-0.5">
+                      {parentObj?.phone && (
+                        <a
+                          href={`tel:${parentObj.phone}`}
+                          className="font-mono font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                        >
+                          {parentObj.phone}
+                        </a>
+                      )}
+                      {parentObj?.email && (
+                        <span className="truncate max-w-[200px]">{parentObj.email}</span>
+                      )}
+                    </div>
+                  </div>
+                  <Badge variant="success" className="text-[10px] font-black uppercase shrink-0">
+                    Đã kết nối
+                  </Badge>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+            <span>
+              Học sinh này <strong>chưa có tài khoản phụ huynh liên kết</strong>. Lễ tân nên bổ sung
+              SĐT phụ huynh để mở cổng theo dõi & đóng học phí VietQR.
+            </span>
+          </div>
+        )}
+
         <GuardianManagement studentId={id} />
       </section>
 
@@ -592,7 +727,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                 Tổng học phí phát sinh
               </span>
               <p className="text-xl font-black text-stone-900 dark:text-white font-mono">
-                ₫{(accountInfo?.total_fees ?? 0).toLocaleString('vi-VN')}
+                {computedTotalInvoiced.toLocaleString('vi-VN')} đ
               </p>
             </div>
 
@@ -601,19 +736,56 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                 Đã thanh toán
               </span>
               <p className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                ₫{(accountInfo?.total_paid ?? 0).toLocaleString('vi-VN')}
+                {computedTotalPaid.toLocaleString('vi-VN')} đ
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-white/10 space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500">
-                Số dư / Còn phải thu
+                Còn cần đóng
               </span>
               <p className="text-xl font-black text-rose-600 dark:text-rose-400 font-mono">
-                ₫{(accountInfo?.balance ?? 0).toLocaleString('vi-VN')}
+                {computedTotalDebt.toLocaleString('vi-VN')} đ
               </p>
             </div>
           </div>
+
+          {/* Per-Class Breakdown for multi-class students */}
+          {classTuitionBreakdown.length > 1 && (
+            <div className="rounded-2xl border border-stone-200/80 dark:border-white/10 bg-stone-50/70 dark:bg-stone-900/60 p-4 space-y-2.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+                Công nợ tách theo từng lớp ({classTuitionBreakdown.length} lớp)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {classTuitionBreakdown.map((cls) => (
+                  <div
+                    key={cls.className}
+                    className="rounded-xl bg-white dark:bg-stone-900 border border-stone-200/70 dark:border-stone-800 p-3 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <p className="font-extrabold text-stone-900 dark:text-white">
+                        Lớp {cls.className}
+                      </p>
+                      <p className="text-[11px] text-stone-500">{cls.count} hóa đơn</p>
+                    </div>
+                    <div className="text-right">
+                      <p
+                        className={cn(
+                          'font-black font-mono',
+                          cls.debt > 0 ? 'text-rose-600' : 'text-emerald-600'
+                        )}
+                      >
+                        {cls.debt > 0 ? `Nợ ${cls.debt.toLocaleString('vi-VN')} đ` : 'Đã đóng đủ'}
+                      </p>
+                      <p className="text-[10px] text-stone-400 font-mono">
+                        Đã thu: {cls.paid.toLocaleString('vi-VN')} đ
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Invoices Table */}
           {invoiceRows.length > 0 ? (
@@ -623,15 +795,23 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               </div>
               <div className="divide-y divide-stone-100 dark:divide-white/5 text-xs">
                 {invoiceRows.map((inv) => {
+                  const className = getInvoiceClassName(inv);
                   return (
                     <div
                       key={inv.id}
                       className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-stone-50/50 dark:hover:bg-white/5 transition-colors"
                     >
                       <div className="space-y-0.5">
-                        <span className="font-bold font-mono text-sm text-stone-900 dark:text-white">
-                          {inv.invoice_number || `HD-${inv.id.slice(0, 8).toUpperCase()}`}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold font-mono text-sm text-stone-900 dark:text-white">
+                            {inv.invoice_number || `HD-${inv.id.slice(0, 8).toUpperCase()}`}
+                          </span>
+                          {className && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                              Lớp {className}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-stone-400 flex items-center gap-3">
                           <span>
                             Ngày lập:{' '}
@@ -704,7 +884,13 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
             <span>Danh sách học sinh</span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/dashboard/students/${studentId}/monthly-report`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors"
+            >
+              <span>Phiếu liên lạc tháng</span>
+            </Link>
             <StudentActions studentId={studentId} studentName={profile.full_name} />
           </div>
         </div>
