@@ -523,7 +523,7 @@ function AttendanceMarkingPageContent() {
           {/* Row 2: Live Summary Stats Pill Bar (Compact & Mobile-friendly) */}
           {summary && (
             <div className="relative">
-              <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 pt-1 pr-6 sm:pr-0 border-t border-stone-100 dark:border-white/5 text-xs font-black no-scrollbar [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1 pt-1.5 border-t border-stone-100 dark:border-white/5 text-xs font-black">
                 <div className="px-2.5 py-1 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
                   <UserGroupIcon className="w-3.5 h-3.5 text-stone-500" />
                   <span>
@@ -584,15 +584,11 @@ function AttendanceMarkingPageContent() {
                     </span>
                   </div>
                 )}
-                <div className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/30 flex items-center gap-1.5 shrink-0 ml-auto whitespace-nowrap">
+                <div className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/30 flex items-center gap-1.5 shrink-0 sm:ml-auto whitespace-nowrap">
                   <ChartBarIcon className="w-3.5 h-3.5 text-blue-600" />
                   <span>{summary.attendanceRate}%</span>
                 </div>
               </div>
-              <div
-                className="pointer-events-none sm:hidden absolute right-0 top-1 bottom-1 w-6 bg-gradient-to-l from-white dark:from-stone-900 to-transparent"
-                aria-hidden="true"
-              />
             </div>
           )}
         </div>

@@ -408,8 +408,8 @@ function FinanceDashboardContent() {
   return (
     <div className="p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="space-y-1.5 sm:space-y-2 min-w-0">
+      <div className="flex flex-col gap-4">
+        <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 bg-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-600/20">
               <Icons.Finance className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
@@ -418,9 +418,9 @@ function FinanceDashboardContent() {
               Quản lý Tài chính & Học phí
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-stone-500 max-w-2xl">
-            Trung tâm BHEDU: Quản lý học phí học sinh, tự động phát hành hóa đơn hàng tháng và quản
-            lý dòng tiền.
+          <p className="text-xs sm:text-sm text-stone-500 max-w-3xl">
+            Trung tâm Giáo dục Bùi Hoàng: Quản lý học phí học sinh, phát hành hóa đơn hằng tháng,
+            đối soát sao kê và báo cáo công nợ.
           </p>
         </div>
 
@@ -519,7 +519,7 @@ function FinanceDashboardContent() {
                 : 'border-transparent text-stone-500 hover:text-stone-700'
             }`}
           >
-            Danh sách hóa đơn
+            Hóa đơn
           </button>
           <button
             onClick={() => setActiveTab('payments')}
@@ -529,7 +529,7 @@ function FinanceDashboardContent() {
                 : 'border-transparent text-stone-500 hover:text-stone-700'
             }`}
           >
-            Phiếu thu & hoàn tiền
+            Phiếu thu
           </button>
           <button
             onClick={() => setActiveTab('reconciliation')}
@@ -539,7 +539,7 @@ function FinanceDashboardContent() {
                 : 'border-transparent text-stone-500 hover:text-stone-700'
             }`}
           >
-            Đối soát ngân hàng
+            Đối soát
           </button>
           <button
             onClick={() => setActiveTab('reports')}

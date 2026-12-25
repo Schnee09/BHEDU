@@ -217,14 +217,14 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
               />
             </div>
             <div className="flex flex-col min-w-0">
-              <h1 className="!text-base sm:!text-lg md:!text-xl !leading-tight font-bold tracking-tight flex items-center gap-1.5">
+              <span className="!text-base sm:!text-lg md:!text-xl !leading-tight font-bold tracking-tight flex items-center gap-1.5">
                 <span className="text-stone-900 dark:text-stone-100 font-serif italic whitespace-nowrap transition-colors group-hover:text-amber-600">
                   {portalTitle.main}
                 </span>
                 <span className="hidden md:inline-flex text-amber-600 dark:text-amber-500 bg-amber-500/10 px-2 py-1 rounded-xl text-[10px] border border-amber-500/20 font-black tracking-wider uppercase shadow-xs shrink-0">
                   {portalTitle.sub}
                 </span>
-              </h1>
+              </span>
             </div>
           </Link>
         </div>

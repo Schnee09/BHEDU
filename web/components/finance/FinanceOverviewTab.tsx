@@ -48,44 +48,44 @@ export default function FinanceOverviewTab({
       />
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-        <Card className="glass-crystal rounded-3xl p-6 border-l-4 border-l-blue-500">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+        <Card className="glass-crystal rounded-3xl p-5 border-l-4 border-l-blue-500 min-w-0">
           <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest mb-1">
             Tổng phát hành
           </p>
-          <p className="text-3xl font-black tracking-tight text-stone-900 dark:text-white">
-            ₫{stats.totalInvoiced.toLocaleString('vi-VN')}
+          <p className="text-xl sm:text-2xl font-black tracking-tight tabular-nums whitespace-nowrap text-stone-900 dark:text-white">
+            {stats.totalInvoiced.toLocaleString('vi-VN')} đ
           </p>
           <p className="text-xs text-stone-400 mt-2 font-medium">Hóa đơn đã tạo trong năm học</p>
         </Card>
 
-        <Card className="glass-crystal rounded-3xl p-6 border-l-4 border-l-green-500">
+        <Card className="glass-crystal rounded-3xl p-5 border-l-4 border-l-green-500 min-w-0">
           <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest mb-1">
             Tổng thu thực tế
           </p>
-          <p className="text-3xl font-black tracking-tight text-green-600 dark:text-green-400">
-            ₫{stats.totalPaid.toLocaleString('vi-VN')}
+          <p className="text-xl sm:text-2xl font-black tracking-tight tabular-nums whitespace-nowrap text-green-600 dark:text-green-400">
+            {stats.totalPaid.toLocaleString('vi-VN')} đ
           </p>
           <p className="text-xs text-stone-400 mt-2 font-medium">Doanh thu thực tế đã hoàn thành</p>
         </Card>
 
-        <Card className="glass-crystal rounded-3xl p-6 border-l-4 border-l-red-500">
+        <Card className="glass-crystal rounded-3xl p-5 border-l-4 border-l-red-500 min-w-0">
           <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest mb-1">
             Công nợ (Còn nợ)
           </p>
-          <p className="text-3xl font-black tracking-tight text-red-600 dark:text-red-400">
-            ₫{stats.totalDebt.toLocaleString('vi-VN')}
+          <p className="text-xl sm:text-2xl font-black tracking-tight tabular-nums whitespace-nowrap text-red-600 dark:text-red-400">
+            {stats.totalDebt.toLocaleString('vi-VN')} đ
           </p>
           <p className="text-xs text-stone-400 mt-2 font-medium">
             Số tiền học sinh còn nợ trung tâm
           </p>
         </Card>
 
-        <Card className="glass-crystal rounded-3xl p-6 border-l-4 border-l-amber-500">
+        <Card className="glass-crystal rounded-3xl p-5 border-l-4 border-l-amber-500 min-w-0">
           <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest mb-1">
             Tỷ lệ thanh toán
           </p>
-          <p className="text-3xl font-black tracking-tight text-amber-600 dark:text-amber-400">
+          <p className="text-xl sm:text-2xl font-black tracking-tight tabular-nums whitespace-nowrap text-amber-600 dark:text-amber-400">
             {stats.paymentRate}%
           </p>
           <div className="w-full bg-stone-200 dark:bg-stone-800 h-1.5 rounded-full mt-3 overflow-hidden">
