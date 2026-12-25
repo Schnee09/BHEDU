@@ -72,7 +72,7 @@ export const GET = createGetHandler(
           invoice_items (
             id,
             description,
-            amount
+            total_price
           )
         `
         )
@@ -111,7 +111,7 @@ export const GET = createGetHandler(
         ? inv.invoice_items.map((item: any) => ({
             id: item.id,
             description: item.description,
-            amount: Number(item.amount || 0),
+            amount: Number(item.total_price ?? item.amount ?? 0),
           }))
         : [],
     }));

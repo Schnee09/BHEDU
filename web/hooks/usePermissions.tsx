@@ -7,9 +7,51 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useProfile } from '@/hooks/useProfile';
-import { createClient } from '@/lib/supabase/client';
 import { getFlattenedPermissions, hasPermission, isAtLeast } from '@/lib/auth/core';
 import type { UserRole, PermissionCode } from '@/lib/auth/core';
+
+interface CachedPermissionOverrides {
+  granted: Set<PermissionCode>;
+  denied: Set<PermissionCode>;
+}
+
+const permissionCache = new Map<string, CachedPermissionOverrides>();
+const permissionInFlight = new Map<string, Promise<CachedPermissionOverrides>>();
+
+export function clearPermissionsCache() {
+  permissionCache.clear();
+  permissionInFlight.clear();
+}
+
+async function loadPermissionOverrides(cacheKey: string): Promise<CachedPermissionOverrides> {
+  const cached = permissionCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existingPromise = permissionInFlight.get(cacheKey);
+  if (existingPromise) return existingPromise;
+
+  const promise = (async () => {
+    const res = await fetch('/api/auth/permissions', { credentials: 'same-origin' });
+    if (!res.ok) {
+      throw new Error(`Permissions request failed (${res.status})`);
+    }
+    const json = await res.json();
+    const payload = json?.data ?? json ?? {};
+    const result: CachedPermissionOverrides = {
+      granted: new Set<PermissionCode>(Array.isArray(payload.granted) ? payload.granted : []),
+      denied: new Set<PermissionCode>(Array.isArray(payload.denied) ? payload.denied : []),
+    };
+    permissionCache.set(cacheKey, result);
+    return result;
+  })();
+
+  permissionInFlight.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    permissionInFlight.delete(cacheKey);
+  }
+}
 
 // ============================================
 // TYPES
@@ -30,21 +72,6 @@ export interface PermissionsState {
 // HOOK
 // ============================================
 
-interface RoleOverrideRow {
-  permission_code: string;
-  is_denied: boolean;
-}
-
-interface RolePermissionRow {
-  permission_code: string;
-}
-
-interface PermissionRow {
-  permission_code: string;
-  is_denied: boolean;
-  expires_at: string | null;
-}
-
 export function usePermissions() {
   const { profile, loading: profileLoading } = useProfile();
   const profileId = profile?.id;
@@ -54,86 +81,47 @@ export function usePermissions() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch database role defaults, role overrides, and user-level overrides.
+  // Fetch database role defaults, role overrides, and user-level overrides via deduplicated API.
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchPermissions() {
-      if (!profileId) {
-        setLoading(false);
+      if (!profileId || !role) {
+        if (!cancelled) setLoading(false);
         return;
       }
 
       // super_admin has every permission, so no database fetch is needed.
       if (role === 'super_admin') {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
         return;
       }
 
       try {
-        const supabase = createClient();
-
-        // Fetch all database permission layers in parallel.
-        const [roleDefaultsRes, roleOverridesRes, userRes] = await Promise.all([
-          supabase.from('role_permissions').select('permission_code').eq('role', role),
-          supabase
-            .from('role_permission_overrides')
-            .select('permission_code, is_denied')
-            .eq('role', role),
-          supabase
-            .from('user_permissions')
-            .select('permission_code, is_denied, expires_at')
-            .eq('user_id', profileId),
-        ]);
-
-        const now = new Date();
-        const granted = new Set<PermissionCode>();
-        const denied = new Set<PermissionCode>();
-
-        // Layer 1: database defaults assigned to the role.
-        const roleDefaultRows = (roleDefaultsRes.data || []) as RolePermissionRow[];
-        for (const row of roleDefaultRows) {
-          granted.add(row.permission_code as PermissionCode);
+        const cacheKey = `${profileId}:${role}`;
+        const { granted, denied } = await loadPermissionOverrides(cacheKey);
+        if (!cancelled) {
+          setCustomPermissions(granted);
+          setDeniedPermissions(denied);
+          setError(null);
         }
-
-        // Layer 2: role-level overrides.
-        const roleRows = (roleOverridesRes.data || []) as RoleOverrideRow[];
-        for (const row of roleRows) {
-          const code = row.permission_code as PermissionCode;
-          if (row.is_denied) {
-            denied.add(code);
-          } else {
-            granted.add(code);
-          }
-        }
-
-        // Layer 3: user-level overrides have the highest priority.
-        const userRows = (userRes.data || []) as unknown as PermissionRow[];
-        const validUserRows = userRows.filter((p) => !p.expires_at || new Date(p.expires_at) > now);
-
-        for (const row of validUserRows) {
-          const code = row.permission_code as PermissionCode;
-          if (row.is_denied) {
-            denied.add(code);
-            granted.delete(code);
-          } else {
-            granted.add(code);
-            denied.delete(code);
-          }
-        }
-
-        setCustomPermissions(granted);
-        setDeniedPermissions(denied);
-        setError(null);
       } catch (err) {
         console.warn('[usePermissions] Error fetching custom permissions:', err);
-        setError('Không thể tải quyền tùy chỉnh. Hệ thống đang sử dụng quyền mặc định.');
+        if (!cancelled) {
+          setError('Không thể tải quyền tùy chỉnh. Hệ thống đang sử dụng quyền mặc định.');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     if (!profileLoading) {
       fetchPermissions();
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [profileId, role, profileLoading]);
 
   // Compute all permissions (code defaults + role DB overrides + user DB overrides)
