@@ -177,13 +177,22 @@ export default function ParentDashboardPage() {
               </div>
             </div>
 
-            <Link
-              href={`/dashboard/students/${selectedChild.student_id}`}
-              className="inline-flex items-center gap-1 px-3 py-1.5 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 font-bold text-xs rounded-xl transition-all"
-            >
-              <span>Xem hồ sơ chi tiết</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/dashboard/students/${selectedChild.student_id}/monthly-report`}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 font-bold text-xs rounded-xl transition-all"
+              >
+                <span>Phiếu liên lạc tháng</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                href={`/dashboard/students/${selectedChild.student_id}`}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 font-bold text-xs rounded-xl transition-all"
+              >
+                <span>Xem hồ sơ chi tiết</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
 
           {/* Quick Hub Tiles */}
