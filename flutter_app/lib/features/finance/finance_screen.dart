@@ -9,6 +9,7 @@ import '../../core/utils/vietqr.dart';
 import '../../data/models/finance_models.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../shared/providers/auth_provider.dart';
+import 'admin_finance_screen.dart';
 
 final financeRepoProvider = Provider((ref) => FinanceRepository());
 
@@ -59,6 +60,9 @@ class FinanceScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(authNotifierProvider).value;
+    if (profile?.isManagement == true) {
+      return const AdminFinanceScreen();
+    }
     final childrenAsync = ref.watch(parentChildrenProvider);
     final activeStudentId = ref.watch(activeFinanceStudentIdProvider);
     final invoicesAsync = ref.watch(studentInvoicesProvider);
