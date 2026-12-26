@@ -58,11 +58,11 @@ export const ROLE_GUIDES: Record<GuideRoleKey, RoleGuide> = {
       'Theo dõi doanh thu, công nợ học phí, cấu hình thông tin ngân hàng VietQR, quản lý tài khoản và kiểm tra nhật ký hệ thống.',
     steps: [
       {
-        title: 'Cấu hình thông tin trung tâm & tài khoản VietQR',
+        title: 'Cấu hình tài khoản ngân hàng VietQR',
         description:
-          'Điền Tên trung tâm, Tên ngân hàng, Số tài khoản và Chủ tài khoản để hệ thống tự sinh mã VietQR chính xác trên hóa đơn và cổng phụ huynh.',
-        href: '/dashboard/settings',
-        actionLabel: 'Mở Cài đặt',
+          'Bấm nút Cài đặt VietQR ngay trên trang Tài chính để điền Tên ngân hàng, Số tài khoản và Chủ tài khoản. Hệ thống sẽ tự sinh mã VietQR trên hóa đơn, phiếu báo và cổng phụ huynh.',
+        href: '/dashboard/admin/finance',
+        actionLabel: 'Mở Tài chính',
         tip: 'Sau khi lưu, hãy mở thử 1 hóa đơn chưa đóng và quét mã bằng app ngân hàng để kiểm tra.',
       },
       {

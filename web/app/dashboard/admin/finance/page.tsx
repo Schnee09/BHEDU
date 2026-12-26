@@ -16,6 +16,7 @@ import VietQrModal, { type CenterBankInfo } from '@/components/finance/VietQrMod
 import PaymentReceiptModal from '@/components/finance/PaymentReceiptModal';
 import BatchTuitionNoticeModal from '@/components/finance/BatchTuitionNoticeModal';
 import SendTuitionReminderModal from '@/components/finance/SendTuitionReminderModal';
+import BankSettingsModal from '@/components/finance/BankSettingsModal';
 import { buildZaloTuitionMessage } from '@/lib/finance/tuitionNotice';
 import {
   BulkGenerateInvoicesModal,
@@ -101,6 +102,7 @@ function FinanceDashboardContent() {
   const [receiptPayment, setReceiptPayment] = useState<PaymentRecord | null>(null);
   const [showBatchPrint, setShowBatchPrint] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
+  const [showBankSettings, setShowBankSettings] = useState(false);
 
   // Fetch lookups
   const { data: yearsRes } = useFetch<{ success: boolean; data: AcademicYear[] }>(
@@ -113,7 +115,7 @@ function FinanceDashboardContent() {
     success: boolean;
     data: PaymentMethodOption[];
   }>('/api/admin/finance/payment-methods');
-  const { data: settingsRes } = useFetch<{
+  const { data: settingsRes, refetch: refetchSettings } = useFetch<{
     success?: boolean;
     settings?: Record<string, string>;
     data?: Array<{ key: string; value: string }>;
@@ -474,6 +476,15 @@ function FinanceDashboardContent() {
                   Học phí theo lớp
                 </Button>
               </a>
+
+              <Button
+                onClick={() => setShowBankSettings(true)}
+                variant="outline"
+                className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Icons.Settings className="w-4 h-4 shrink-0" />
+                Cài đặt VietQR
+              </Button>
             </>
           )}
         </div>
@@ -715,6 +726,17 @@ function FinanceDashboardContent() {
           classId={selectedClass}
           classNameLabel={classes.find((c) => c.id === selectedClass)?.name}
           month={selectedMonth}
+        />
+      )}
+
+      {canManage && (
+        <BankSettingsModal
+          isOpen={showBankSettings}
+          initialBankInfo={bankInfo}
+          onClose={() => setShowBankSettings(false)}
+          onSaved={() => {
+            refetchSettings();
+          }}
         />
       )}
     </div>
