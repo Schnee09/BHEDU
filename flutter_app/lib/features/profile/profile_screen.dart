@@ -64,18 +64,7 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   String _getRoleLabel(UserRole? role) {
-    switch (role) {
-      case UserRole.admin:
-        return 'Quản trị viên';
-      case UserRole.staff:
-        return 'Nhân viên';
-      case UserRole.teacher:
-        return 'Giáo viên';
-      case UserRole.student:
-        return 'Học sinh';
-      case null:
-        return '-';
-    }
+    return role?.labelVi ?? '-';
   }
 }
 
@@ -146,12 +135,17 @@ class _ProfileHeader extends StatelessWidget {
 
   Color _getRoleColor(UserRole? role) {
     switch (role) {
+      case UserRole.superAdmin:
+      case UserRole.owner:
       case UserRole.admin:
         return AppColors.admin;
       case UserRole.staff:
         return AppColors.staff;
       case UserRole.teacher:
+      case UserRole.tutor:
         return AppColors.teacher;
+      case UserRole.parent:
+        return AppColors.warning;
       case UserRole.student:
         return AppColors.student;
       case null:
@@ -161,12 +155,20 @@ class _ProfileHeader extends StatelessWidget {
 
   String _getRoleEmoji(UserRole? role) {
     switch (role) {
+      case UserRole.superAdmin:
+        return '🛡️ Quản trị hệ thống';
+      case UserRole.owner:
+        return '🏛️ Chủ trung tâm';
       case UserRole.admin:
         return '👑 Quản trị viên';
       case UserRole.staff:
-        return '👔 Nhân viên';
+        return '👔 Lễ tân / Nhân sự';
       case UserRole.teacher:
         return '👨‍🏫 Giáo viên';
+      case UserRole.tutor:
+        return '📘 Gia sư / Học kèm';
+      case UserRole.parent:
+        return '👨‍👩‍👧 Phụ huynh';
       case UserRole.student:
         return '👨‍🎓 Học sinh';
       case null:

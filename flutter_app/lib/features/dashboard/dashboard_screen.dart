@@ -308,27 +308,37 @@ class _QuickActionsGrid extends StatelessWidget {
     void nav(String path) => context.push(path);
 
     switch (role) {
+      case UserRole.superAdmin:
+      case UserRole.owner:
       case UserRole.admin:
       case UserRole.staff:
         return [
-          _QuickAction(Icons.person_add, 'Thêm học sinh', AppColors.success, () {}),
-          _QuickAction(Icons.how_to_reg, 'Điểm danh', AppColors.info, () => nav('/attendance')),
+          _QuickAction(Icons.people, 'Học sinh', AppColors.success, () => nav('/students')),
+          _QuickAction(Icons.account_balance_wallet, 'Học phí', AppColors.warning, () => nav('/finance')),
           _QuickAction(Icons.assessment, 'Báo cáo', AppColors.primary, () => nav('/reports')),
-          _QuickAction(Icons.calendar_month, 'Lịch', AppColors.warning, () => nav('/calendar')),
+          _QuickAction(Icons.calendar_month, 'Lịch học', AppColors.info, () => nav('/calendar')),
         ];
       case UserRole.teacher:
+      case UserRole.tutor:
         return [
           _QuickAction(Icons.how_to_reg, 'Điểm danh', AppColors.info, () => nav('/attendance')),
           _QuickAction(Icons.grade, 'Nhập điểm', AppColors.primary, () => nav('/classes')),
           _QuickAction(Icons.calendar_month, 'Lịch dạy', AppColors.success, () => nav('/calendar')),
           _QuickAction(Icons.qr_code_scanner, 'Quét QR', AppColors.warning, () => nav('/qr-scanner')),
         ];
+      case UserRole.parent:
+        return [
+          _QuickAction(Icons.account_balance_wallet, 'Học phí & QR', AppColors.warning, () => nav('/finance')),
+          _QuickAction(Icons.calendar_today, 'Lịch học', AppColors.info, () => nav('/timetable')),
+          _QuickAction(Icons.notifications, 'Thông báo', AppColors.primary, () => nav('/notifications')),
+          _QuickAction(Icons.person, 'Tài khoản', AppColors.success, () => nav('/profile')),
+        ];
       case UserRole.student:
         return [
           _QuickAction(Icons.grade, 'Xem điểm', AppColors.primary, () => nav('/grades')),
           _QuickAction(Icons.calendar_today, 'Lịch học', AppColors.info, () => nav('/timetable')),
+          _QuickAction(Icons.notifications, 'Thông báo', AppColors.warning, () => nav('/notifications')),
           _QuickAction(Icons.person, 'Hồ sơ', AppColors.success, () => nav('/profile')),
-          _QuickAction(Icons.payment, 'Tài chính', AppColors.warning, () => nav('/finance')), 
         ];
     }
   }

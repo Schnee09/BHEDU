@@ -1,19 +1,33 @@
 /// Application-wide constants
 library;
 
-/// User role enum matching web application
+/// User role enum matching web application (8 roles)
 enum UserRole {
-  admin('admin'),
-  staff('staff'),
-  teacher('teacher'),
-  student('student');
-  
-  const UserRole(this.value);
+  superAdmin('super_admin', 'Quản trị hệ thống'),
+  owner('owner', 'Chủ trung tâm'),
+  admin('admin', 'Quản trị viên'),
+  staff('staff', 'Lễ tân / Nhân sự'),
+  teacher('teacher', 'Giáo viên'),
+  tutor('tutor', 'Gia sư / Học kèm'),
+  parent('parent', 'Phụ huynh'),
+  student('student', 'Học sinh');
+
+  const UserRole(this.value, this.labelVi);
   final String value;
-  
+  final String labelVi;
+
+  bool get isManagement =>
+      this == UserRole.superAdmin ||
+      this == UserRole.owner ||
+      this == UserRole.admin ||
+      this == UserRole.staff;
+
+  bool get isTeaching => this == UserRole.teacher || this == UserRole.tutor;
+
   static UserRole fromString(String role) {
+    final normalized = role.toLowerCase().trim();
     return UserRole.values.firstWhere(
-      (r) => r.value == role.toLowerCase(),
+      (r) => r.value == normalized,
       orElse: () => UserRole.student,
     );
   }
@@ -82,7 +96,11 @@ enum StudentStatus {
 /// API constants
 class ApiConstants {
   ApiConstants._();
-  
+
+  static const String webBaseUrl = String.fromEnvironment(
+    'BHEDU_WEB_URL',
+    defaultValue: 'https://bhedu.vercel.app',
+  );
   static const int pageSize = 25;
   static const int maxRetries = 3;
   static const Duration timeout = Duration(seconds: 30);

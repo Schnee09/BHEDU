@@ -95,7 +95,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   Text(
-                    'School Management System',
+                    'Trung tâm Giáo dục Bùi Hoàng',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: AppColors.textSecondary,
@@ -103,23 +103,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 48),
 
-                  // Email Field
+                  // Identifier Field (Email, Phone, or Student Code)
                   TextFormField(
                     controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
+                    keyboardType: TextInputType.text,
                     textInputAction: TextInputAction.next,
                     style: const TextStyle(color: AppColors.textPrimary),
                     decoration: const InputDecoration(
-                      labelText: 'Email',
-                      hintText: 'Enter your email',
-                      prefixIcon: Icon(Icons.email_outlined, color: AppColors.textMuted),
+                      labelText: 'Email, SĐT hoặc Mã học sinh',
+                      hintText: 'VD: 0901234567 hoặc HS20260124',
+                      prefixIcon: Icon(Icons.person_outline, color: AppColors.textMuted),
                     ),
                     validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter your email';
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Vui lòng nhập Email, SĐT hoặc Mã học sinh';
                       }
-                      if (!value.contains('@')) {
-                        return 'Please enter a valid email';
+                      if (value.trim().length < 3) {
+                        return 'Thông tin đăng nhập quá ngắn';
                       }
                       return null;
                     },
@@ -133,8 +133,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textInputAction: TextInputAction.done,
                     style: const TextStyle(color: AppColors.textPrimary),
                     decoration: InputDecoration(
-                      labelText: 'Password',
-                      hintText: 'Enter your password',
+                      labelText: 'Mật khẩu',
+                      hintText: 'Nhập mật khẩu của bạn',
                       prefixIcon: const Icon(Icons.lock_outlined, color: AppColors.textMuted),
                       suffixIcon: IconButton(
                         icon: Icon(
@@ -148,10 +148,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return 'Please enter your password';
+                        return 'Vui lòng nhập mật khẩu';
                       }
                       if (value.length < 6) {
-                        return 'Password must be at least 6 characters';
+                        return 'Mật khẩu phải có ít nhất 6 ký tự';
                       }
                       return null;
                     },
@@ -173,7 +173,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text('Login'),
+                          : const Text('Đăng nhập'),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -184,7 +184,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       context.push('/forgot-password');
                     },
                     child: const Text(
-                      'Forgot Password?',
+                      'Quên mật khẩu?',
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
                   ),

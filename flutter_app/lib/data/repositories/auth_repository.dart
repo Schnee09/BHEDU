@@ -1,17 +1,59 @@
 /// Auth Repository
-/// Handles authentication and user profile loading
+/// Handles authentication (Email / Phone / Student Code) and user profile loading
 library;
 
+import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:io';
+import '../../core/constants/app_constants.dart';
 import '../models/profile_model.dart';
 import 'base_repository.dart';
 
 class AuthRepository extends BaseRepository {
   AuthRepository();
 
-  /// Login with email and password
-  Future<AuthResponse> login(String email, String password) async {
+  /// Resolve phone number, student code, or username to a login email via Web API.
+  Future<String> resolveLoginEmail(String identifier) async {
+    final trimmed = identifier.trim();
+    if (trimmed.contains('@')) {
+      return trimmed.toLowerCase();
+    }
+
+    final uri = Uri.parse('${ApiConstants.webBaseUrl}/api/auth/lookup-identifier');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final request = await client.postUrl(uri);
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({'identifier': trimmed}));
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      final body = await response.transform(utf8.decoder).join();
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(body) as Map<String, dynamic>;
+        final data = decoded['data'] as Map<String, dynamic>?;
+        final email = (data?['email'] ?? decoded['email']) as String?;
+        if (email != null && email.contains('@')) {
+          return email.trim().toLowerCase();
+        }
+      }
+    } catch (e) {
+      developer.log('[AuthRepository] Identifier lookup fallback: $e');
+    } finally {
+      client.close(force: true);
+    }
+
+    // Fallback: digits-only phone -> parent.bhedu.vn, otherwise @bhedu.vn
+    final digitsOnly = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digitsOnly.length >= 9 && digitsOnly.length <= 11) {
+      return 'ph.$digitsOnly@parent.bhedu.vn';
+    }
+    return '${trimmed.toLowerCase()}@bhedu.vn';
+  }
+
+  /// Login with email, phone number, or student code + password
+  Future<AuthResponse> login(String identifier, String password) async {
     return handleAsyncErrors(() async {
+      final email = await resolveLoginEmail(identifier);
       return await supabase.auth.signInWithPassword(
         email: email,
         password: password,
@@ -37,17 +79,10 @@ class AuthRepository extends BaseRepository {
       final response = await supabase
           .from('profiles')
           .select()
-          .eq(
-            'user_id',
-            user.id,
-          ) // Or 'id' depending on if PK is uuid or user_id
-          // Web schema usually links profiles.id to auth.users.id
-          // or profiles.user_id to auth.users.id
-          // Let's rely on standard Supabase pattern: profiles.id matches auth.uid
+          .eq('user_id', user.id)
           .maybeSingle();
 
       if (response == null) {
-        // Fallback: try querying by id directly if user_id column doesn't exist/work
         final responseById = await supabase
             .from('profiles')
             .select()

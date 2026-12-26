@@ -31,9 +31,13 @@ class ProfileModel {
   // Helpers
   String get initial => fullName.isNotEmpty ? fullName[0].toUpperCase() : '?';
   bool get isStudent => role == UserRole.student;
-  bool get isTeacher => role == UserRole.teacher;
-  bool get isAdmin => role == UserRole.admin;
+  bool get isParent => role == UserRole.parent;
+  bool get isTeacher => role == UserRole.teacher || role == UserRole.tutor;
+  bool get isAdmin =>
+      role == UserRole.admin || role == UserRole.superAdmin || role == UserRole.owner;
+  bool get isOwner => role == UserRole.owner || role == UserRole.superAdmin;
   bool get isStaff => role == UserRole.staff;
+  bool get isManagement => role.isManagement;
 
   ProfileModel({
     required this.id,

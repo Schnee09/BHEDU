@@ -1,6 +1,7 @@
 /// App Router with GoRouter
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +9,7 @@ import '../config/theme.dart';
 import '../core/constants/app_constants.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
-// import '../features/finance/finance_screen.dart'; // Unused
+import '../features/finance/finance_screen.dart';
 // import '../features/search/search_screen.dart'; // Unused
 import '../features/attendance/attendance_screen.dart';
 import '../features/attendance/attendance_marking_screen.dart';
@@ -36,7 +37,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: '/login',
-    debugLogDiagnostics: true,
+    debugLogDiagnostics: kDebugMode,
     redirect: (context, state) {
       final isLoggedIn = authState.value != null;
       final isLoggingIn = state.matchedLocation == '/login';
@@ -140,6 +141,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/finance',
+            name: 'finance',
+            builder: (context, state) => const FinanceScreen(),
+          ),
+          GoRoute(
             path: '/notifications',
             name: 'notifications',
             builder: (context, state) => const NotificationsScreen(),
@@ -176,7 +182,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             const Icon(Icons.error_outline, size: 64, color: AppColors.error),
             const SizedBox(height: 16),
             Text(
-              'Page Not Found',
+              'Không tìm thấy trang',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
@@ -187,7 +193,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () => context.go('/dashboard'),
-              child: const Text('Go to Dashboard'),
+              child: const Text('Về Trang chủ'),
             ),
           ],
         ),
@@ -205,10 +211,8 @@ class DashboardShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(authNotifierProvider).value;
-    final currentIndex = _calculateSelectedIndex(context);
-
-    // Get navigation items based on role
     final navItems = _getNavItems(profile?.role ?? UserRole.student);
+    final currentIndex = _calculateSelectedIndex(context, navItems);
 
     return Scaffold(
       body: child,
@@ -231,90 +235,157 @@ class DashboardShell extends ConsumerWidget {
     );
   }
 
-  int _calculateSelectedIndex(BuildContext context) {
+  int _calculateSelectedIndex(BuildContext context, List<_NavItem> navItems) {
     final location = GoRouterState.of(context).matchedLocation;
-    if (location.startsWith('/dashboard')) {
-      return 0;
-    }
-    if (location.startsWith('/attendance')) {
-      return 1;
-    }
-    if (location.startsWith('/grades')) {
-      return 2;
-    }
-    if (location.startsWith('/timetable')) {
-      return 3;
-    }
-    if (location.startsWith('/students') || location.startsWith('/classes')) {
-      return 4;
-    }
-    if (location.startsWith('/profile')) {
-      return 5;
-    }
-    return 0;
+    final idx = navItems.indexWhere((item) => location.startsWith(item.pathPrefix));
+    return idx >= 0 ? idx : 0;
   }
 
   List<_NavItem> _getNavItems(UserRole role) {
-    // Common items for all roles
-    final items = <_NavItem>[
+    if (role == UserRole.parent) {
+      return [
+        _NavItem(
+          icon: Icons.dashboard_outlined,
+          selectedIcon: Icons.dashboard,
+          label: 'Trang chủ',
+          route: 'dashboard',
+          pathPrefix: '/dashboard',
+        ),
+        _NavItem(
+          icon: Icons.account_balance_wallet_outlined,
+          selectedIcon: Icons.account_balance_wallet,
+          label: 'Học phí',
+          route: 'finance',
+          pathPrefix: '/finance',
+        ),
+        _NavItem(
+          icon: Icons.schedule_outlined,
+          selectedIcon: Icons.schedule,
+          label: 'Lịch học',
+          route: 'timetable',
+          pathPrefix: '/timetable',
+        ),
+        _NavItem(
+          icon: Icons.person_outlined,
+          selectedIcon: Icons.person,
+          label: 'Tài khoản',
+          route: 'profile',
+          pathPrefix: '/profile',
+        ),
+      ];
+    }
+
+    if (role.isManagement) {
+      return [
+        _NavItem(
+          icon: Icons.dashboard_outlined,
+          selectedIcon: Icons.dashboard,
+          label: 'Trang chủ',
+          route: 'dashboard',
+          pathPrefix: '/dashboard',
+        ),
+        _NavItem(
+          icon: Icons.people_outlined,
+          selectedIcon: Icons.people,
+          label: 'Học sinh',
+          route: 'students',
+          pathPrefix: '/students',
+        ),
+        _NavItem(
+          icon: Icons.class_outlined,
+          selectedIcon: Icons.class_,
+          label: 'Lớp học',
+          route: 'classes',
+          pathPrefix: '/classes',
+        ),
+        _NavItem(
+          icon: Icons.account_balance_wallet_outlined,
+          selectedIcon: Icons.account_balance_wallet,
+          label: 'Học phí',
+          route: 'finance',
+          pathPrefix: '/finance',
+        ),
+        _NavItem(
+          icon: Icons.person_outlined,
+          selectedIcon: Icons.person,
+          label: 'Tài khoản',
+          route: 'profile',
+          pathPrefix: '/profile',
+        ),
+      ];
+    }
+
+    if (role.isTeaching) {
+      return [
+        _NavItem(
+          icon: Icons.dashboard_outlined,
+          selectedIcon: Icons.dashboard,
+          label: 'Trang chủ',
+          route: 'dashboard',
+          pathPrefix: '/dashboard',
+        ),
+        _NavItem(
+          icon: Icons.calendar_today_outlined,
+          selectedIcon: Icons.calendar_today,
+          label: 'Điểm danh',
+          route: 'attendance',
+          pathPrefix: '/attendance',
+        ),
+        _NavItem(
+          icon: Icons.class_outlined,
+          selectedIcon: Icons.class_,
+          label: 'Lớp dạy',
+          route: 'classes',
+          pathPrefix: '/classes',
+        ),
+        _NavItem(
+          icon: Icons.schedule_outlined,
+          selectedIcon: Icons.schedule,
+          label: 'Lịch dạy',
+          route: 'timetable',
+          pathPrefix: '/timetable',
+        ),
+        _NavItem(
+          icon: Icons.person_outlined,
+          selectedIcon: Icons.person,
+          label: 'Tài khoản',
+          route: 'profile',
+          pathPrefix: '/profile',
+        ),
+      ];
+    }
+
+    // Student
+    return [
       _NavItem(
         icon: Icons.dashboard_outlined,
         selectedIcon: Icons.dashboard,
-        label: 'Home',
+        label: 'Trang chủ',
         route: 'dashboard',
-      ),
-      _NavItem(
-        icon: Icons.calendar_today_outlined,
-        selectedIcon: Icons.calendar_today,
-        label: 'Attendance',
-        route: 'attendance',
+        pathPrefix: '/dashboard',
       ),
       _NavItem(
         icon: Icons.grade_outlined,
         selectedIcon: Icons.grade,
-        label: 'Grades',
+        label: 'Điểm số',
         route: 'grades',
+        pathPrefix: '/grades',
       ),
       _NavItem(
         icon: Icons.schedule_outlined,
         selectedIcon: Icons.schedule,
-        label: 'Timetable',
+        label: 'Lịch học',
         route: 'timetable',
+        pathPrefix: '/timetable',
       ),
-    ];
-
-    // Admin/Staff see Students, Teacher sees Classes
-    if (role == UserRole.admin || role == UserRole.staff) {
-      items.add(
-        _NavItem(
-          icon: Icons.people_outlined,
-          selectedIcon: Icons.people,
-          label: 'Students',
-          route: 'students',
-        ),
-      );
-    } else if (role == UserRole.teacher) {
-      items.add(
-        _NavItem(
-          icon: Icons.class_outlined,
-          selectedIcon: Icons.class_,
-          label: 'Classes',
-          route: 'classes',
-        ),
-      );
-    }
-
-    // Profile for all
-    items.add(
       _NavItem(
         icon: Icons.person_outlined,
         selectedIcon: Icons.person,
-        label: 'Profile',
+        label: 'Tài khoản',
         route: 'profile',
+        pathPrefix: '/profile',
       ),
-    );
-
-    return items;
+    ];
   }
 }
 
@@ -323,12 +394,14 @@ class _NavItem {
   final IconData selectedIcon;
   final String label;
   final String route;
+  final String pathPrefix;
 
   _NavItem({
     required this.icon,
     required this.selectedIcon,
     required this.label,
     required this.route,
+    required this.pathPrefix,
   });
 }
 
