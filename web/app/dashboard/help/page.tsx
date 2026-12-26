@@ -236,13 +236,23 @@ export default function HelpGuidePage() {
             liên hệ bộ phận lễ tân Trung tâm Giáo dục Bùi Hoàng.
           </p>
         </div>
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:opacity-90 transition-opacity shrink-0"
-        >
-          <span>Về trang chính</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href="https://github.com/Schnee09/BHEDU/releases/latest/download/bh-edu-android.apk"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-100 hover:border-amber-500 transition-colors"
+          >
+            <span>Tải app Android (APK)</span>
+          </a>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:opacity-90 transition-opacity"
+          >
+            <span>Về trang chính</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
     </div>
   );

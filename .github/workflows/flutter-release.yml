@@ -1,0 +1,71 @@
+name: Build & Release Flutter Android APK
+
+on:
+  push:
+    tags:
+      - 'app-v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. app-v1.0.0)'
+        required: true
+        default: 'app-v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build & Publish Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze & Run Flutter tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Prepare release assets
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk bh-edu-android.apk
+          sha256sum bh-edu-android.apk > SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" bh-edu-android.apk SHA256SUMS.txt --clobber
+          else
+            gh release create "$RELEASE_TAG" bh-edu-android.apk SHA256SUMS.txt \
+              --title "BH-EDU Android $RELEASE_TAG" \
+              --notes "Bản phát hành Android APK chính thức cho Trung tâm Giáo dục Bùi Hoàng.
+
+          Link tải cố định bản mới nhất:
+          https://github.com/Schnee09/BHEDU/releases/latest/download/bh-edu-android.apk"
+          fi

@@ -3,10 +3,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/theme.dart';
 import '../../core/providers/customization_provider.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/services/biometric_service.dart';
 import '../../core/services/cache_service.dart';
 import '../../shared/widgets/glass_container.dart';
@@ -330,7 +332,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _SettingsTile(
             icon: Icons.info_outline,
             title: 'Phiên bản',
-            subtitle: '1.0.0',
+            subtitle: 'v$kCurrentAppVersion',
+          ),
+          _SettingsTile(
+            icon: Icons.system_update_outlined,
+            title: 'Kiểm tra cập nhật (APK)',
+            subtitle: 'Link tải cố định từ GitHub Releases',
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _checkAppUpdate(),
           ),
           _SettingsTile(
             icon: Icons.description_outlined,
@@ -341,6 +350,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             icon: Icons.privacy_tip_outlined,
             title: 'Chính sách bảo mật',
             trailing: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _checkAppUpdate() async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Đang kiểm tra bản cập nhật mới...'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    final info = await const AppUpdateService().checkLatestRelease();
+    if (!mounted) return;
+    final downloadUrl = info?.downloadUrl ?? kLatestApkDownloadUrl;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          info == null
+              ? 'Link tải bản Android mới nhất'
+              : info.hasUpdate
+                  ? 'Có bản cập nhật mới (${info.latestTag})'
+                  : 'Bạn đang dùng bản mới nhất (v$kCurrentAppVersion)',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              info?.hasUpdate == true
+                  ? 'Sao chép đường dẫn bên dưới và mở trên trình duyệt để tải và cài đè bản mới (không mất dữ liệu đăng nhập):'
+                  : 'Đường dẫn tải cố định cho bản Android mới nhất:',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            SelectableText(
+              downloadUrl,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Đóng'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: downloadUrl));
+              Navigator.of(ctx).pop();
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Đã sao chép link tải APK mới nhất')),
+              );
+            },
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Sao chép link'),
           ),
         ],
       ),

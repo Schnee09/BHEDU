@@ -1,4 +1,5 @@
 import 'package:bh_edu/core/constants/app_constants.dart';
+import 'package:bh_edu/core/services/app_update_service.dart';
 import 'package:bh_edu/core/utils/vietqr.dart';
 import 'package:bh_edu/data/models/finance_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +91,15 @@ void main() {
       });
 
       expect(cancelled.isPayable, isFalse);
+    });
+  });
+
+  group('AppUpdateService version comparison', () {
+    test('detects newer semver tags including app-v prefix', () {
+      expect(isNewerVersion('app-v1.0.1', '1.0.0'), isTrue);
+      expect(isNewerVersion('v1.1.0', '1.0.9'), isTrue);
+      expect(isNewerVersion('app-v1.0.0', '1.0.0'), isFalse);
+      expect(isNewerVersion('v0.9.9', '1.0.0'), isFalse);
     });
   });
 }
