@@ -654,7 +654,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
           </h3>
           {canManageParentLinks && (
             <Link
-              href="/dashboard/admin/parent-links"
+              href="/dashboard/admin/students/parent-links"
               className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors"
             >
               Quản lý liên kết PH →

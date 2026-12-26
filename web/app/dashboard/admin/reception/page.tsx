@@ -192,7 +192,7 @@ function ReceptionWorkspace() {
           </Link>
 
           <Link
-            href="/dashboard/admin/parent-links"
+            href="/dashboard/admin/students/parent-links"
             className="group rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all hover:border-amber-400 hover:shadow-sm dark:border-white/10 dark:bg-stone-900"
           >
             <div className="flex items-center justify-between">

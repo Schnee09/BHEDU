@@ -333,6 +333,17 @@ function UserManagementContent() {
 
   return (
     <div className="space-y-5 pb-16 min-h-screen">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight">
+            Quản lý Người dùng
+          </h1>
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Quản lý tài khoản, vai trò, cấp mật khẩu tạm và phân quyền truy cập
+          </p>
+        </div>
+      </div>
+
       {/* 1. High-Tech KPI Overview */}
       <UserStatsHero stats={stats} loading={statsLoading} />
 

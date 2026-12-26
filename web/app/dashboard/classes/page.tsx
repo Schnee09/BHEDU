@@ -6,13 +6,13 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { routes } from '@/lib/routes';
 import { useToast } from '@/hooks';
 import { usePermissions, PermissionGuard } from '@/hooks/usePermissions';
 import PageGuard from '@/components/PageGuard';
-import { getClasses } from '@/lib/api/client';
+import { apiFetch } from '@/lib/api/client';
 import { Search, LayoutGrid, List as ListIcon, Plus, RefreshCw } from 'lucide-react';
 
 import { Card, Button, EmptyState } from '@/components/ui';
@@ -83,6 +83,7 @@ function ClassesContent() {
 
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedGrade, setSelectedGrade] = useState<string>('all');
 
   // Modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -94,12 +95,16 @@ function ClassesContent() {
   const loadClassesData = useCallback(async () => {
     if (permissionsLoading) return;
     try {
-      const res = (await getClasses({ limit: 50 })) as any;
+      const response = await apiFetch('/api/classes?pageSize=100');
+      const res = (await response.json()) as any;
+      if (!response.ok || res?.success === false) {
+        throw new Error(res?.error || 'Không thể tải danh sách lớp học');
+      }
       const classesData = (res.data || res.classes || []) as ClassData[];
       setClasses(classesData);
       setError(null);
 
-      // Compute client-side stats from what RLS returned
+      // Compute center-wide stats from full active class list
       let totalStudents = 0;
       const byTeacher: Record<string, number> = {};
       classesData.forEach((cls) => {
@@ -107,7 +112,8 @@ function ClassesContent() {
         totalStudents += cls.enrollment_count || 0;
       });
 
-      const totalClasses = res.pagination?.totalItems || classesData.length;
+      const totalClasses =
+        res.pagination?.total || res.pagination?.totalItems || classesData.length;
       setStatistics(
         res.statistics ?? {
           total_classes: totalClasses,
@@ -144,6 +150,14 @@ function ClassesContent() {
       cancelled = true;
     };
   }, [loadClassesData]);
+
+  const filteredClasses = useMemo(() => {
+    if (selectedGrade === 'all') return classes;
+    const prefix = new RegExp(`^${selectedGrade}(?:[^0-9]|$)`, 'i');
+    return classes.filter(
+      (cls) => prefix.test((cls.name || '').trim()) || prefix.test((cls.code || '').trim())
+    );
+  }, [classes, selectedGrade]);
 
   // ─── Loading skeleton ────────────────────────────────────────────────
   if (permissionsLoading || loading) {
@@ -184,53 +198,88 @@ function ClassesContent() {
       <div className="max-w-[1600px] mx-auto px-2.5 sm:px-6 lg:px-10 py-3 sm:py-6 relative z-10">
         <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
 
-        {/* Control Bar */}
-        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-4 mb-4 sm:mb-6 bg-white dark:bg-stone-900 p-3 sm:p-4 rounded-2xl border border-stone-200/80 dark:border-white/10 shadow-xs">
-          <div className="relative flex-1 group">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
-            <input
-              type="text"
-              placeholder="Tìm kiếm theo tên lớp, mã lớp..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-white/10 rounded-xl focus:ring-2 focus:ring-amber-500/20 outline-none transition-all text-xs sm:text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400"
-            />
+        {/* Page Heading */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight">
+              Quản lý Lớp học
+            </h1>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              Danh sách lớp chính khóa & học kèm đang hoạt động tại trung tâm
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            {/* View toggle */}
-            <div className="flex items-center p-1 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-white/5">
-              <button
-                onClick={() => setViewMode('grid')}
-                aria-label="Xem dạng thẻ"
-                className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-stone-700 shadow-2xs text-amber-600 dark:text-amber-400' : 'text-stone-400 hover:text-stone-600 dark:hover:text-stone-300'}`}
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('table')}
-                aria-label="Xem dạng bảng"
-                className={`p-2 rounded-lg transition-all ${viewMode === 'table' ? 'bg-white dark:bg-stone-700 shadow-2xs text-amber-600 dark:text-amber-400' : 'text-stone-400 hover:text-stone-600 dark:hover:text-stone-300'}`}
-              >
-                <ListIcon className="w-4 h-4" />
-              </button>
+        </div>
+
+        {/* Control Bar */}
+        <div className="space-y-3 mb-4 sm:mb-6 bg-white dark:bg-stone-900 p-3 sm:p-4 rounded-2xl border border-stone-200/80 dark:border-white/10 shadow-xs">
+          <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-4">
+            <div className="relative flex-1 group">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
+              <input
+                type="text"
+                placeholder="Tìm kiếm theo tên lớp, mã lớp..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-white/10 rounded-xl focus:ring-2 focus:ring-amber-500/20 outline-none transition-all text-xs sm:text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400"
+              />
             </div>
-            <button
-              onClick={fetchClasses}
-              disabled={loading}
-              aria-label="Làm mới"
-              className="p-2 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl text-stone-600 dark:text-stone-300 transition-all shadow-2xs disabled:opacity-50"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            <PermissionGuard permissions="classes.create">
+            <div className="flex items-center gap-2">
+              {/* View toggle */}
+              <div className="flex items-center p-1 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-white/5">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  aria-label="Xem dạng thẻ"
+                  className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-stone-700 shadow-2xs text-amber-600 dark:text-amber-400' : 'text-stone-400 hover:text-stone-600 dark:hover:text-stone-300'}`}
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  aria-label="Xem dạng bảng"
+                  className={`p-2 rounded-lg transition-all ${viewMode === 'table' ? 'bg-white dark:bg-stone-700 shadow-2xs text-amber-600 dark:text-amber-400' : 'text-stone-400 hover:text-stone-600 dark:hover:text-stone-300'}`}
+                >
+                  <ListIcon className="w-4 h-4" />
+                </button>
+              </div>
               <button
-                onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs rounded-xl transition-all shadow-xs press-effect ml-auto sm:ml-0"
+                onClick={fetchClasses}
+                disabled={loading}
+                aria-label="Làm mới"
+                className="p-2 bg-stone-50 hover:bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl text-stone-600 dark:text-stone-300 transition-all shadow-2xs disabled:opacity-50"
               >
-                <Plus className="w-4 h-4" />
-                <span>Tạo lớp học</span>
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
-            </PermissionGuard>
+              <PermissionGuard permissions="classes.create">
+                <button
+                  onClick={() => setShowCreateModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs rounded-xl transition-all shadow-xs press-effect ml-auto sm:ml-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tạo lớp học</span>
+                </button>
+              </PermissionGuard>
+            </div>
+          </div>
+
+          {/* Grade quick-filter pills */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-stone-100 dark:border-white/5">
+            {['all', '6', '7', '8', '9', '10', '11', '12'].map((grade) => {
+              const active = selectedGrade === grade;
+              return (
+                <button
+                  key={grade}
+                  type="button"
+                  onClick={() => setSelectedGrade(grade)}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-amber-500 text-stone-950 shadow-2xs'
+                      : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
+                  }`}
+                >
+                  {grade === 'all' ? 'Tất cả khối' : `Khối ${grade}`}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -320,17 +369,25 @@ function ClassesContent() {
         )}
 
         {/* Class list */}
-        {classes.length > 0 &&
-          (viewMode === 'grid' ? (
+        {filteredClasses.length > 0 ? (
+          viewMode === 'grid' ? (
             <ClassListGrid
-              classes={classes}
+              classes={filteredClasses}
               searchQuery={searchQuery}
               canEnrollStudents={canEnrollStudents}
               onEnrollClick={(cls) => setEnrollTarget(cls)}
             />
           ) : (
-            <ClassListTable classes={classes} searchQuery={searchQuery} />
-          ))}
+            <ClassListTable classes={filteredClasses} searchQuery={searchQuery} />
+          )
+        ) : (
+          !loading &&
+          classes.length > 0 && (
+            <div className="py-10 text-center text-xs font-semibold text-stone-500 bg-white dark:bg-stone-900 rounded-2xl border border-dashed border-stone-200 dark:border-white/10">
+              Không có lớp học nào thuộc Khối {selectedGrade}.
+            </div>
+          )
+        )}
 
         {/* Modals — rendered conditionally; admin data only fetched when opened */}
         <PermissionGuard permissions="classes.create">
