@@ -282,8 +282,8 @@ export const ROLE_GUIDES: Record<GuideRoleKey, RoleGuide> = {
         title: 'Xem bảng tin học tập hằng ngày',
         description:
           'Theo dõi nhanh các lớp đang học, lịch buổi học gần nhất và thông báo mới từ trung tâm.',
-        href: '/dashboard/student',
-        actionLabel: 'Cổng Học sinh',
+        href: '/dashboard',
+        actionLabel: 'Trang chính Học sinh',
       },
       {
         title: 'Kiểm tra thời khóa biểu tuần',
