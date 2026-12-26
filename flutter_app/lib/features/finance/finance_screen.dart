@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../config/theme.dart';
@@ -82,6 +83,12 @@ class FinanceScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(profile?.isParent == true ? 'Học phí của con' : 'Tài chính & Học phí'),
         actions: [
+          if (activeStudentId != null)
+            IconButton(
+              icon: const Icon(Icons.description_outlined),
+              tooltip: 'Phiếu liên lạc tháng',
+              onPressed: () => context.push('/students/$activeStudentId/monthly-report'),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
