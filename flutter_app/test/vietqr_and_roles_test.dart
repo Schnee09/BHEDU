@@ -1,0 +1,95 @@
+import 'package:bh_edu/core/constants/app_constants.dart';
+import 'package:bh_edu/core/utils/vietqr.dart';
+import 'package:bh_edu/data/models/finance_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('UserRole', () {
+    test('parses all 8 BH-EDU roles accurately', () {
+      expect(UserRole.fromString('super_admin'), UserRole.superAdmin);
+      expect(UserRole.fromString('owner'), UserRole.owner);
+      expect(UserRole.fromString('admin'), UserRole.admin);
+      expect(UserRole.fromString('staff'), UserRole.staff);
+      expect(UserRole.fromString('teacher'), UserRole.teacher);
+      expect(UserRole.fromString('tutor'), UserRole.tutor);
+      expect(UserRole.fromString('parent'), UserRole.parent);
+      expect(UserRole.fromString('student'), UserRole.student);
+
+      expect(UserRole.owner.isManagement, isTrue);
+      expect(UserRole.parent.isManagement, isFalse);
+      expect(UserRole.tutor.isTeaching, isTrue);
+    });
+  });
+
+  group('VietQR payload generator', () {
+    test('resolves common Vietnamese bank names to 6-digit BINs', () {
+      expect(resolveBankBin('Vietcombank'), '970436');
+      expect(resolveBankBin('MB Bank'), '970422');
+      expect(resolveBankBin('970407'), '970407');
+      expect(resolveBankBin('Unknown Bank'), isNull);
+    });
+
+    test('builds valid EMVCo / NAPAS 247 dynamic QR payload with CRC16', () {
+      final memo = buildTuitionTransferMemo(
+        invoiceNumber: 'HP-202612-001',
+        studentCode: 'HS20260124',
+        studentName: 'Nguyễn Minh Anh',
+      );
+      expect(memo, contains('HP HP-202612-001 HS20260124'));
+      expect(memo.contains('ễ'), isFalse);
+
+      final payload = buildVietQrPayload(
+        bankNameOrBin: 'Vietcombank',
+        accountNumber: '0123456789',
+        amount: 1400000,
+        description: memo,
+      );
+
+      expect(payload, isNotNull);
+      expect(payload!.startsWith('000201010212'), isTrue);
+      expect(payload, contains('A000000727'));
+      expect(payload, contains('970436'));
+      expect(payload, contains('5303704'));
+      expect(payload, contains('54071400000'));
+      expect(payload, contains('5802VN'));
+
+      final bodyWithoutCrc = payload.substring(0, payload.length - 4);
+      final crc = payload.substring(payload.length - 4);
+      expect(crc, computeCrc16Ccitt(bodyWithoutCrc));
+    });
+  });
+
+  group('InvoiceModel', () {
+    test('extracts class name and marks cancelled/paid invoices as non-payable', () {
+      final pending = InvoiceModel.fromJson({
+        'id': 'inv-1',
+        'invoice_number': 'HP-202612-01',
+        'student_id': 'stu-1',
+        'class_id': 'cls-1',
+        'classes': {'name': '9T1'},
+        'issue_date': '2026-12-01',
+        'due_date': '2026-12-10',
+        'total_amount': 1400000,
+        'paid_amount': 400000,
+        'status': 'partial',
+      });
+
+      expect(pending.className, '9T1');
+      expect(pending.remainingAmount, 1000000);
+      expect(pending.isPayable, isTrue);
+
+      final cancelled = InvoiceModel.fromJson({
+        'id': 'inv-2',
+        'invoice_number': 'HP-202612-02',
+        'student_id': 'stu-1',
+        'issue_date': '2026-12-01',
+        'due_date': '2026-12-10',
+        'total_amount': 1400000,
+        'paid_amount': 0,
+        'status': 'cancelled',
+      });
+
+      expect(cancelled.isPayable, isFalse);
+    });
+  });
+}

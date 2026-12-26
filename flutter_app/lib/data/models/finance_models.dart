@@ -68,7 +68,9 @@ class InvoiceModel {
   final String invoiceNumber;
   final String studentId;
   final String? studentAccountId;
-  final String academicYearId;
+  final String? academicYearId;
+  final String? classId;
+  final String? className;
   final DateTime issueDate;
   final DateTime dueDate;
   final double totalAmount;
@@ -77,12 +79,22 @@ class InvoiceModel {
   final String? notes;
   final List<InvoiceItemModel>? items;
 
+  double get remainingAmount =>
+      (totalAmount - paidAmount) > 0 ? (totalAmount - paidAmount) : 0;
+
+  bool get isPayable =>
+      status != InvoiceStatus.paid &&
+      status != InvoiceStatus.cancelled &&
+      remainingAmount > 0;
+
   InvoiceModel({
     required this.id,
     required this.invoiceNumber,
     required this.studentId,
     this.studentAccountId,
-    required this.academicYearId,
+    this.academicYearId,
+    this.classId,
+    this.className,
     required this.issueDate,
     required this.dueDate,
     required this.totalAmount,
@@ -93,25 +105,70 @@ class InvoiceModel {
   });
 
   factory InvoiceModel.fromJson(Map<String, dynamic> json) {
+    String? resolvedClassName;
+    final classesRaw = json['classes'];
+    if (classesRaw is Map<String, dynamic>) {
+      resolvedClassName = classesRaw['name'] as String?;
+    } else if (classesRaw is List && classesRaw.isNotEmpty) {
+      final first = classesRaw.first;
+      if (first is Map<String, dynamic>) {
+        resolvedClassName = first['name'] as String?;
+      }
+    }
+
     return InvoiceModel(
-      id: json['id'],
-      invoiceNumber: json['invoice_number'],
-      studentId: json['student_id'],
-      studentAccountId: json['student_account_id'],
-      academicYearId: json['academic_year_id'],
-      issueDate: DateTime.parse(json['issue_date']),
-      dueDate: DateTime.parse(json['due_date']),
-      totalAmount: (json['total_amount'] ?? 0).toDouble(),
-      paidAmount: (json['paid_amount'] ?? 0).toDouble(),
-      status: InvoiceStatus.fromString(json['status']),
-      notes: json['notes'],
+      id: json['id'] as String,
+      invoiceNumber: json['invoice_number'] as String? ?? '',
+      studentId: json['student_id'] as String? ?? '',
+      studentAccountId: json['student_account_id'] as String?,
+      academicYearId: json['academic_year_id'] as String?,
+      classId: json['class_id'] as String?,
+      className: resolvedClassName,
+      issueDate: DateTime.tryParse(json['issue_date'] as String? ?? '') ?? DateTime.now(),
+      dueDate: DateTime.tryParse(json['due_date'] as String? ?? '') ?? DateTime.now(),
+      totalAmount: ((json['total_amount'] ?? 0) as num).toDouble(),
+      paidAmount: ((json['paid_amount'] ?? 0) as num).toDouble(),
+      status: InvoiceStatus.fromString(json['status'] as String? ?? 'pending'),
+      notes: json['notes'] as String?,
       items: json['invoice_items'] != null
           ? (json['invoice_items'] as List)
-              .map((i) => InvoiceItemModel.fromJson(i))
+              .map((i) => InvoiceItemModel.fromJson(i as Map<String, dynamic>))
               .toList()
           : null,
     );
   }
+}
+
+/// Center Bank Info for VietQR
+class CenterBankInfo {
+  final String bankName;
+  final String bankBranch;
+  final String accountNumber;
+  final String accountHolder;
+
+  const CenterBankInfo({
+    required this.bankName,
+    this.bankBranch = '',
+    required this.accountNumber,
+    required this.accountHolder,
+  });
+
+  bool get isConfigured => bankName.trim().isNotEmpty && accountNumber.trim().isNotEmpty;
+}
+
+/// Linked Child Model for Parent Portal
+class LinkedChildModel {
+  final String studentId;
+  final String fullName;
+  final String? studentCode;
+  final String relationship;
+
+  const LinkedChildModel({
+    required this.studentId,
+    required this.fullName,
+    this.studentCode,
+    this.relationship = 'Phụ huynh',
+  });
 }
 
 /// Invoice Item Model

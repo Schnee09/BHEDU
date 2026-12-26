@@ -1,30 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../config/theme.dart';
 import '../../core/ui/ui_components.dart';
+import '../../core/utils/vietqr.dart';
 import '../../data/models/finance_models.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../shared/providers/auth_provider.dart';
 
 final financeRepoProvider = Provider((ref) => FinanceRepository());
 
-final studentAccountProvider = FutureProvider.autoDispose<StudentAccountModel?>((ref) async {
-  final user = ref.watch(authNotifierProvider).value;
-  if (user == null) return null;
-  return ref.watch(financeRepoProvider).getStudentAccount(user.id);
+final parentChildrenProvider =
+    FutureProvider.autoDispose<List<LinkedChildModel>>((ref) async {
+  final profile = ref.watch(authNotifierProvider).value;
+  if (profile == null || !profile.isParent) return [];
+  return ref.watch(financeRepoProvider).getApprovedChildren(profile.id);
 });
 
-final studentInvoicesProvider = FutureProvider.autoDispose<List<InvoiceModel>>((ref) async {
-  final user = ref.watch(authNotifierProvider).value;
-  if (user == null) return [];
-  return ref.watch(financeRepoProvider).getInvoices(user.id);
+final selectedChildIdProvider = StateProvider.autoDispose<String?>((ref) => null);
+
+final centerBankInfoProvider = FutureProvider.autoDispose<CenterBankInfo>((ref) async {
+  return ref.watch(financeRepoProvider).getCenterBankInfo();
 });
 
-final studentPaymentsProvider = FutureProvider.autoDispose<List<PaymentModel>>((ref) async {
-  final user = ref.watch(authNotifierProvider).value;
-  if (user == null) return [];
-  return ref.watch(financeRepoProvider).getPayments(user.id);
+final activeFinanceStudentIdProvider = Provider.autoDispose<String?>((ref) {
+  final profile = ref.watch(authNotifierProvider).value;
+  if (profile == null) return null;
+  if (profile.isParent) {
+    final children = ref.watch(parentChildrenProvider).valueOrNull ?? [];
+    final selected = ref.watch(selectedChildIdProvider);
+    if (selected != null && children.any((c) => c.studentId == selected)) {
+      return selected;
+    }
+    return children.isNotEmpty ? children.first.studentId : null;
+  }
+  return profile.id;
+});
+
+final studentInvoicesProvider =
+    FutureProvider.autoDispose<List<InvoiceModel>>((ref) async {
+  final studentId = ref.watch(activeFinanceStudentIdProvider);
+  if (studentId == null) return [];
+  return ref.watch(financeRepoProvider).getInvoices(studentId);
+});
+
+final studentPaymentsProvider =
+    FutureProvider.autoDispose<List<PaymentModel>>((ref) async {
+  final studentId = ref.watch(activeFinanceStudentIdProvider);
+  if (studentId == null) return [];
+  return ref.watch(financeRepoProvider).getPayments(studentId);
 });
 
 class FinanceScreen extends ConsumerWidget {
@@ -32,73 +58,158 @@ class FinanceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accountAsync = ref.watch(studentAccountProvider);
-    final paymentsAsync = ref.watch(studentPaymentsProvider);
+    final profile = ref.watch(authNotifierProvider).value;
+    final childrenAsync = ref.watch(parentChildrenProvider);
+    final activeStudentId = ref.watch(activeFinanceStudentIdProvider);
+    final invoicesAsync = ref.watch(studentInvoicesProvider);
+    final bankInfo = ref.watch(centerBankInfoProvider).valueOrNull ??
+        const CenterBankInfo(bankName: '', accountNumber: '', accountHolder: '');
 
-    final currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: '₫');
+    final currencyFormat = NumberFormat.currency(
+      locale: 'vi_VN',
+      symbol: 'đ',
+      decimalDigits: 0,
+    );
+
+    final children = childrenAsync.valueOrNull ?? [];
+    final activeChild = children.where((c) => c.studentId == activeStudentId).firstOrNull;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tài chính & Học phí'),
+        title: Text(profile?.isParent == true ? 'Học phí của con' : 'Tài chính & Học phí'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              ref.invalidate(studentAccountProvider);
-              ref.invalidate(studentPaymentsProvider);
+              ref.invalidate(parentChildrenProvider);
+              ref.invalidate(studentInvoicesProvider);
+              ref.invalidate(centerBankInfoProvider);
             },
           ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(studentAccountProvider);
-          ref.invalidate(studentPaymentsProvider);
-          await ref.read(studentAccountProvider.future);
+          ref.invalidate(parentChildrenProvider);
+          ref.invalidate(studentInvoicesProvider);
+          ref.invalidate(centerBankInfoProvider);
+          await ref.read(studentInvoicesProvider.future);
         },
         child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Outstanding Balance Card
-              accountAsync.when(
-                data: (account) => _BalanceCard(
-                  balance: account?.balance ?? 0,
-                  currencyFormat: currencyFormat,
-                ),
-                loading: () => const _LoadingCard(height: 180),
-                error: (e, _) => Center(child: Text('Lỗi tải số dư: $e')),
-              ),
-              const SizedBox(height: 24),
-
-              // Recent Transactions
-              const SectionHeader(title: 'Lịch sử giao dịch'),
-              paymentsAsync.when(
-                data: (payments) => payments.isEmpty
-                    ? const _EmptyFinanceState(message: 'Không có giao dịch nào')
-                    : _TransactionList(payments: payments, currencyFormat: currencyFormat),
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Lỗi tải giao dịch: $e')),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Future Improvements placeholder or summary
-              const AppCard(
-                padding: EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, color: AppColors.info),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Dữ liệu thanh toán được cập nhật sau khi bộ phận kế toán xác minh.',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              // Parent Child Switcher
+              if (profile?.isParent == true) ...[
+                childrenAsync.when(
+                  data: (list) {
+                    if (list.isEmpty) {
+                      return const AppCard(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          'Tài khoản phụ huynh chưa được liên kết với học sinh nào. Vui lòng liên hệ lễ tân trung tâm.',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      );
+                    }
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: list.map((child) {
+                          final isSelected = child.studentId == activeStudentId;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(
+                                child.studentCode != null
+                                    ? '${child.fullName} (${child.studentCode})'
+                                    : child.fullName,
+                              ),
+                              selected: isSelected,
+                              onSelected: (_) {
+                                ref.read(selectedChildIdProvider.notifier).state =
+                                    child.studentId;
+                              },
+                            ),
+                          );
+                        }).toList(),
                       ),
-                    ),
-                  ],
+                    );
+                  },
+                  loading: () => const LinearProgressIndicator(),
+                  error: (e, _) => Text('Không thể tải danh sách con: $e'),
                 ),
+                const SizedBox(height: 16),
+              ],
+
+              // Summary + Invoice list
+              invoicesAsync.when(
+                data: (invoices) {
+                  final totalInvoiced =
+                      invoices.fold<double>(0, (sum, inv) => sum + inv.totalAmount);
+                  final totalPaid =
+                      invoices.fold<double>(0, (sum, inv) => sum + inv.paidAmount);
+                  final totalDebt =
+                      invoices.fold<double>(0, (sum, inv) => sum + inv.remainingAmount);
+                  final unpaidCount = invoices.where((inv) => inv.isPayable).length;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _SummaryHeroCard(
+                        totalInvoiced: totalInvoiced,
+                        totalPaid: totalPaid,
+                        totalDebt: totalDebt,
+                        unpaidCount: unpaidCount,
+                        currencyFormat: currencyFormat,
+                      ),
+                      const SizedBox(height: 20),
+                      SectionHeader(title: 'Danh sách hóa đơn (${invoices.length})'),
+                      const SizedBox(height: 8),
+                      if (invoices.isEmpty)
+                        const AppCard(
+                          padding: EdgeInsets.all(24),
+                          child: Center(
+                            child: Text(
+                              'Chưa có hóa đơn học phí nào.',
+                              style: TextStyle(color: AppColors.textSecondary),
+                            ),
+                          ),
+                        )
+                      else
+                        ...invoices.map(
+                          (inv) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _InvoiceCard(
+                              invoice: inv,
+                              currencyFormat: currencyFormat,
+                              onOpenQr: inv.isPayable
+                                  ? () => _showVietQrSheet(
+                                        context: context,
+                                        invoice: inv,
+                                        studentName:
+                                            activeChild?.fullName ?? profile?.fullName ?? '',
+                                        studentCode:
+                                            activeChild?.studentCode ?? profile?.studentCode,
+                                        bankInfo: bankInfo,
+                                        currencyFormat: currencyFormat,
+                                      )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+                loading: () => const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: CircularProgressIndicator(),
+                  ),
+                ),
+                error: (e, _) => Center(child: Text('Lỗi tải hóa đơn: $e')),
               ),
             ],
           ),
@@ -106,189 +217,316 @@ class FinanceScreen extends ConsumerWidget {
       ),
     );
   }
+
+  void _showVietQrSheet({
+    required BuildContext context,
+    required InvoiceModel invoice,
+    required String studentName,
+    String? studentCode,
+    required CenterBankInfo bankInfo,
+    required NumberFormat currencyFormat,
+  }) {
+    final memo = buildTuitionTransferMemo(
+      invoiceNumber: invoice.invoiceNumber,
+      studentCode: studentCode,
+      studentName: studentName,
+    );
+    final payload = buildVietQrPayload(
+      bankNameOrBin: bankInfo.bankName,
+      accountNumber: bankInfo.accountNumber,
+      amount: invoice.remainingAmount,
+      description: memo,
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade400,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Chuyển khoản VietQR',
+              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${invoice.invoiceNumber}${invoice.className != null ? ' • Lớp ${invoice.className}' : ''}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            if (payload != null)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: QrImageView(
+                  data: payload,
+                  version: QrVersions.auto,
+                  size: 210,
+                ),
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Trung tâm chưa cấu hình tài khoản ngân hàng VietQR. Vui lòng liên hệ lễ tân.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            const SizedBox(height: 16),
+            Text(
+              currencyFormat.format(invoice.remainingAmount),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: AppColors.success,
+              ),
+            ),
+            if (bankInfo.isConfigured) ...[
+              const SizedBox(height: 12),
+              _CopyRow(label: 'Ngân hàng', value: bankInfo.bankName),
+              _CopyRow(
+                label: 'Số tài khoản',
+                value: bankInfo.accountNumber,
+                canCopy: true,
+              ),
+              if (bankInfo.accountHolder.isNotEmpty)
+                _CopyRow(label: 'Chủ tài khoản', value: bankInfo.accountHolder),
+              _CopyRow(label: 'Nội dung CK', value: memo, canCopy: true),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _BalanceCard extends StatelessWidget {
-  final double balance;
+class _SummaryHeroCard extends StatelessWidget {
+  final double totalInvoiced;
+  final double totalPaid;
+  final double totalDebt;
+  final int unpaidCount;
   final NumberFormat currencyFormat;
 
-  const _BalanceCard({required this.balance, required this.currencyFormat});
+  const _SummaryHeroCard({
+    required this.totalInvoiced,
+    required this.totalPaid,
+    required this.totalDebt,
+    required this.unpaidCount,
+    required this.currencyFormat,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GradientContainer(
-      colors: balance > 0
-          ? const [AppColors.warning, Colors.orange]
-          : const [AppColors.success, Colors.teal],
-      padding: const EdgeInsets.all(24),
+      colors: totalDebt > 0
+          ? [const Color(0xFFD97706), const Color(0xFFB45309)]
+          : [const Color(0xFF059669), const Color(0xFF047857)],
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            balance > 0 ? 'Số dư cần thanh toán' : 'Số dư hiện tại',
+            totalDebt > 0 ? 'CÒN CẦN ĐÓNG ($unpaidCount HÓA ĐƠN)' : 'ĐÃ HOÀN THÀNH HỌC PHÍ',
             style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            currencyFormat.format(balance),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
+              color: Colors.white70,
+              fontSize: 11,
               fontWeight: FontWeight.bold,
+              letterSpacing: 1,
             ),
           ),
-          const SizedBox(height: 24),
-          if (balance > 0)
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Tính năng thanh toán trực tuyến đang được phát triển')),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.warning,
-                    ),
-                    child: const Text('Thanh toán ngay'),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 6),
+          Text(
+            currencyFormat.format(totalDebt),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Tổng: ${currencyFormat.format(totalInvoiced)}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
+              Text(
+                'Đã đóng: ${currencyFormat.format(totalPaid)}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _TransactionList extends StatelessWidget {
-  final List<PaymentModel> payments;
+class _InvoiceCard extends StatelessWidget {
+  final InvoiceModel invoice;
   final NumberFormat currencyFormat;
+  final VoidCallback? onOpenQr;
 
-  const _TransactionList({required this.payments, required this.currencyFormat});
+  const _InvoiceCard({
+    required this.invoice,
+    required this.currencyFormat,
+    this.onOpenQr,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      shrinkWrap: true,
-      itemCount: payments.length,
-      itemBuilder: (context, index) {
-        final payment = payments[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: AppCard(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _getStatusColor(payment.status).withAlpha(30),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _getStatusIcon(payment.status),
-                    color: _getStatusColor(payment.status),
-                    size: 20,
+    final isPaid = invoice.status == InvoiceStatus.paid || invoice.remainingAmount == 0;
+    final dateFmt = DateFormat('dd/MM/yyyy');
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  invoice.invoiceNumber,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (isPaid ? AppColors.success : AppColors.warning).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  isPaid ? 'Đã đóng đủ' : invoice.status.labelVi,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isPaid ? AppColors.success : AppColors.warning,
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        payment.paymentMethodName ?? 'Thanh toán học phí',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          if (invoice.className != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Lớp ${invoice.className}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            'Ngày lập: ${dateFmt.format(invoice.issueDate)} • Hạn đóng: ${dateFmt.format(invoice.dueDate)}',
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tổng: ${currencyFormat.format(invoice.totalAmount)}',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                    Text(
+                      isPaid
+                          ? 'Đã đóng: ${currencyFormat.format(invoice.paidAmount)}'
+                          : 'Còn cần đóng: ${currencyFormat.format(invoice.remainingAmount)}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: isPaid ? AppColors.success : AppColors.warning,
                       ),
-                      Text(
-                        DateFormat('dd/MM/yyyy').format(payment.paymentDate),
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                Text(
-                  '-${currencyFormat.format(payment.amount)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              if (onOpenQr != null)
+                ElevatedButton.icon(
+                  onPressed: onOpenQr,
+                  icon: const Icon(Icons.qr_code_2, size: 18),
+                  label: const Text('VietQR'),
                 ),
-              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CopyRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool canCopy;
+
+  const _CopyRow({
+    required this.label,
+    required this.value,
+    this.canCopy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 105,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Color _getStatusColor(PaymentStatus status) {
-    switch (status) {
-      case PaymentStatus.verified:
-        return AppColors.success;
-      case PaymentStatus.received:
-        return AppColors.info;
-      case PaymentStatus.pending:
-        return AppColors.warning;
-      case PaymentStatus.cancelled:
-        return AppColors.error;
-    }
-  }
-
-  IconData _getStatusIcon(PaymentStatus status) {
-    switch (status) {
-      case PaymentStatus.verified:
-        return Icons.verified;
-      case PaymentStatus.received:
-        return Icons.check_circle;
-      case PaymentStatus.pending:
-        return Icons.hourglass_empty;
-      case PaymentStatus.cancelled:
-        return Icons.cancel;
-    }
-  }
-}
-
-class _LoadingCard extends StatelessWidget {
-  final double height;
-  const _LoadingCard({required this.height});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: AppColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: const Center(child: CircularProgressIndicator()),
-    );
-  }
-}
-
-class _EmptyFinanceState extends StatelessWidget {
-  final String message;
-  const _EmptyFinanceState({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Column(
-          children: [
-            const Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.textMuted),
-            const SizedBox(height: 12),
-            Text(message, style: const TextStyle(color: AppColors.textSecondary)),
-          ],
-        ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ),
+          if (canCopy)
+            IconButton(
+              icon: const Icon(Icons.copy, size: 16),
+              tooltip: 'Sao chép',
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: value));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Đã sao chép $label')),
+                );
+              },
+            ),
+        ],
       ),
     );
   }
