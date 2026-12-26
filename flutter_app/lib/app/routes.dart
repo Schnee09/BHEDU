@@ -22,6 +22,7 @@ import '../features/grades/grades_screen.dart';
 import '../features/grades/grade_entry_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/reception/reception_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/students/students_screen.dart';
@@ -144,6 +145,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/finance',
             name: 'finance',
             builder: (context, state) => const FinanceScreen(),
+          ),
+          GoRoute(
+            path: '/reception',
+            name: 'reception',
+            builder: (context, state) => const ReceptionScreen(),
           ),
           GoRoute(
             path: '/notifications',

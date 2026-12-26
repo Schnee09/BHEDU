@@ -55,16 +55,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.background,
-          // Golden ambient gradient matching web
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
           gradient: RadialGradient(
             center: Alignment.topRight,
             radius: 1.5,
             colors: [
-              Color(0x26F5A623), // Golden amber with 15% opacity
+              colorScheme.primary.withValues(alpha: isDark ? 0.16 : 0.12),
               Colors.transparent,
             ],
           ),
@@ -108,11 +109,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     controller: _emailController,
                     keyboardType: TextInputType.text,
                     textInputAction: TextInputAction.next,
-                    style: const TextStyle(color: AppColors.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Email, SĐT hoặc Mã học sinh',
                       hintText: 'VD: 0901234567 hoặc HS20260124',
-                      prefixIcon: Icon(Icons.person_outline, color: AppColors.textMuted),
+                      prefixIcon: Icon(Icons.person_outline),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
@@ -131,15 +131,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                     textInputAction: TextInputAction.done,
-                    style: const TextStyle(color: AppColors.textPrimary),
                     decoration: InputDecoration(
                       labelText: 'Mật khẩu',
                       hintText: 'Nhập mật khẩu của bạn',
-                      prefixIcon: const Icon(Icons.lock_outlined, color: AppColors.textMuted),
+                      prefixIcon: const Icon(Icons.lock_outlined),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                          color: AppColors.textMuted,
                         ),
                         onPressed: () {
                           setState(() => _obscurePassword = !_obscurePassword);

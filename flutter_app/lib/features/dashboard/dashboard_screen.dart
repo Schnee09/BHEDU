@@ -313,7 +313,7 @@ class _QuickActionsGrid extends StatelessWidget {
       case UserRole.admin:
       case UserRole.staff:
         return [
-          _QuickAction(Icons.people, 'Học sinh', AppColors.success, () => nav('/students')),
+          _QuickAction(Icons.contact_phone, 'Tiếp nhận', AppColors.success, () => nav('/reception')),
           _QuickAction(Icons.account_balance_wallet, 'Học phí', AppColors.warning, () => nav('/finance')),
           _QuickAction(Icons.assessment, 'Báo cáo', AppColors.primary, () => nav('/reports')),
           _QuickAction(Icons.calendar_month, 'Lịch học', AppColors.info, () => nav('/calendar')),

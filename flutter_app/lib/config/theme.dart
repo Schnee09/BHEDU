@@ -178,10 +178,125 @@ class AppTheme {
         primary: AppColors.primary,
         primaryContainer: AppColors.primaryLight,
         secondary: AppColors.primaryDark,
-        surface: Color(0xFFF8FAFC),
+        surface: Color(0xFFFFFFFF),
         error: AppColors.error,
       ),
       textTheme: GoogleFonts.beVietnamProTextTheme(),
+    );
+  }
+
+  /// Dynamic warm light theme matching the web application
+  static ThemeData dynamicLightTheme(CustomizationState customization) {
+    final palette = customization.palette;
+    final densityMultiplier = customization.spacingMultiplier;
+
+    const warmBg = Color(0xFFFAF9F6);
+    const warmSurface = Color(0xFFFFFFFF);
+    const warmBorder = Color(0xFFE7E5E4);
+    const warmTextPrimary = Color(0xFF1C1917);
+    const warmTextSecondary = Color(0xFF57534E);
+    const warmInputFill = Color(0xFFF5F5F4);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: warmBg,
+      colorScheme: ColorScheme.light(
+        primary: palette.primary,
+        primaryContainer: palette.alpha10,
+        secondary: palette.hover,
+        surface: warmSurface,
+        error: AppColors.error,
+        onPrimary: Colors.white,
+        onSurface: warmTextPrimary,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: warmSurface,
+        foregroundColor: warmTextPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        centerTitle: false,
+        titleTextStyle: GoogleFonts.beVietnamPro(
+          fontSize: 18 * customization.fontSizeMultiplier,
+          fontWeight: FontWeight.w700,
+          color: warmTextPrimary,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: warmSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16 * densityMultiplier),
+          side: const BorderSide(color: warmBorder),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: palette.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: EdgeInsets.symmetric(
+            horizontal: 20 * densityMultiplier,
+            vertical: 13 * densityMultiplier,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12 * densityMultiplier),
+          ),
+          textStyle: GoogleFonts.beVietnamPro(
+            fontSize: 15 * customization.fontSizeMultiplier,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: warmInputFill,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12 * densityMultiplier),
+          borderSide: const BorderSide(color: warmBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12 * densityMultiplier),
+          borderSide: const BorderSide(color: warmBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12 * densityMultiplier),
+          borderSide: BorderSide(color: palette.primary, width: 2),
+        ),
+        hintStyle: const TextStyle(color: warmTextSecondary),
+        labelStyle: const TextStyle(color: warmTextSecondary),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 16 * densityMultiplier,
+          vertical: 14 * densityMultiplier,
+        ),
+      ),
+      textTheme: GoogleFonts.beVietnamProTextTheme().apply(
+        bodyColor: warmTextPrimary,
+        displayColor: warmTextPrimary,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: warmSurface,
+        indicatorColor: palette.alpha10,
+        elevation: 2,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return GoogleFonts.beVietnamPro(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? palette.hover : warmTextSecondary,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? palette.hover : warmTextSecondary,
+          );
+        }),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: warmBorder,
+        thickness: 1,
+      ),
     );
   }
 

@@ -65,19 +65,28 @@ class GlassContainer extends ConsumerWidget {
           child: Container(
             padding: padding ?? EdgeInsets.all(16 * densityMultiplier),
             decoration: BoxDecoration(
-              // Glass background with dynamic opacity
+              // Glass background adaptive to Light and Dark theme
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  AppColors.surface.withAlpha((glassOpacity * 255).toInt()),
-                  AppColors.surfaceVariant.withAlpha(((glassOpacity - 0.1).clamp(0.0, 1.0) * 255).toInt()),
-                ],
+                colors: Theme.of(context).brightness == Brightness.dark
+                    ? [
+                        AppColors.surface.withAlpha((glassOpacity * 255).toInt()),
+                        AppColors.surfaceVariant.withAlpha(
+                          ((glassOpacity - 0.1).clamp(0.0, 1.0) * 255).toInt(),
+                        ),
+                      ]
+                    : [
+                        Colors.white.withAlpha(240),
+                        const Color(0xFFFAF8F5).withAlpha(235),
+                      ],
               ),
               borderRadius: BorderRadius.circular(effectiveRadius),
               border: showBorder
                   ? Border.all(
-                      color: AppColors.borderSubtle.withAlpha(128),
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.borderSubtle.withAlpha(128)
+                          : const Color(0xFFE7E5E4),
                       width: 1,
                     )
                   : null,

@@ -16,14 +16,15 @@ class BHEduApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final customization = ref.watch(customizationProvider);
 
-    // Generate dynamic theme based on customization state
-    final dynamicTheme = AppTheme.dynamicDarkTheme(customization);
+    // Generate dynamic light & dark themes based on customization state
+    final dynamicLight = AppTheme.dynamicLightTheme(customization);
+    final dynamicDark = AppTheme.dynamicDarkTheme(customization);
 
     return MaterialApp.router(
       title: 'BH-EDU',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: dynamicTheme,
+      theme: dynamicLight,
+      darkTheme: dynamicDark,
       themeMode: customization.themeMode,
       routerConfig: router,
     );

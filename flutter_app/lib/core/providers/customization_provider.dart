@@ -76,7 +76,7 @@ class CustomizationState {
     this.density = UIDensity.cozy,
     this.glassOpacity = 0.6,
     this.blurStrength = 16.0,
-    this.themeMode = ThemeMode.dark,
+    this.themeMode = ThemeMode.light,
   });
 
   /// Get current accent palette

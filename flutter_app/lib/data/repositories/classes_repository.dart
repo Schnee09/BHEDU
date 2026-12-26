@@ -2,19 +2,32 @@
 library;
 
 import '../../config/supabase_config.dart';
+import '../../core/services/web_api_client.dart';
 import '../models/class_model.dart';
 
 class ClassesRepository {
-  ClassesRepository();
+  final WebApiClient _webApi;
 
-  /// Get all classes
+  ClassesRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
+
+  /// Get all accessible classes via Web API (accurate enrollment counts & role scope)
   Future<List<ClassModel>> getClasses() async {
-    final response = await supabase
-        .from('classes')
-        .select('*, teachers:profiles!teacher_id(full_name), subjects(name), rooms(name)')
-        .order('name');
-
-    return (response as List).map((json) => ClassModel.fromJson(json as Map<String, dynamic>)).toList();
+    try {
+      final json = await _webApi.getJson('/api/classes', queryParameters: {'pageSize': '100'});
+      final raw = (json['data'] as List? ?? []);
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map((item) => ClassModel.fromJson(item))
+          .toList();
+    } catch (_) {
+      final response = await supabase
+          .from('classes')
+          .select('*, teachers:profiles!teacher_id(full_name), subjects(name)')
+          .order('name');
+      return (response as List)
+          .map((json) => ClassModel.fromJson(json as Map<String, dynamic>))
+          .toList();
+    }
   }
 
   /// Get classes for a teacher
