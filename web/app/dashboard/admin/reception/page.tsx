@@ -150,6 +150,85 @@ function ReceptionWorkspace() {
         </form>
       </section>
 
+      {!searchedQuery && !loading && (
+        <section
+          aria-label="Tác vụ lễ tân nhanh"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+        >
+          <Link
+            href={`${routes.students.list()}?action=add`}
+            className="group rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all hover:border-amber-400 hover:shadow-sm dark:border-white/10 dark:bg-stone-900"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
+                <UserPlus className="h-4 w-4" />
+              </span>
+              <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-600" />
+            </div>
+            <p className="mt-3 text-sm font-extrabold text-stone-900 dark:text-white">
+              Thêm học sinh mới
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+              Tạo hồ sơ và cấp mã học sinh mới
+            </p>
+          </Link>
+
+          <Link
+            href="/dashboard/admin/enrollments"
+            className="group rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all hover:border-amber-400 hover:shadow-sm dark:border-white/10 dark:bg-stone-900"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600">
+                <BookOpen className="h-4 w-4" />
+              </span>
+              <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600" />
+            </div>
+            <p className="mt-3 text-sm font-extrabold text-stone-900 dark:text-white">
+              Ghi danh & chuyển lớp
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+              Xếp lớp chính, học kèm hoặc nghỉ học
+            </p>
+          </Link>
+
+          <Link
+            href="/dashboard/admin/parent-links"
+            className="group rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all hover:border-amber-400 hover:shadow-sm dark:border-white/10 dark:bg-stone-900"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+                <GraduationCap className="h-4 w-4" />
+              </span>
+              <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+            </div>
+            <p className="mt-3 text-sm font-extrabold text-stone-900 dark:text-white">
+              Duyệt kết nối phụ huynh
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+              Liên kết tài khoản phụ huynh với con
+            </p>
+          </Link>
+
+          <Link
+            href="/dashboard/admin/finance"
+            className="group rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all hover:border-amber-400 hover:shadow-sm dark:border-white/10 dark:bg-stone-900"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+                <CircleDollarSign className="h-4 w-4" />
+              </span>
+              <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+            </div>
+            <p className="mt-3 text-sm font-extrabold text-stone-900 dark:text-white">
+              Thu học phí & VietQR
+            </p>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+              Ghi nhận thanh toán, in biên lai, đối soát
+            </p>
+          </Link>
+        </section>
+      )}
+
       {error && (
         <div
           role="alert"

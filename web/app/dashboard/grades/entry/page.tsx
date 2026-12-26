@@ -83,6 +83,7 @@ function GradeEntryPageContent() {
 
   // State - UI
   const [loading, setLoading] = useState(false);
+  const [loadingStudents, setLoadingStudents] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showExcelImport, setShowExcelImport] = useState(false);
@@ -209,6 +210,7 @@ function GradeEntryPageContent() {
 
     let cancelled = false;
     const loadStudents = async () => {
+      setLoadingStudents(true);
       try {
         console.log(`🔄 Loading students for class ${selectedClassId}...`);
         const studentsData = await getClassStudents(selectedClassId);
@@ -232,6 +234,7 @@ function GradeEntryPageContent() {
         }
       } finally {
         if (!cancelled) {
+          setLoadingStudents(false);
           setLoading(false);
         }
       }
@@ -576,14 +579,16 @@ function GradeEntryPageContent() {
         </div>
 
         {/* Grades Table & Mobile Touch Cards */}
-        {loading ? (
+        {loading || loadingStudents ? (
           <div className="text-center py-12 text-stone-400 text-xs font-bold animate-pulse">
             Đang tải danh sách học sinh...
           </div>
         ) : students.length === 0 ? (
           <div className="text-center py-12 bg-white dark:bg-stone-900 rounded-2xl border border-dashed border-stone-200 dark:border-white/10">
             <p className="text-xs text-stone-400 font-bold uppercase tracking-wider">
-              Chọn lớp để xem danh sách học sinh
+              {selectedClassId
+                ? 'Lớp này hiện chưa có học sinh nào ghi danh'
+                : 'Chọn lớp để xem danh sách học sinh'}
             </p>
           </div>
         ) : (

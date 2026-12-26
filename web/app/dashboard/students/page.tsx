@@ -1031,35 +1031,51 @@ function StudentsPage() {
                         },
                         {
                           key: 'grade_level',
-                          header: 'Khối lớp',
-                          render: (student) =>
-                            canEditStudents ? (
-                              <DropdownMenu
-                                trigger={
-                                  <button
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="cursor-pointer active:scale-95 transition-all px-2.5 py-1 rounded-lg border border-stone-200 dark:border-white/10 font-bold text-xs bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:border-amber-400 whitespace-nowrap"
-                                    title="Click đổi khối lớp nhanh"
+                          header: 'Khối / Lớp',
+                          render: (student) => {
+                            const activeClasses = (
+                              student as Student & { active_classes?: string[] }
+                            ).active_classes;
+                            return (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {canEditStudents ? (
+                                  <DropdownMenu
+                                    trigger={
+                                      <button
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="cursor-pointer active:scale-95 transition-all px-2.5 py-1 rounded-lg border border-stone-200 dark:border-white/10 font-bold text-xs bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:border-amber-400 whitespace-nowrap"
+                                        title="Click đổi khối lớp nhanh"
+                                      >
+                                        {student.grade_level || 'Chưa xếp'}
+                                      </button>
+                                    }
                                   >
+                                    {[6, 7, 8, 9, 10, 11, 12].map((g) => (
+                                      <DropdownItem
+                                        key={g}
+                                        onClick={() => handleInlineGradeUpdate(student, `Lớp ${g}`)}
+                                        className="font-bold py-1.5 text-xs cursor-pointer"
+                                      >
+                                        Lớp {g}
+                                      </DropdownItem>
+                                    ))}
+                                  </DropdownMenu>
+                                ) : (
+                                  <span className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-bold text-stone-700 dark:border-white/10 dark:bg-stone-800 dark:text-stone-300 whitespace-nowrap">
                                     {student.grade_level || 'Chưa xếp'}
-                                  </button>
-                                }
-                              >
-                                {[6, 7, 8, 9, 10, 11, 12].map((g) => (
-                                  <DropdownItem
-                                    key={g}
-                                    onClick={() => handleInlineGradeUpdate(student, `Lớp ${g}`)}
-                                    className="font-bold py-1.5 text-xs cursor-pointer"
-                                  >
-                                    Lớp {g}
-                                  </DropdownItem>
-                                ))}
-                              </DropdownMenu>
-                            ) : (
-                              <span className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-bold text-stone-700 dark:border-white/10 dark:bg-stone-800 dark:text-stone-300 whitespace-nowrap">
-                                {student.grade_level || 'Chưa xếp'}
-                              </span>
-                            ),
+                                  </span>
+                                )}
+                                {activeClasses && activeClasses.length > 0 && (
+                                  <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-bold whitespace-nowrap">
+                                    {activeClasses.slice(0, 2).join(', ')}
+                                    {activeClasses.length > 2
+                                      ? ` +${activeClasses.length - 2}`
+                                      : ''}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          },
                         },
                         {
                           key: 'phone',
@@ -1085,7 +1101,7 @@ function StudentsPage() {
                                   href={`https://zalo.me/${cleanPhone}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="px-1.5 py-0.5 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded text-[10px] font-bold uppercase hover:bg-blue-500/20 transition-all"
+                                  className="inline-flex items-center justify-center h-6 px-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md text-[10px] font-bold uppercase leading-none hover:bg-blue-500/20 transition-all"
                                   title="Nhắn tin Zalo"
                                 >
                                   Zalo

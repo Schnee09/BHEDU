@@ -30,6 +30,7 @@ export interface Student {
   role: 'student';
   student_id: string | null;
   student_code: string | null;
+  active_classes?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -325,13 +326,66 @@ export class StudentRepository
       };
     }) as Student[];
 
+    const enrichedData = await this.attachActiveClasses(flattenedData);
+
     return {
-      data: flattenedData,
+      data: enrichedData,
       total: count || 0,
       page,
       pageSize,
       totalPages: Math.ceil((count || 0) / pageSize),
     };
+  }
+
+  private async attachActiveClasses(students: Student[]): Promise<Student[]> {
+    if (students.length === 0) return students;
+    try {
+      const studentIds = students.map((s) => s.id);
+      const query = this.supabase
+        .from('enrollments')
+        .select('student_id, classes(name)')
+        .in('student_id', studentIds)
+        .eq('status', 'enrolled');
+
+      const scopedQuery = typeof query.is === 'function' ? query.is('deleted_at', null) : query;
+      const { data: enrollRows, error } = await scopedQuery;
+      if (error || !Array.isArray(enrollRows)) return students;
+
+      const classesByStudent = new Map<string, string[]>();
+      for (const row of enrollRows as Array<{
+        student_id?: string;
+        classes?: { name?: string | null } | Array<{ name?: string | null }> | null;
+      }>) {
+        if (!row.student_id) continue;
+        const clsObj = Array.isArray(row.classes) ? row.classes[0] : row.classes;
+        const rawName = clsObj?.name?.trim();
+        if (!rawName) continue;
+        const shortName = rawName.split(/\s+[—–-]\s+/)[0]?.trim() || rawName;
+        const existing = classesByStudent.get(row.student_id) || [];
+        if (!existing.includes(shortName)) {
+          existing.push(shortName);
+          classesByStudent.set(row.student_id, existing);
+        }
+      }
+
+      return students.map((student) => {
+        const activeClasses = classesByStudent.get(student.id) || [];
+        let gradeLevel = student.grade_level;
+        if (!gradeLevel && activeClasses.length > 0) {
+          const match = activeClasses[0]?.match(/^(1[0-2]|[6-9])/);
+          if (match) {
+            gradeLevel = `Lớp ${match[1]}`;
+          }
+        }
+        return {
+          ...student,
+          grade_level: gradeLevel,
+          active_classes: activeClasses,
+        };
+      });
+    } catch {
+      return students;
+    }
   }
 
   /**
