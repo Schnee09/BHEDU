@@ -5,12 +5,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/theme.dart';
 import '../../core/providers/customization_provider.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/biometric_service.dart';
 import '../../core/services/cache_service.dart';
+import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
 
 /// Language provider
@@ -327,8 +329,61 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: () => _showClearCacheDialog(),
           ),
 
-          // About section
-          _SectionHeader(title: 'Thông tin'),
+          // About & Quick Admin Hub section
+          if (ref.watch(authNotifierProvider).value?.isManagement == true) ...[
+            _SectionHeader(title: 'Quản trị & Vận hành'),
+            _SettingsTile(
+              icon: Icons.contact_phone_outlined,
+              title: 'Tiếp nhận học sinh',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/reception'),
+            ),
+            _SettingsTile(
+              icon: Icons.how_to_reg_outlined,
+              title: 'Đăng ký & Chuyển lớp',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/enrollments'),
+            ),
+            _SettingsTile(
+              icon: Icons.school_outlined,
+              title: 'Quản lý Học kèm',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/tutoring'),
+            ),
+            _SettingsTile(
+              icon: Icons.family_restroom_outlined,
+              title: 'Duyệt kết nối Phụ huynh',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/parent-links'),
+            ),
+            _SettingsTile(
+              icon: Icons.manage_accounts_outlined,
+              title: 'Quản lý Người dùng',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/users'),
+            ),
+            _SettingsTile(
+              icon: Icons.campaign_outlined,
+              title: 'Bảng tin Trung tâm',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/announcements'),
+            ),
+            _SettingsTile(
+              icon: Icons.history_outlined,
+              title: 'Nhật ký hệ thống (Audit)',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/audit'),
+            ),
+          ],
+
+          _SectionHeader(title: 'Thông tin & Hỗ trợ'),
+          _SettingsTile(
+            icon: Icons.help_outline,
+            title: 'Hướng dẫn sử dụng',
+            subtitle: 'Thao tác nhanh theo vai trò',
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/help'),
+          ),
           _SettingsTile(
             icon: Icons.info_outline,
             title: 'Phiên bản',

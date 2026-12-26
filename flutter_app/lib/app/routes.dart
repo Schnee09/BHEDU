@@ -11,6 +11,10 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/finance/finance_screen.dart';
 // import '../features/search/search_screen.dart'; // Unused
+import '../features/admin/announcements_screen.dart';
+import '../features/admin/audit_logs_screen.dart';
+import '../features/admin/parent_links_screen.dart';
+import '../features/admin/users_management_screen.dart';
 import '../features/attendance/attendance_screen.dart';
 import '../features/attendance/attendance_marking_screen.dart';
 import '../features/attendance/qr_scanner_screen.dart';
@@ -18,16 +22,20 @@ import '../features/calendar/calendar_screen.dart';
 import '../features/classes/classes_screen.dart';
 import '../features/classes/class_detail_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/enrollments/enrollments_screen.dart';
 import '../features/grades/grades_screen.dart';
 import '../features/grades/grade_entry_screen.dart';
+import '../features/help/help_guide_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/reception/reception_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/students/monthly_slip_screen.dart';
 import '../features/students/students_screen.dart';
 import '../features/students/student_detail_screen.dart';
 import '../features/timetable/timetable_screen.dart';
+import '../features/tutoring/tutoring_screen.dart';
 import '../shared/providers/auth_provider.dart';
 
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -97,6 +105,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                 name: 'student-detail',
                 builder: (context, state) =>
                     StudentDetailScreen(studentId: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    path: 'monthly-report',
+                    name: 'student-monthly-report',
+                    builder: (context, state) =>
+                        MonthlySlipScreen(studentId: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),
@@ -150,6 +166,41 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/reception',
             name: 'reception',
             builder: (context, state) => const ReceptionScreen(),
+          ),
+          GoRoute(
+            path: '/enrollments',
+            name: 'enrollments',
+            builder: (context, state) => const EnrollmentsScreen(),
+          ),
+          GoRoute(
+            path: '/tutoring',
+            name: 'tutoring',
+            builder: (context, state) => const TutoringScreen(),
+          ),
+          GoRoute(
+            path: '/users',
+            name: 'users',
+            builder: (context, state) => const UsersManagementScreen(),
+          ),
+          GoRoute(
+            path: '/parent-links',
+            name: 'parent-links',
+            builder: (context, state) => const ParentLinksScreen(),
+          ),
+          GoRoute(
+            path: '/announcements',
+            name: 'announcements',
+            builder: (context, state) => const AnnouncementsScreen(),
+          ),
+          GoRoute(
+            path: '/audit',
+            name: 'audit',
+            builder: (context, state) => const AuditLogsScreen(),
+          ),
+          GoRoute(
+            path: '/help',
+            name: 'help',
+            builder: (context, state) => const HelpGuideScreen(),
           ),
           GoRoute(
             path: '/notifications',
