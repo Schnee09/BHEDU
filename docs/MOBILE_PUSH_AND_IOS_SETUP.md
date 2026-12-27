@@ -39,7 +39,7 @@ ref.read(pushRegistrationProvider.notifier).registerDeviceToken(token: token);
 
 ## 2. Kích hoạt iOS ký số & tải lên TestFlight
 
-Workflow [.github/workflows/flutter-ios.yml](../.github/workflows/flutter-ios.yml) hiện tự động chạy trên `macos-latest` mỗi khi có thay đổi trong `flutter_app/**` hoặc tag `app-v*`:
+Workflow [.github/workflows/flutter-ios.yml](../.github/workflows/flutter-ios.yml) hiện tự động chạy trên `macos-latest` mỗi khi phát hành tag `app-v*` hoặc chạy thủ công qua **workflow_dispatch** (tránh chiếm hàng đợi macOS trùng lặp khi push `main`, vì `ci.yml` đã kiểm tra Flutter trên Linux):
 - `flutter analyze --no-fatal-infos`
 - `flutter test`
 - `flutter build ios --release --no-codesign`

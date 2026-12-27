@@ -2,14 +2,13 @@ name: Build & Verify Flutter iOS
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - 'flutter_app/**'
-      - '.github/workflows/flutter-ios.yml'
     tags:
       - 'app-v*'
   workflow_dispatch:
+
+concurrency:
+  group: flutter-ios-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
