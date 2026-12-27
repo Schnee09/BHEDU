@@ -35,6 +35,8 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
 
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _invoices = [];
+  List<Map<String, dynamic>> _payments = [];
+  List<Map<String, dynamic>> _classes = [];
   Map<String, dynamic> _classSummary = {};
   List<Map<String, dynamic>> _paymentMethods = [];
 
@@ -43,7 +45,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _loadInitial();
   }
 
@@ -64,10 +66,13 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
       final results = await Future.wait([
         api.getJson('/api/admin/academic-years'),
         api.getJson('/api/admin/finance/payment-methods'),
+        api.getJson('/api/classes', queryParameters: {'pageSize': '100'}),
       ]);
       final years = (results[0]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
       final methods =
           (results[1]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      final classes =
+          (results[2]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
 
       String yearId = _selectedYearId;
       if (yearId.isEmpty && years.isNotEmpty) {
@@ -79,6 +84,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
         setState(() {
           _years = years;
           _paymentMethods = methods;
+          _classes = classes;
           _selectedYearId = yearId;
         });
       }
@@ -110,6 +116,10 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
       api.getJson('/api/admin/finance/overview', queryParameters: {'academic_year_id': yearId}),
       api.getJson('/api/admin/finance/invoices', queryParameters: invoiceQuery),
       api.getJson(
+        '/api/admin/finance/payments',
+        queryParameters: {'academic_year_id': yearId, 'page': '1', 'limit': '30'},
+      ),
+      api.getJson(
         '/api/admin/finance/class-summary',
         queryParameters: {'academic_year_id': yearId},
       ),
@@ -119,7 +129,8 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
     setState(() {
       _overview = (results[0]['data'] as Map<String, dynamic>?) ?? results[0];
       _invoices = (results[1]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
-      _classSummary = (results[2]['data'] as Map<String, dynamic>?) ?? {};
+      _payments = (results[2]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      _classSummary = (results[3]['data'] as Map<String, dynamic>?) ?? {};
     });
   }
 
@@ -165,9 +176,12 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Tổng quan'),
             Tab(text: 'Hóa đơn'),
+            Tab(text: 'Phiếu thu'),
             Tab(text: 'Báo cáo lớp/GV'),
           ],
         ),
@@ -193,6 +207,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                   children: [
                     _buildOverviewTab(bankInfo),
                     _buildInvoicesTab(bankInfo),
+                    _buildPaymentsTab(),
                     _buildReportsTab(),
                   ],
                 ),
@@ -283,6 +298,13 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                   runSpacing: 8,
                   children: [
                     ElevatedButton.icon(
+                      onPressed: _selectedYearId.isEmpty || _classes.isEmpty
+                          ? null
+                          : _openBulkInvoiceDialog,
+                      icon: const Icon(Icons.add_circle_outline, size: 16),
+                      label: const Text('Tạo hóa đơn tháng'),
+                    ),
+                    OutlinedButton.icon(
                       onPressed: () => _openBankSettingsDialog(bankInfo),
                       icon: const Icon(Icons.settings, size: 16),
                       label: const Text('Cài đặt VietQR'),
@@ -448,6 +470,14 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                               icon: const Icon(Icons.copy, size: 16),
                               label: const Text('Zalo'),
                             ),
+                            if (paid == 0 && status != 'cancelled')
+                              TextButton.icon(
+                                onPressed: () => _openCancelInvoiceDialog(inv),
+                                icon: const Icon(Icons.cancel_outlined,
+                                    size: 16, color: AppColors.error),
+                                label: const Text('Hủy',
+                                    style: TextStyle(color: AppColors.error)),
+                              ),
                           ],
                         ),
                       ],
@@ -459,6 +489,293 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
         ],
       ),
     );
+  }
+
+  Widget _buildPaymentsTab() {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_payments.isEmpty)
+            const AppCard(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('Chưa có phiếu thu nào trong năm học này.')),
+            )
+          else
+            ..._payments.map((pay) {
+              final student = pay['student'] as Map<String, dynamic>?;
+              final studentName = (student?['full_name'] as String?) ?? 'Học sinh';
+              final amount = ((pay['amount'] ?? 0) as num).toDouble();
+              final refunded = ((pay['refunded_amount'] ?? 0) as num).toDouble();
+              final refundable = (amount - refunded) > 0 ? (amount - refunded) : 0.0;
+              final status = (pay['status'] as String?) ?? 'received';
+              final methodRaw = pay['payment_method'];
+              final methodName = methodRaw is Map<String, dynamic>
+                  ? (methodRaw['name'] as String?) ?? ''
+                  : (pay['payment_method_name'] as String?) ?? '';
+              final dateRaw = (pay['payment_date'] as String?) ?? '';
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              studentName,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                          ),
+                          Text(
+                            _currency.format(amount),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.success,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${methodName.isNotEmpty ? '$methodName • ' : ''}$dateRaw • $status',
+                        style: TextStyle(fontSize: 12, color: context.textSecondary),
+                      ),
+                      if (refunded > 0)
+                        Text(
+                          'Đã hoàn: ${_currency.format(refunded)}',
+                          style: const TextStyle(fontSize: 12, color: AppColors.warning),
+                        ),
+                      if (refundable > 0 && status != 'refunded') ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openRefundDialog(pay, refundable),
+                            icon: const Icon(Icons.undo, size: 16),
+                            label: const Text('Hoàn tiền'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openBulkInvoiceDialog() async {
+    String? classId = _classes.isNotEmpty ? _classes.first['id'] as String? : null;
+    final now = DateTime.now();
+    final monthCtrl = TextEditingController(
+      text: '${now.year}-${now.month.toString().padLeft(2, '0')}-01',
+    );
+    final dueCtrl = TextEditingController(
+      text: '${now.year}-${now.month.toString().padLeft(2, '0')}-10',
+    );
+    final amountCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Tạo hóa đơn tháng theo lớp'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: classId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Lớp học *'),
+                  items: _classes
+                      .map(
+                        (c) => DropdownMenuItem<String>(
+                          value: c['id'] as String,
+                          child: Text(
+                            (c['name'] as String?) ?? '',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setModalState(() => classId = v),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: monthCtrl,
+                  decoration: const InputDecoration(labelText: 'Tháng (YYYY-MM-01) *'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: dueCtrl,
+                  decoration: const InputDecoration(labelText: 'Hạn đóng (YYYY-MM-DD) *'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Số tiền (để trống = dùng đơn giá chuẩn)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: descCtrl,
+                  decoration: const InputDecoration(labelText: 'Ghi chú (không bắt buộc)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tạo hóa đơn')),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true || classId == null || !mounted) return;
+    try {
+      final parsedAmount = double.tryParse(amountCtrl.text.trim());
+      await ref.read(webApiClientProvider).postJson(
+        '/api/admin/finance/invoices/bulk',
+        body: {
+          'class_id': classId,
+          'academic_year_id': _selectedYearId,
+          'month': monthCtrl.text.trim(),
+          'due_date': dueCtrl.text.trim(),
+          if (parsedAmount != null && parsedAmount >= 0) 'amount': parsedAmount,
+          if (descCtrl.text.trim().isNotEmpty) 'description': descCtrl.text.trim(),
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã tạo hóa đơn tháng cho lớp thành công!')),
+        );
+        await _refresh();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi tạo hóa đơn: $e')));
+      }
+    }
+  }
+
+  Future<void> _openCancelInvoiceDialog(Map<String, dynamic> inv) async {
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Hủy hóa đơn ${inv['invoice_number']}'),
+        content: TextField(
+          controller: reasonCtrl,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            labelText: 'Lý do hủy (tối thiểu 3 ký tự) *',
+            hintText: 'VD: Học sinh chuyển lớp',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Đóng')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xác nhận hủy'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final reason = reasonCtrl.text.trim();
+    if (reason.length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng nhập lý do hủy ít nhất 3 ký tự')),
+      );
+      return;
+    }
+    try {
+      await ref.read(webApiClientProvider).postJson(
+        '/api/admin/finance/invoices/${inv['id']}/cancel',
+        body: {'reason': reason},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã hủy hóa đơn ${inv['invoice_number']}')),
+        );
+        await _refresh();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi hủy hóa đơn: $e')));
+      }
+    }
+  }
+
+  Future<void> _openRefundDialog(Map<String, dynamic> pay, double maxRefund) async {
+    final amountCtrl = TextEditingController(text: maxRefund.round().toString());
+    final reasonCtrl = TextEditingController();
+    final idempotencyKey = 'flt-ref-${pay['id']}-${DateTime.now().millisecondsSinceEpoch}';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hoàn tiền giao dịch'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Số tiền hoàn (tối đa ${maxRefund.round()}) *',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Lý do hoàn tiền *'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xác nhận')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
+    final reason = reasonCtrl.text.trim();
+    if (amount <= 0 || reason.length < 3) return;
+
+    try {
+      await ref.read(webApiClientProvider).postJson(
+        '/api/admin/finance/payments/${pay['id']}/refund',
+        headers: {'Idempotency-Key': idempotencyKey},
+        body: {'amount': amount, 'reason': reason},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã ghi nhận hoàn tiền thành công!')),
+        );
+        await _refresh();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi hoàn tiền: $e')));
+      }
+    }
   }
 
   Widget _buildReportsTab() {
