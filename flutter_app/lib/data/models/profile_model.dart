@@ -19,7 +19,8 @@ class ProfileModel {
   final String? avatarUrl;
   final UserRole role;
   final StudentStatus status;
-  final String? gradeLevel; // "10", "11", "12"
+  final String? gradeLevel; // "Lớp 10", "11", "12"
+  final List<String> activeClasses;
   final String? studentCode;
   final String? bio;
   final String? parentName;
@@ -54,6 +55,7 @@ class ProfileModel {
     required this.role,
     required this.status,
     this.gradeLevel,
+    this.activeClasses = const [],
     this.studentCode,
     this.bio,
     this.parentName,
@@ -64,8 +66,12 @@ class ProfileModel {
   });
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
+    final rawClasses = json['active_classes'];
+    final parsedClasses = rawClasses is List
+        ? rawClasses.whereType<String>().where((s) => s.trim().isNotEmpty).toList()
+        : const <String>[];
     return ProfileModel(
-      id: json['id'] as String,
+      id: (json['id'] as String?) ?? '',
       userId: json['user_id'] as String?,
       firstName: json['first_name'] as String? ?? '',
       lastName: json['last_name'] as String? ?? '',
@@ -81,13 +87,14 @@ class ProfileModel {
       role: UserRole.fromString(json['role'] as String? ?? 'student'),
       status: StudentStatus.fromString(json['status'] as String? ?? 'active'),
       gradeLevel: json['grade_level'] as String?,
+      activeClasses: parsedClasses,
       studentCode: json['student_code'] as String?,
       bio: json['bio'] as String?,
       parentName: json['parent_name'] as String?,
       parentPhone: json['parent_phone'] as String?,
       notes: json['notes'] as String?,
-      createdAt: DateTime.tryParse(json['created_at'] as String) ?? DateTime.now(),
-      updatedAt: DateTime.tryParse(json['updated_at'] as String) ?? DateTime.now(),
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
+      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ?? DateTime.now(),
     );
   }
 
@@ -107,6 +114,7 @@ class ProfileModel {
       'role': role.value,
       'status': status.value,
       'grade_level': gradeLevel,
+      'active_classes': activeClasses,
       'student_code': studentCode,
       'bio': bio,
       'parent_name': parentName,
