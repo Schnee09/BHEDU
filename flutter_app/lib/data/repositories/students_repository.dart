@@ -2,6 +2,7 @@
 library;
 
 import 'dart:developer' as developer;
+import '../../core/services/cache_service.dart';
 import '../../core/services/web_api_client.dart';
 import '../models/profile_model.dart';
 import 'base_repository.dart';
@@ -11,7 +12,8 @@ class StudentsRepository extends BaseRepository {
 
   StudentsRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
 
-  /// Get all students via Web API (clamps limit <= 100 to match Zod schema)
+  /// Get all students via Web API (clamps limit <= 100 to match Zod schema).
+  /// Caches page-1 unfiltered list locally and serves cached students when offline (statusCode == 0).
   Future<List<ProfileModel>> getStudents({
     int page = 1,
     int limit = 50,
@@ -21,24 +23,58 @@ class StudentsRepository extends BaseRepository {
   }) async {
     return handleAsyncErrors(() async {
       final safeLimit = limit.clamp(1, 100);
+      final isUnfilteredFirstPage =
+          page == 1 && (search == null || search.trim().isEmpty) && status == null && gradeLevel == null;
       developer.log('[StudentsRepository] Fetching students page $page (limit $safeLimit)');
 
-      final params = <String, String>{
-        'page': '$page',
-        'limit': '$safeLimit',
-        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
-        if (status != null && status.isNotEmpty) 'status': status,
-        if (gradeLevel != null && gradeLevel.isNotEmpty) 'grade_level': gradeLevel,
-      };
-      final json = await _webApi.getJson('/api/students', queryParameters: params);
-      final raw = json['students'] ?? json['data'];
-      final list = raw is List
-          ? raw
-          : (raw is Map<String, dynamic> ? (raw['data'] as List? ?? []) : const []);
-      return list
-          .whereType<Map<String, dynamic>>()
-          .map((item) => ProfileModel.fromJson(item))
-          .toList();
+      try {
+        final params = <String, String>{
+          'page': '$page',
+          'limit': '$safeLimit',
+          if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+          if (status != null && status.isNotEmpty) 'status': status,
+          if (gradeLevel != null && gradeLevel.isNotEmpty) 'grade_level': gradeLevel,
+        };
+        final json = await _webApi.getJson('/api/students', queryParameters: params);
+        final raw = json['students'] ?? json['data'];
+        final list = raw is List
+            ? raw
+            : (raw is Map<String, dynamic> ? (raw['data'] as List? ?? []) : const []);
+        final parsed = list
+            .whereType<Map<String, dynamic>>()
+            .map((item) => ProfileModel.fromJson(item))
+            .toList();
+        if (isUnfilteredFirstPage && parsed.isNotEmpty) {
+          await CacheService.saveList(
+            CacheKeys.students,
+            parsed.map((s) => s.toJson()).toList(),
+          );
+          await CacheService.updateLastSync();
+        }
+        CacheService.markOfflineFallback(false);
+        return parsed;
+      } on WebApiException catch (e) {
+        if (e.statusCode == 0) {
+          final cached = CacheService.getList(CacheKeys.students);
+          if (cached != null) {
+            CacheService.markOfflineFallback(true);
+            final q = search?.trim().toLowerCase() ?? '';
+            return cached
+                .map((item) => ProfileModel.fromJson(item))
+                .where((s) {
+                  if (status != null && status.isNotEmpty && s.status.value != status) return false;
+                  if (gradeLevel != null && gradeLevel.isNotEmpty && s.gradeLevel != gradeLevel) return false;
+                  if (q.isNotEmpty) {
+                    final hay = '${s.fullName} ${s.studentCode ?? ''} ${s.email}'.toLowerCase();
+                    if (!hay.contains(q)) return false;
+                  }
+                  return true;
+                })
+                .toList();
+          }
+        }
+        rethrow;
+      }
     });
   }
 

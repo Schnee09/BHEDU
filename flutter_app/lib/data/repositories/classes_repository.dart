@@ -3,6 +3,7 @@
 /// and falls back to /api/classes/:classId/enrollments when /students roster is empty.
 library;
 
+import '../../core/services/cache_service.dart';
 import '../../core/services/web_api_client.dart';
 import '../models/class_model.dart';
 import '../models/profile_model.dart';
@@ -39,50 +40,68 @@ class ClassesRepository {
   /// Get all accessible classes via Web API.
   /// Note: Backend `ClassRepository.findAll` reads `pageSize` (default 20), so we
   /// inspect `pagination.totalPages` / `pagination.total` and fetch remaining pages in parallel.
+  /// Saves result locally and serves cached classes on offline errors (statusCode == 0).
   Future<List<ClassModel>> getClasses() async {
-    final firstJson = await _webApi.getJson(
-      '/api/classes',
-      queryParameters: {'page': '1', 'limit': '100'},
-    );
-    final byId = <String, ClassModel>{};
-    for (final c in _parseClassList(firstJson)) {
-      if (c.id.isNotEmpty) byId[c.id] = c;
-    }
-
-    final pagination = firstJson['pagination'];
-    int totalPages = 1;
-    if (pagination is Map) {
-      final rawTotalPages = (pagination['totalPages'] as num?)?.toInt();
-      final total = (pagination['total'] as num?)?.toInt() ?? byId.length;
-      final pageSize = (pagination['pageSize'] as num?)?.toInt() ?? (byId.isNotEmpty ? byId.length : 20);
-      if (rawTotalPages != null && rawTotalPages > 1) {
-        totalPages = rawTotalPages;
-      } else if (total > byId.length && pageSize > 0) {
-        totalPages = (total + pageSize - 1) ~/ pageSize;
+    try {
+      final firstJson = await _webApi.getJson(
+        '/api/classes',
+        queryParameters: {'page': '1', 'limit': '100'},
+      );
+      final byId = <String, ClassModel>{};
+      for (final c in _parseClassList(firstJson)) {
+        if (c.id.isNotEmpty) byId[c.id] = c;
       }
-    }
 
-    if (totalPages > 1) {
-      final cappedPages = totalPages.clamp(1, 10);
-      final futures = <Future<Map<String, dynamic>>>[];
-      for (int page = 2; page <= cappedPages; page++) {
-        futures.add(
-          _webApi.getJson(
-            '/api/classes',
-            queryParameters: {'page': '$page', 'limit': '100'},
-          ),
-        );
-      }
-      final responses = await Future.wait(futures);
-      for (final res in responses) {
-        for (final c in _parseClassList(res)) {
-          if (c.id.isNotEmpty) byId[c.id] = c;
+      final pagination = firstJson['pagination'];
+      int totalPages = 1;
+      if (pagination is Map) {
+        final rawTotalPages = (pagination['totalPages'] as num?)?.toInt();
+        final total = (pagination['total'] as num?)?.toInt() ?? byId.length;
+        final pageSize = (pagination['pageSize'] as num?)?.toInt() ?? (byId.isNotEmpty ? byId.length : 20);
+        if (rawTotalPages != null && rawTotalPages > 1) {
+          totalPages = rawTotalPages;
+        } else if (total > byId.length && pageSize > 0) {
+          totalPages = (total + pageSize - 1) ~/ pageSize;
         }
       }
-    }
 
-    final classes = byId.values.toList()..sort((a, b) => a.name.compareTo(b.name));
-    return classes;
+      if (totalPages > 1) {
+        final cappedPages = totalPages.clamp(1, 10);
+        final futures = <Future<Map<String, dynamic>>>[];
+        for (int page = 2; page <= cappedPages; page++) {
+          futures.add(
+            _webApi.getJson(
+              '/api/classes',
+              queryParameters: {'page': '$page', 'limit': '100'},
+            ),
+          );
+        }
+        final responses = await Future.wait(futures);
+        for (final res in responses) {
+          for (final c in _parseClassList(res)) {
+            if (c.id.isNotEmpty) byId[c.id] = c;
+          }
+        }
+      }
+
+      final classes = byId.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+      await CacheService.saveList(
+        CacheKeys.classes,
+        classes.map((c) => c.toJson()).toList(),
+      );
+      await CacheService.updateLastSync();
+      CacheService.markOfflineFallback(false);
+      return classes;
+    } on WebApiException catch (e) {
+      if (e.statusCode == 0) {
+        final cached = CacheService.getList(CacheKeys.classes);
+        if (cached != null && cached.isNotEmpty) {
+          CacheService.markOfflineFallback(true);
+          return cached.map((item) => ClassModel.fromJson(item)).toList();
+        }
+      }
+      rethrow;
+    }
   }
 
   /// Get classes scoped for the current user (delegates to Web API role scoping)

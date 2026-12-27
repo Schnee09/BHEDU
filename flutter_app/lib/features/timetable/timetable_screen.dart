@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../core/providers/customization_provider.dart';
+import '../../core/services/cache_service.dart';
 import '../../core/services/web_api_client.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
@@ -36,14 +37,31 @@ final timetableSlotsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) 
   final api = ref.watch(webApiClientProvider);
 
   final canViewAll = profile?.isManagement == true;
-  final endpoint = (canViewAll && viewAll) ? '/api/timetable/all' : '/api/timetable/my';
-  final json = await api.getJson(endpoint, queryParameters: {'week_start_date': weekStart});
-  final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
-  final rawSlots = data['slots'] ?? json['slots'];
-  if (rawSlots is List) {
-    return rawSlots.whereType<Map<String, dynamic>>().toList();
+  final scope = (canViewAll && viewAll) ? 'all' : 'my';
+  final endpoint = scope == 'all' ? '/api/timetable/all' : '/api/timetable/my';
+  final cacheKey = '${CacheKeys.timetable}_${weekStart}_$scope';
+
+  try {
+    final json = await api.getJson(endpoint, queryParameters: {'week_start_date': weekStart});
+    final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+    final rawSlots = data['slots'] ?? json['slots'];
+    final slots = rawSlots is List
+        ? rawSlots.whereType<Map<String, dynamic>>().toList()
+        : const <Map<String, dynamic>>[];
+    await CacheService.saveList(cacheKey, slots);
+    await CacheService.updateLastSync();
+    ref.read(isOfflineCacheActiveProvider.notifier).state = false;
+    return slots;
+  } on WebApiException catch (e) {
+    if (e.statusCode == 0) {
+      final cached = CacheService.getList(cacheKey);
+      if (cached != null) {
+        ref.read(isOfflineCacheActiveProvider.notifier).state = true;
+        return cached;
+      }
+    }
+    rethrow;
   }
-  return const [];
 });
 
 class TimetableScreen extends ConsumerWidget {
@@ -93,6 +111,21 @@ class TimetableScreen extends ConsumerWidget {
         },
         child: Column(
           children: [
+            if (ref.watch(isOfflineCacheActiveProvider))
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                color: AppColors.warning.withAlpha(32),
+                child: Text(
+                  'Đang xem dữ liệu lưu ngoại tuyến • ${CacheService.formatLastSync()}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.warning,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
             _WeekNavigator(
               weekDates: weekDates,
               weekOffset: weekOffset,

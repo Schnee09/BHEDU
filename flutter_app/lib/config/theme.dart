@@ -5,9 +5,10 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../core/providers/customization_provider.dart';
 import 'design_tokens.dart';
+
+const String _kFontFamily = 'BeVietnamPro';
 
 /// BH-EDU Color Palette - Matching Web Design System
 class AppColors {
@@ -97,6 +98,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: _kFontFamily,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primary,
@@ -107,12 +109,13 @@ class AppTheme {
         onPrimary: Colors.white,
         onSurface: AppColors.textPrimary,
       ),
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.beVietnamPro(
+        titleTextStyle: TextStyle(
+          fontFamily: _kFontFamily,
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
@@ -135,7 +138,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
-          textStyle: GoogleFonts.beVietnamPro(
+          textStyle: const TextStyle(
+            fontFamily: _kFontFamily,
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -159,7 +163,8 @@ class AppTheme {
           vertical: 16,
         ),
       ),
-      textTheme: GoogleFonts.beVietnamProTextTheme().apply(
+      textTheme: ThemeData.dark().textTheme.apply(
+        fontFamily: _kFontFamily,
         bodyColor: AppColors.textPrimary,
         displayColor: AppColors.textPrimary,
       ),
@@ -186,6 +191,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: _kFontFamily,
       scaffoldBackgroundColor: Colors.white,
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
@@ -194,7 +200,7 @@ class AppTheme {
         surface: Color(0xFFFFFFFF),
         error: AppColors.error,
       ),
-      textTheme: GoogleFonts.beVietnamProTextTheme(),
+      textTheme: ThemeData.light().textTheme.apply(fontFamily: _kFontFamily),
     );
   }
 
@@ -213,6 +219,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: _kFontFamily,
       scaffoldBackgroundColor: warmBg,
       colorScheme: ColorScheme.light(
         primary: palette.primary,
@@ -229,7 +236,8 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 1,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.beVietnamPro(
+        titleTextStyle: TextStyle(
+          fontFamily: _kFontFamily,
           fontSize: 18 * customization.fontSizeMultiplier,
           fontWeight: FontWeight.w700,
           color: warmTextPrimary,
@@ -255,7 +263,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12 * densityMultiplier),
           ),
-          textStyle: GoogleFonts.beVietnamPro(
+          textStyle: TextStyle(
+            fontFamily: _kFontFamily,
             fontSize: 15 * customization.fontSizeMultiplier,
             fontWeight: FontWeight.w700,
           ),
@@ -283,7 +292,8 @@ class AppTheme {
           vertical: 14 * densityMultiplier,
         ),
       ),
-      textTheme: GoogleFonts.beVietnamProTextTheme().apply(
+      textTheme: ThemeData.light().textTheme.apply(
+        fontFamily: _kFontFamily,
         bodyColor: warmTextPrimary,
         displayColor: warmTextPrimary,
       ),
@@ -293,7 +303,8 @@ class AppTheme {
         elevation: 2,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return GoogleFonts.beVietnamPro(
+          return TextStyle(
+            fontFamily: _kFontFamily,
             fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? palette.hover : warmTextSecondary,
@@ -322,6 +333,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: _kFontFamily,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme.dark(
         primary: palette.primary,
@@ -337,7 +349,8 @@ class AppTheme {
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.beVietnamPro(
+        titleTextStyle: TextStyle(
+          fontFamily: _kFontFamily,
           fontSize: 18 * customization.fontSizeMultiplier,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
@@ -363,7 +376,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10 * densityMultiplier),
           ),
-          textStyle: GoogleFonts.beVietnamPro(
+          textStyle: TextStyle(
+            fontFamily: _kFontFamily,
             fontSize: 16 * customization.fontSizeMultiplier,
             fontWeight: FontWeight.w600,
           ),
@@ -387,7 +401,8 @@ class AppTheme {
           vertical: 16 * densityMultiplier,
         ),
       ),
-      textTheme: GoogleFonts.beVietnamProTextTheme().apply(
+      textTheme: ThemeData.dark().textTheme.apply(
+        fontFamily: _kFontFamily,
         bodyColor: AppColors.textPrimary,
         displayColor: AppColors.textPrimary,
       ),

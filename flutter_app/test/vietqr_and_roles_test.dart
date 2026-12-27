@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'package:bh_edu/config/theme.dart';
 import 'package:bh_edu/core/constants/app_constants.dart';
 import 'package:bh_edu/core/providers/customization_provider.dart';
 import 'package:bh_edu/core/services/app_update_service.dart';
+import 'package:bh_edu/core/services/cache_service.dart';
 import 'package:bh_edu/core/services/web_api_client.dart';
 import 'package:bh_edu/core/utils/vietqr.dart';
 import 'package:bh_edu/data/models/attendance_model.dart';
@@ -14,6 +14,7 @@ import 'package:bh_edu/data/repositories/dashboard_repository.dart';
 import 'package:bh_edu/shared/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -155,26 +156,17 @@ void main() {
   });
 
   group('Adaptive Light / Dark themes', () {
-    test('defaults to warm light theme and supports dark theme', () {
+    test('defaults to warm light theme using bundled BeVietnamPro font', () {
       const defaults = CustomizationState();
       expect(defaults.themeMode, ThemeMode.light);
 
-      // Build themes inside a guarded zone so offline GoogleFonts HTTP fetches
-      // blocked by TestWidgetsFlutterBinding don't trigger post-test async failures.
-      ThemeData? light;
-      ThemeData? dark;
-      runZonedGuarded(() {
-        light = AppTheme.dynamicLightTheme(defaults);
-        dark = AppTheme.dynamicDarkTheme(defaults.copyWith(themeMode: ThemeMode.dark));
-      }, (error, _) {
-        if (!error.toString().contains('fonts.gstatic.com') &&
-            !error.toString().contains('GoogleFonts')) {
-          throw error;
-        }
-      });
-      expect(light!.brightness, Brightness.light);
-      expect(dark!.brightness, Brightness.dark);
-      expect(light!.scaffoldBackgroundColor, const Color(0xFFFAF9F6));
+      final light = AppTheme.dynamicLightTheme(defaults);
+      final dark = AppTheme.dynamicDarkTheme(defaults.copyWith(themeMode: ThemeMode.dark));
+      expect(light.brightness, Brightness.light);
+      expect(dark.brightness, Brightness.dark);
+      expect(light.scaffoldBackgroundColor, const Color(0xFFFAF9F6));
+      expect(light.textTheme.bodyMedium?.fontFamily, 'BeVietnamPro');
+      expect(dark.textTheme.bodyMedium?.fontFamily, 'BeVietnamPro');
     });
   });
 
@@ -311,6 +303,52 @@ void main() {
         '_count': {'enrollments': 18},
       });
       expect(cls.enrolledCount, 18);
+    });
+
+    test('ClassModel toJson -> fromJson round-trip preserves offline cache fields', () {
+      const original = ClassModel(
+        id: 'cls-rt-1',
+        name: '9T2',
+        teacherName: 'Nguyễn Thị B',
+        subjectId: 'sub-1',
+        subjectName: 'Toán',
+        subjectCode: 'TOAN',
+        roomName: 'P203',
+        schedule: 'T2, T4 18:00',
+        enrolledCount: 22,
+      );
+      final restored = ClassModel.fromJson(original.toJson());
+      expect(restored.id, original.id);
+      expect(restored.name, original.name);
+      expect(restored.teacherName, original.teacherName);
+      expect(restored.subjectName, original.subjectName);
+      expect(restored.subjectCode, original.subjectCode);
+      expect(restored.roomName, original.roomName);
+      expect(restored.schedule, original.schedule);
+      expect(restored.enrolledCount, original.enrolledCount);
+    });
+  });
+
+  group('CacheService offline storage', () {
+    test('saves and restores cached lists for classes and timetable', () async {
+      SharedPreferences.setMockInitialValues({});
+      await CacheService.init();
+
+      await CacheService.saveList(CacheKeys.classes, [
+        {'id': 'c1', 'name': '9T1', 'enrolled_count': 20},
+      ]);
+      await CacheService.saveList('${CacheKeys.timetable}_2026-12-21_my', [
+        {'day_of_week': 0, 'start_time': '18:00:00', 'room': 'A101'},
+      ]);
+      await CacheService.updateLastSync();
+
+      final cachedClasses = CacheService.getList(CacheKeys.classes);
+      final cachedSlots = CacheService.getList('${CacheKeys.timetable}_2026-12-21_my');
+      expect(cachedClasses, isNotNull);
+      expect(cachedClasses!.first['name'], '9T1');
+      expect(cachedSlots, isNotNull);
+      expect(cachedSlots!.first['room'], 'A101');
+      expect(CacheService.isCacheValid(), isTrue);
     });
   });
 }

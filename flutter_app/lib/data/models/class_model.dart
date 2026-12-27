@@ -91,18 +91,30 @@ class ClassModel extends Equatable {
     );
   }
 
-  /// Convert to JSON
+  /// Convert to JSON (lossless for offline caching via ClassModel.fromJson)
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
       'name': name,
       'description': description,
       'teacher_id': teacherId,
       'subject_id': subjectId,
       'room_id': roomId,
+      'room': roomName,
+      'schedule': schedule,
       'academic_year': academicYear,
       'semester': semester,
       'capacity': capacity,
+      'enrolled_count': enrolledCount,
       'is_active': isActive,
+      'created_at': createdAt?.toIso8601String(),
+      if (teacherName != null) 'teacher': {'full_name': teacherName},
+      if (subjectName != null || subjectCode != null)
+        'subject': {
+          if (subjectId != null) 'id': subjectId,
+          if (subjectName != null) 'name': subjectName,
+          if (subjectCode != null) 'code': subjectCode,
+        },
     };
   }
 

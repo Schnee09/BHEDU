@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/cache_service.dart';
 import '../../data/models/class_model.dart';
 import '../../data/repositories/classes_repository.dart';
 import '../../data/repositories/grades_repository.dart';
@@ -19,7 +20,9 @@ final classesRepositoryProvider = Provider<ClassesRepository>((ref) {
 /// Classes list provider (for admin/staff)
 final classesListProvider = FutureProvider<List<ClassModel>>((ref) async {
   final repo = ref.watch(classesRepositoryProvider);
-  return repo.getClasses();
+  final classes = await repo.getClasses();
+  ref.read(isOfflineCacheActiveProvider.notifier).state = CacheService.lastFetchWasOffline;
+  return classes;
 });
 
 /// Teacher's classes provider
@@ -53,6 +56,21 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
       ),
       body: Column(
         children: [
+          if (ref.watch(isOfflineCacheActiveProvider))
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              color: AppColors.warning.withAlpha(32),
+              child: Text(
+                'Đang xem dữ liệu lưu ngoại tuyến • ${CacheService.formatLastSync()}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.warning,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

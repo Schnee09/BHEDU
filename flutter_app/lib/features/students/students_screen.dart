@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/cache_service.dart';
 import '../../data/models/profile_model.dart';
 import '../../data/repositories/students_repository.dart';
 
@@ -46,6 +47,7 @@ final filteredStudentsProvider = FutureProvider<List<ProfileModel>>((
     students = students.where((s) => s.status == statusFilter).toList();
   }
 
+  ref.read(isOfflineCacheActiveProvider.notifier).state = CacheService.lastFetchWasOffline;
   return students;
 });
 
@@ -105,6 +107,21 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ),
       body: Column(
         children: [
+          if (ref.watch(isOfflineCacheActiveProvider))
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              color: AppColors.warning.withAlpha(32),
+              child: Text(
+                'Đang xem dữ liệu lưu ngoại tuyến • ${CacheService.formatLastSync()}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.warning,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
           // Search bar
           Padding(
             padding: const EdgeInsets.all(16),

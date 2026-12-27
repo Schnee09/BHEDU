@@ -1,4 +1,5 @@
 /// Offline Cache Service - Local data caching with SharedPreferences
+/// Safe to call before init() (e.g., in unit tests without SharedPreferences setup).
 library;
 
 import 'dart:convert';
@@ -19,6 +20,14 @@ class CacheKeys {
 /// Cache service for offline support
 class CacheService {
   static SharedPreferences? _prefs;
+  static bool _lastFetchWasOffline = false;
+
+  static bool get isInitialized => _prefs != null;
+  static bool get lastFetchWasOffline => _lastFetchWasOffline;
+
+  static void markOfflineFallback(bool offline) {
+    _lastFetchWasOffline = offline;
+  }
 
   /// Initialize shared preferences
   static Future<void> init() async {
@@ -33,51 +42,67 @@ class CacheService {
     return _prefs!;
   }
 
-  /// Save JSON data to cache
+  /// Save JSON data to cache (no-op if uninitialized)
   static Future<bool> saveJson(String key, Map<String, dynamic> data) async {
-    return prefs.setString(key, jsonEncode(data));
+    if (_prefs == null) return false;
+    return _prefs!.setString(key, jsonEncode(data));
   }
 
-  /// Save list to cache
+  /// Save list to cache (no-op if uninitialized)
   static Future<bool> saveList(String key, List<Map<String, dynamic>> data) async {
-    return prefs.setString(key, jsonEncode(data));
+    if (_prefs == null) return false;
+    return _prefs!.setString(key, jsonEncode(data));
   }
 
   /// Get JSON data from cache
   static Map<String, dynamic>? getJson(String key) {
-    final data = prefs.getString(key);
+    if (_prefs == null) return null;
+    final data = _prefs!.getString(key);
     if (data == null) return null;
-    return jsonDecode(data) as Map<String, dynamic>;
+    try {
+      return jsonDecode(data) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Get list from cache
   static List<Map<String, dynamic>>? getList(String key) {
-    final data = prefs.getString(key);
+    if (_prefs == null) return null;
+    final data = _prefs!.getString(key);
     if (data == null) return null;
-    final list = jsonDecode(data) as List;
-    return list.map((e) => e as Map<String, dynamic>).toList();
+    try {
+      final list = jsonDecode(data) as List;
+      return list.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Clear specific cache
   static Future<bool> clear(String key) async {
-    return prefs.remove(key);
+    if (_prefs == null) return false;
+    return _prefs!.remove(key);
   }
 
   /// Clear all cache
   static Future<bool> clearAll() async {
-    return prefs.clear();
+    if (_prefs == null) return false;
+    return _prefs!.clear();
   }
 
   /// Get last sync time
   static DateTime? getLastSync() {
-    final timestamp = prefs.getInt(CacheKeys.lastSync);
+    if (_prefs == null) return null;
+    final timestamp = _prefs!.getInt(CacheKeys.lastSync);
     if (timestamp == null) return null;
     return DateTime.fromMillisecondsSinceEpoch(timestamp);
   }
 
   /// Update last sync time
   static Future<bool> updateLastSync() async {
-    return prefs.setInt(CacheKeys.lastSync, DateTime.now().millisecondsSinceEpoch);
+    if (_prefs == null) return false;
+    return _prefs!.setInt(CacheKeys.lastSync, DateTime.now().millisecondsSinceEpoch);
   }
 
   /// Check if cache is valid (within 1 hour)
@@ -86,21 +111,35 @@ class CacheService {
     if (lastSync == null) return false;
     return DateTime.now().difference(lastSync).inHours < 1;
   }
+
+  /// Human-readable last sync label in Vietnamese
+  static String formatLastSync() {
+    final lastSync = getLastSync();
+    if (lastSync == null) return 'chưa rõ thời gian';
+    final diff = DateTime.now().difference(lastSync);
+    if (diff.inMinutes < 1) return 'vừa đồng bộ';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} phút trước';
+    if (diff.inHours < 24) return '${diff.inHours} giờ trước';
+    return '${diff.inDays} ngày trước';
+  }
 }
 
 /// Network connectivity state
 enum ConnectivityState { online, offline }
 
-/// Connectivity provider (simplified - in production use connectivity_plus)
+/// Connectivity provider (simplified)
 final connectivityProvider = StateProvider<ConnectivityState>((ref) {
-  return ConnectivityState.online; // Default to online
+  return ConnectivityState.online;
 });
+
+/// True when the latest Classes / Students / Timetable view fell back to offline cache
+final isOfflineCacheActiveProvider = StateProvider<bool>((ref) => false);
 
 /// Cache status provider
 final cacheStatusProvider = Provider<CacheStatus>((ref) {
   final lastSync = CacheService.getLastSync();
   final isValid = CacheService.isCacheValid();
-  
+
   return CacheStatus(
     lastSync: lastSync,
     isValid: isValid,
