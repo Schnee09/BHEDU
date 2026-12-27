@@ -12,6 +12,7 @@ import { canChangeStudentRequestStatus } from '@/lib/auth/studentRequestAccess';
 import { getAuthContext } from '@/lib/auth/guard';
 import type { UserRole } from '@/lib/auth/core';
 import { reviewStudentRequestSchema } from '@/lib/schemas/requests/studentRequest';
+import { sendPushToUsers } from '@/lib/notifications/fcm';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -86,6 +87,33 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       reviewer_id: profile.id,
       reviewer_note: parsed.data.reviewer_note,
     });
+
+    // Best-effort FCM push dispatch (in-app row is already created by StudentRequestService)
+    if (parsed.data.status === 'approved' || parsed.data.status === 'rejected') {
+      try {
+        const recipients = [existing.student_id, existing.parent_id].filter((id): id is string =>
+          Boolean(id)
+        );
+        const typeLabel =
+          existing.request_type === 'leave_absence'
+            ? 'Đơn xin nghỉ phép'
+            : existing.request_type === 'makeup_class'
+              ? 'Đơn xin học bù'
+              : existing.request_type === 'class_transfer'
+                ? 'Đơn xin chuyển lớp'
+                : 'Đơn bảo lưu';
+        const statusText =
+          parsed.data.status === 'approved' ? 'đã được PHÊ DUYỆT' : 'đã bị TỪ CHỐI';
+        await sendPushToUsers(recipients, {
+          title: `Kết quả xét duyệt: ${typeLabel}`,
+          body: `${typeLabel}${existing.request_date ? ` ngày ${existing.request_date}` : ''} ${statusText}.${parsed.data.reviewer_note ? ` Phản hồi: "${parsed.data.reviewer_note}"` : ''}`,
+          category: 'academic',
+          link: '/dashboard/requests',
+        });
+      } catch (pushErr) {
+        console.warn('Request review push dispatch skipped:', pushErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,

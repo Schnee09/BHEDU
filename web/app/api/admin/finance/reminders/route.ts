@@ -14,6 +14,7 @@ import {
   buildTuitionReminderPayloads,
   type ReminderInvoiceInput,
 } from '@/lib/finance/tuitionReminder';
+import { sendPushToUsers } from '@/lib/notifications/fcm';
 
 const reminderBodySchema = z.object({
   academic_year_id: uuidSchema,
@@ -120,6 +121,22 @@ export const POST = createApiHandler(
       if (error) {
         throw new Error(`Không thể gửi thông báo nhắc học phí: ${error.message}`);
       }
+    }
+
+    // Best-effort FCM push dispatch (safe no-op until Firebase env is configured)
+    try {
+      await Promise.allSettled(
+        built.notifications.map((item) =>
+          sendPushToUsers([item.user_id], {
+            title: item.title,
+            body: item.message,
+            category: item.category,
+            link: item.link,
+          })
+        )
+      );
+    } catch (pushErr) {
+      console.warn('Tuition reminder push dispatch skipped:', pushErr);
     }
 
     return apiSuccess({
