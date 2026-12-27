@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'package:bh_edu/config/theme.dart';
 import 'package:bh_edu/core/constants/app_constants.dart';
 import 'package:bh_edu/core/providers/customization_provider.dart';
 import 'package:bh_edu/core/services/app_update_service.dart';
 import 'package:bh_edu/core/services/web_api_client.dart';
 import 'package:bh_edu/core/utils/vietqr.dart';
+import 'package:bh_edu/data/models/attendance_model.dart';
+import 'package:bh_edu/data/models/class_model.dart';
 import 'package:bh_edu/data/models/finance_models.dart';
+import 'package:bh_edu/data/models/grade_model.dart';
 import 'package:bh_edu/data/models/profile_model.dart';
 import 'package:bh_edu/data/repositories/dashboard_repository.dart';
+import 'package:bh_edu/shared/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -154,11 +159,129 @@ void main() {
       const defaults = CustomizationState();
       expect(defaults.themeMode, ThemeMode.light);
 
-      final light = AppTheme.dynamicLightTheme(defaults);
-      final dark = AppTheme.dynamicDarkTheme(defaults.copyWith(themeMode: ThemeMode.dark));
-      expect(light.brightness, Brightness.light);
-      expect(dark.brightness, Brightness.dark);
-      expect(light.scaffoldBackgroundColor, const Color(0xFFFAF9F6));
+      // Build themes inside a guarded zone so offline GoogleFonts HTTP fetches
+      // blocked by TestWidgetsFlutterBinding don't trigger post-test async failures.
+      ThemeData? light;
+      ThemeData? dark;
+      runZonedGuarded(() {
+        light = AppTheme.dynamicLightTheme(defaults);
+        dark = AppTheme.dynamicDarkTheme(defaults.copyWith(themeMode: ThemeMode.dark));
+      }, (error, _) {
+        if (!error.toString().contains('fonts.gstatic.com') &&
+            !error.toString().contains('GoogleFonts')) {
+          throw error;
+        }
+      });
+      expect(light!.brightness, Brightness.light);
+      expect(dark!.brightness, Brightness.dark);
+      expect(light!.scaffoldBackgroundColor, const Color(0xFFFAF9F6));
+    });
+  });
+
+  group('resolveAuthRedirect', () {
+    test('routes loading states to /splash without login flash', () {
+      expect(
+        resolveAuthRedirect(isLoading: true, isLoggedIn: false, location: '/dashboard'),
+        '/splash',
+      );
+      expect(
+        resolveAuthRedirect(isLoading: true, isLoggedIn: false, location: '/splash'),
+        isNull,
+      );
+    });
+
+    test('protects private routes and allows forgot-password when logged out', () {
+      expect(
+        resolveAuthRedirect(isLoading: false, isLoggedIn: false, location: '/dashboard'),
+        '/login',
+      );
+      expect(
+        resolveAuthRedirect(isLoading: false, isLoggedIn: false, location: '/forgot-password'),
+        isNull,
+      );
+      expect(
+        resolveAuthRedirect(isLoading: false, isLoggedIn: false, location: '/login'),
+        isNull,
+      );
+    });
+
+    test('redirects logged-in user from /splash or /login to /dashboard', () {
+      expect(
+        resolveAuthRedirect(isLoading: false, isLoggedIn: true, location: '/splash'),
+        '/dashboard',
+      );
+      expect(
+        resolveAuthRedirect(isLoading: false, isLoggedIn: true, location: '/login'),
+        '/dashboard',
+      );
+      expect(
+        resolveAuthRedirect(isLoading: false, isLoggedIn: true, location: '/attendance'),
+        isNull,
+      );
+    });
+  });
+
+  group('Web API model parsers', () {
+    test('ClassModel parses Web API subject, room, teacher, and student_count', () {
+      final cls = ClassModel.fromJson({
+        'id': 'cls-1',
+        'name': '9T1',
+        'subject': {'id': 'sub-1', 'name': 'Toán', 'code': 'TOAN'},
+        'teacher': {'full_name': 'Nguyễn Văn A'},
+        'room': 'A101',
+        'student_count': 24,
+      });
+      expect(cls.subjectName, 'Toán');
+      expect(cls.subjectCode, 'TOAN');
+      expect(cls.teacherName, 'Nguyễn Văn A');
+      expect(cls.roomName, 'A101');
+      expect(cls.enrolledCount, 24);
+    });
+
+    test('AttendanceModel parses remarks, student, and class from Web API', () {
+      final att = AttendanceModel.fromJson({
+        'id': 'att-1',
+        'student_id': 'stu-1',
+        'class_id': 'cls-1',
+        'date': '2026-12-27',
+        'status': 'excused',
+        'remarks': 'Nghỉ ốm có phép',
+        'student': {'full_name': 'Trần Minh Anh'},
+        'class': {'name': '9T1'},
+      });
+      expect(att.status, AttendanceStatus.excused);
+      expect(att.notes, 'Nghỉ ốm có phép');
+      expect(att.studentName, 'Trần Minh Anh');
+      expect(att.className, '9T1');
+    });
+
+    test('GradeModel normalizes component_type aliases and feedback', () {
+      final g15 = GradeModel.fromJson({
+        'id': 'g-1',
+        'student_id': 'stu-1',
+        'component_type': 'fifteen_min',
+        'score': 8.5,
+        'feedback': 'Làm bài tốt',
+        'subject': {'name': 'Văn', 'code': 'VAN'},
+      });
+      final g1p = GradeModel.fromJson({
+        'id': 'g-2',
+        'student_id': 'stu-1',
+        'component_type': 'one_period',
+        'score': 7.5,
+      });
+      final gMid = GradeModel.fromJson({
+        'id': 'g-3',
+        'student_id': 'stu-1',
+        'component_type': 'midterm',
+        'score': 9.0,
+      });
+      expect(g15.category, GradeCategory.quiz15);
+      expect(g15.notes, 'Làm bài tốt');
+      expect(g15.subjectName, 'Văn');
+      expect(g15.subjectCode, 'VAN');
+      expect(g1p.category, GradeCategory.oneperiod);
+      expect(gMid.category, GradeCategory.midterm);
     });
   });
 }
