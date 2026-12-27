@@ -12,6 +12,7 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/finance/finance_screen.dart';
 import '../features/search/search_screen.dart';
+import '../features/admin/academic_setup_screen.dart';
 import '../features/admin/announcements_screen.dart';
 import '../features/admin/audit_logs_screen.dart';
 import '../features/admin/parent_links_screen.dart';
@@ -23,7 +24,9 @@ import '../features/calendar/calendar_screen.dart';
 import '../features/classes/classes_screen.dart';
 import '../features/classes/class_detail_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/directory/teachers_tutors_screen.dart';
 import '../features/enrollments/enrollments_screen.dart';
+import '../features/finance/tuition_matrix_screen.dart';
 import '../features/grades/grades_screen.dart';
 import '../features/grades/grade_entry_screen.dart';
 import '../features/help/help_guide_screen.dart';
@@ -32,6 +35,7 @@ import '../features/notifications/notifications_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/reception/reception_screen.dart';
 import '../features/reports/reports_screen.dart';
+import '../features/requests/requests_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/students/monthly_slip_screen.dart';
 import '../features/students/students_screen.dart';
@@ -279,6 +283,36 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/search',
             name: 'search',
             builder: (context, state) => const SearchScreen(),
+          ),
+          GoRoute(
+            path: '/requests',
+            name: 'requests',
+            builder: (context, state) => const RequestsScreen(),
+          ),
+          GoRoute(
+            path: '/teachers',
+            name: 'teachers',
+            builder: (context, state) => const TeachersTutorsScreen(initialTab: 0),
+          ),
+          GoRoute(
+            path: '/tutors',
+            name: 'tutors',
+            builder: (context, state) => const TeachersTutorsScreen(initialTab: 1),
+          ),
+          GoRoute(
+            path: '/subjects',
+            name: 'subjects',
+            builder: (context, state) => const AcademicSetupScreen(initialTab: 0),
+          ),
+          GoRoute(
+            path: '/academic-years',
+            name: 'academic-years',
+            builder: (context, state) => const AcademicSetupScreen(initialTab: 1),
+          ),
+          GoRoute(
+            path: '/tuition-matrix',
+            name: 'tuition-matrix',
+            builder: (context, state) => const TuitionMatrixScreen(),
           ),
           GoRoute(
             path: '/notifications',
