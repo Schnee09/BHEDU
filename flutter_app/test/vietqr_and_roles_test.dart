@@ -1,11 +1,18 @@
+import 'package:bh_edu/config/theme.dart';
 import 'package:bh_edu/core/constants/app_constants.dart';
+import 'package:bh_edu/core/providers/customization_provider.dart';
 import 'package:bh_edu/core/services/app_update_service.dart';
 import 'package:bh_edu/core/services/web_api_client.dart';
 import 'package:bh_edu/core/utils/vietqr.dart';
 import 'package:bh_edu/data/models/finance_models.dart';
+import 'package:bh_edu/data/models/profile_model.dart';
+import 'package:bh_edu/data/repositories/dashboard_repository.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('UserRole', () {
     test('parses all 8 BH-EDU roles accurately', () {
       expect(UserRole.fromString('super_admin'), UserRole.superAdmin);
@@ -109,6 +116,49 @@ void main() {
       const client = WebApiClient(baseUrl: 'https://bhedu.vercel.app/');
       final uri = client.buildUri('/api/admin/reception/students', {'q': 'Minh Anh'});
       expect(uri.toString(), 'https://bhedu.vercel.app/api/admin/reception/students?q=Minh+Anh');
+    });
+  });
+
+  group('ProfileModel & DashboardStats', () {
+    test('parses active_classes and role helpers from Web API JSON', () {
+      final profile = ProfileModel.fromJson({
+        'id': 'stu-1',
+        'full_name': 'Nguyễn Minh Anh',
+        'email': 'hs@student.bhedu.vn',
+        'role': 'student',
+        'status': 'active',
+        'grade_level': 'Lớp 9',
+        'active_classes': ['9T1', '9E2'],
+      });
+      expect(profile.activeClasses, ['9T1', '9E2']);
+      expect(profile.gradeLevel, 'Lớp 9');
+      expect(profile.isStudent, isTrue);
+      expect(profile.isManagement, isFalse);
+
+      final stats = DashboardStats.fromApiJson({
+        'totalStudents': 467,
+        'totalTeachers': 14,
+        'totalClasses': 58,
+        'attendanceRate': 96.4,
+        'averageGPA': 8.2,
+        'attendanceToday': 120,
+      });
+      expect(stats.totalStudents, 467);
+      expect(stats.totalClasses, 58);
+      expect(stats.averageGrade, 8.2);
+    });
+  });
+
+  group('Adaptive Light / Dark themes', () {
+    test('defaults to warm light theme and supports dark theme', () {
+      const defaults = CustomizationState();
+      expect(defaults.themeMode, ThemeMode.light);
+
+      final light = AppTheme.dynamicLightTheme(defaults);
+      final dark = AppTheme.dynamicDarkTheme(defaults.copyWith(themeMode: ThemeMode.dark));
+      expect(light.brightness, Brightness.light);
+      expect(dark.brightness, Brightness.dark);
+      expect(light.scaffoldBackgroundColor, const Color(0xFFFAF9F6));
     });
   });
 }
