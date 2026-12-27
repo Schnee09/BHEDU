@@ -15,7 +15,11 @@ import '../features/search/search_screen.dart';
 import '../features/admin/academic_setup_screen.dart';
 import '../features/admin/announcements_screen.dart';
 import '../features/admin/audit_logs_screen.dart';
+import '../features/admin/grading_scales_screen.dart';
+import '../features/admin/invitations_screen.dart';
 import '../features/admin/parent_links_screen.dart';
+import '../features/admin/permissions_screen.dart';
+import '../features/admin/system_health_screen.dart';
 import '../features/admin/users_management_screen.dart';
 import '../features/attendance/attendance_screen.dart';
 import '../features/attendance/attendance_marking_screen.dart';
@@ -313,6 +317,26 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/tuition-matrix',
             name: 'tuition-matrix',
             builder: (context, state) => const TuitionMatrixScreen(),
+          ),
+          GoRoute(
+            path: '/grading-scales',
+            name: 'grading-scales',
+            builder: (context, state) => const GradingScalesScreen(),
+          ),
+          GoRoute(
+            path: '/permissions',
+            name: 'permissions',
+            builder: (context, state) => const PermissionsScreen(),
+          ),
+          GoRoute(
+            path: '/invitations',
+            name: 'invitations',
+            builder: (context, state) => const InvitationsScreen(),
+          ),
+          GoRoute(
+            path: '/system-health',
+            name: 'system-health',
+            builder: (context, state) => const SystemHealthScreen(),
           ),
           GoRoute(
             path: '/notifications',
