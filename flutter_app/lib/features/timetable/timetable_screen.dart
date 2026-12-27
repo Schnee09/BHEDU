@@ -160,7 +160,7 @@ class _DayTabsState extends State<_DayTabs> {
 
   @override
   Widget build(BuildContext context) {
-    final dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
     return Container(
       height: 70,

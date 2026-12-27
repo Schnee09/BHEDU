@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
@@ -86,25 +87,26 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
 
   Future<void> _saveAttendance() async {
     setState(() => _isSaving = true);
-    
+
     try {
       final entries = ref.read(classAttendanceProvider(widget.classId));
       final repo = AttendanceRepository();
       final today = DateTime.now().toIso8601String().split('T')[0];
 
-      for (final entry in entries) {
-        await repo.markAttendance(
-          studentId: entry.student.id,
-          classId: widget.classId,
-          date: today,
-          status: entry.status.value,
-        );
-      }
+      final records = entries
+          .map((e) => {'student_id': e.student.id, 'status': e.status.value})
+          .toList();
+
+      await repo.markBulkAttendance(
+        classId: widget.classId,
+        date: today,
+        records: records,
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Attendance saved successfully!'),
+            content: Text('Đã lưu điểm danh thành công!'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -114,14 +116,51 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('Lỗi lưu điểm danh: $e'),
             backgroundColor: AppColors.error,
           ),
         );
       }
     } finally {
-      setState(() => _isSaving = false);
+      if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  void _copyZaloSummary() {
+    final entries = ref.read(classAttendanceProvider(widget.classId));
+    if (entries.isEmpty) return;
+
+    final now = DateTime.now();
+    final dateLabel =
+        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+    final present = entries.where((e) => e.status == AttendanceStatus.present).length;
+    final lateList = entries
+        .where((e) => e.status == AttendanceStatus.late)
+        .map((e) => e.student.fullName)
+        .toList();
+    final excusedList = entries
+        .where((e) => e.status == AttendanceStatus.excused)
+        .map((e) => e.student.fullName)
+        .toList();
+    final absentList = entries
+        .where((e) => e.status == AttendanceStatus.absent)
+        .map((e) => e.student.fullName)
+        .toList();
+
+    final lines = <String>[
+      '[BÁO CÁO ĐIỂM DANH - LỚP ${widget.className}]',
+      'Ngày: $dateLabel',
+      'Tổng sĩ số: ${entries.length} • Có mặt: $present',
+      if (lateList.isNotEmpty) 'Đi muộn (${lateList.length}): ${lateList.join(', ')}',
+      if (excusedList.isNotEmpty) 'Vắng có phép (${excusedList.length}): ${excusedList.join(', ')}',
+      if (absentList.isNotEmpty) 'Vắng không phép (${absentList.length}): ${absentList.join(', ')}',
+      if (lateList.isEmpty && excusedList.isEmpty && absentList.isEmpty) 'Lớp đi học đầy đủ 100%!',
+    ];
+
+    Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Đã sao chép báo cáo điểm danh Zalo!')),
+    );
   }
 
   @override
@@ -132,6 +171,11 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
       appBar: AppBar(
         title: Text(widget.className),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.copy_all_outlined),
+            tooltip: 'Sao chép báo cáo Zalo',
+            onPressed: entries.isEmpty ? null : _copyZaloSummary,
+          ),
           PopupMenuButton<String>(
             onSelected: (value) {
               final notifier = ref.read(classAttendanceProvider(widget.classId).notifier);

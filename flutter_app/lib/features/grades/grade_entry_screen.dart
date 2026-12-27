@@ -250,7 +250,7 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _students.isEmpty
-                    ? const Center(child: Text('Không có học sinh trong lớp này'))
+                    ? const Center(child: Text('Lớp này hiện chưa có học sinh ghi danh'))
                     : ListView.builder(
                         padding: const EdgeInsets.all(8),
                         itemCount: _students.length,
