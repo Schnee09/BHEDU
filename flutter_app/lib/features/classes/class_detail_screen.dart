@@ -1,4 +1,4 @@
-/// Class Detail Screen - View class info, students, and attendance
+/// Class Detail Screen - full Vietnamese UI, real Web API bundle (students + timetable), edit class dialog
 library;
 
 import 'package:flutter/material.dart';
@@ -8,18 +8,11 @@ import '../../config/theme.dart';
 import '../../data/models/class_model.dart';
 import '../../data/models/profile_model.dart';
 import '../../data/repositories/classes_repository.dart';
-import '../../data/repositories/students_repository.dart';
+import '../../data/repositories/grades_repository.dart';
+import '../../shared/providers/auth_provider.dart';
 
-/// Selected class provider
-final selectedClassProvider = FutureProvider.family<ClassModel?, String>((ref, classId) async {
-  final repo = ref.watch(Provider((ref) => ClassesRepository()));
-  return repo.getClass(classId);
-});
-
-/// Class students provider
-final classStudentsProvider = FutureProvider.family<List<ProfileModel>, String>((ref, classId) async {
-  final repo = ref.watch(Provider((ref) => StudentsRepository()));
-  return repo.getStudentsInClass(classId);
+final classDetailBundleProvider = FutureProvider.family<ClassDetailBundle?, String>((ref, classId) async {
+  return ClassesRepository().getClassDetailWithTimetable(classId);
 });
 
 class ClassDetailScreen extends ConsumerWidget {
@@ -27,134 +20,303 @@ class ClassDetailScreen extends ConsumerWidget {
 
   const ClassDetailScreen({super.key, required this.classId});
 
+  String _dayLabel(dynamic dayOfWeek) {
+    final day = (dayOfWeek as num?)?.toInt() ?? 1;
+    switch (day) {
+      case 0:
+      case 7:
+        return 'Chủ nhật';
+      case 1:
+        return 'Thứ 2';
+      case 2:
+        return 'Thứ 3';
+      case 3:
+        return 'Thứ 4';
+      case 4:
+        return 'Thứ 5';
+      case 5:
+        return 'Thứ 6';
+      case 6:
+        return 'Thứ 7';
+      default:
+        return 'Thứ $day';
+    }
+  }
+
+  Future<void> _showEditClassDialog(BuildContext context, WidgetRef ref, ClassModel cls) async {
+    final nameCtrl = TextEditingController(text: cls.name);
+    final roomCtrl = TextEditingController(text: cls.roomName ?? '');
+    final scheduleCtrl = TextEditingController(text: cls.schedule ?? '');
+    final capacityCtrl = TextEditingController(text: cls.capacity?.toString() ?? '');
+    String? subjectId = cls.subjectId;
+    List<SubjectOption> subjects = const [];
+    try {
+      subjects = await GradesRepository().getSubjects();
+    } catch (_) {}
+
+    if (!context.mounted) return;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Chỉnh sửa lớp học'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Tên lớp *'),
+                ),
+                const SizedBox(height: 12),
+                if (subjects.isNotEmpty) ...[
+                  DropdownButtonFormField<String?>(
+                    initialValue: subjects.any((s) => s.id == subjectId) ? subjectId : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Môn học'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Chưa chọn môn')),
+                      ...subjects.map(
+                        (s) => DropdownMenuItem<String?>(value: s.id, child: Text(s.name)),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => subjectId = v),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                TextField(
+                  controller: roomCtrl,
+                  decoration: const InputDecoration(labelText: 'Phòng học'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: scheduleCtrl,
+                  decoration: const InputDecoration(labelText: 'Lịch học'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: capacityCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Sĩ số tối đa'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+            ElevatedButton(
+              onPressed: () async {
+                if (nameCtrl.text.trim().isEmpty) return;
+                try {
+                  await ClassesRepository().updateClass(
+                    cls.id,
+                    name: nameCtrl.text,
+                    subjectId: subjectId ?? '',
+                    room: roomCtrl.text,
+                    schedule: scheduleCtrl.text,
+                    capacity: int.tryParse(capacityCtrl.text.trim()),
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (e) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(content: Text('Lỗi: $e'), backgroundColor: AppColors.error),
+                    );
+                  }
+                }
+              },
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved == true) {
+      ref.invalidate(classDetailBundleProvider(classId));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã cập nhật lớp học'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    }
+  }
+
+  String _gradeEntryRoute(ClassModel cls) {
+    final params = <String, String>{
+      'classId': cls.id,
+      'className': cls.name,
+      if (cls.subjectId != null && cls.subjectId!.isNotEmpty) 'subjectId': cls.subjectId!,
+      if (cls.subjectCode != null && cls.subjectCode!.isNotEmpty) 'subjectCode': cls.subjectCode!,
+    };
+    return Uri(path: '/grade-entry', queryParameters: params).toString();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final classAsync = ref.watch(selectedClassProvider(classId));
-    final studentsAsync = ref.watch(classStudentsProvider(classId));
+    final bundleAsync = ref.watch(classDetailBundleProvider(classId));
+    final isManagement = ref.watch(authNotifierProvider).value?.isManagement ?? false;
 
     return Scaffold(
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: const Text('Chi tiết lớp học'),
         actions: [
-          // QR Scanner
           IconButton(
             icon: const Icon(Icons.qr_code_scanner),
-            onPressed: () {
-              context.push('/qr-scanner?classId=$classId');
-            },
+            tooltip: 'Quét QR điểm danh',
+            onPressed: () => context.push('/qr-scanner?classId=$classId'),
           ),
-          // More options
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              final className = classAsync.value?.name ?? 'Class';
-              if (value == 'grades') {
-                context.push('/grade-entry?classId=$classId&className=${Uri.encodeComponent(className)}');
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(value: 'grades', child: Text('Nhập điểm')),
-            ],
-          ),
+          if (isManagement && bundleAsync.value != null)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Chỉnh sửa lớp',
+              onPressed: () => _showEditClassDialog(context, ref, bundleAsync.value!.classModel),
+            ),
         ],
       ),
-      body: classAsync.when(
-        data: (classModel) => classModel == null
-            ? const Center(child: Text('Không tìm thấy lớp học'))
-            : _ClassDetailView(
-                classModel: classModel,
-                studentsAsync: studentsAsync,
+      body: RefreshIndicator(
+        onRefresh: () async => ref.invalidate(classDetailBundleProvider(classId)),
+        child: bundleAsync.when(
+          data: (bundle) {
+            if (bundle == null) {
+              return ListView(
+                children: const [
+                  SizedBox(height: 120),
+                  Center(child: Text('Không tìm thấy lớp học')),
+                ],
+              );
+            }
+            final cls = bundle.classModel;
+            final students = bundle.students;
+            final slots = bundle.timetable;
+
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ClassHeader(classModel: cls, studentCount: students.length),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _QuickActionCard(
+                          icon: Icons.how_to_reg,
+                          label: 'Điểm danh',
+                          color: AppColors.success,
+                          onTap: () => context.push(
+                            '/attendance-marking?classId=${cls.id}&className=${Uri.encodeComponent(cls.name)}',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _QuickActionCard(
+                          icon: Icons.grade,
+                          label: 'Nhập điểm',
+                          color: AppColors.primary,
+                          onTap: () => context.push(_gradeEntryRoute(cls)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  _InfoSection(classModel: cls),
+                  if (slots.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      'Lịch học cố định (${slots.length})',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: context.textPrimary,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    ...slots.map((slot) {
+                      final start = (slot['start_time'] as String? ?? '').replaceFirst(RegExp(r':00$'), '');
+                      final end = (slot['end_time'] as String? ?? '').replaceFirst(RegExp(r':00$'), '');
+                      final room = slot['room'] as String?;
+                      final subj = slot['subject'] is Map ? (slot['subject'] as Map)['name'] as String? : null;
+                      return Card(
+                        color: context.surfaceCard,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: AppColors.info.withAlpha(24),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.schedule, color: AppColors.info, size: 20),
+                          ),
+                          title: Text(
+                            '${_dayLabel(slot['day_of_week'])} • $start - $end',
+                            style: TextStyle(fontWeight: FontWeight.w600, color: context.textPrimary),
+                          ),
+                          subtitle: Text(
+                            [if (subj != null) subj, if (room != null && room.isNotEmpty) 'Phòng $room'].join(' • '),
+                            style: TextStyle(fontSize: 12, color: context.textSecondary),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                  const SizedBox(height: 20),
+                  Text(
+                    'Học sinh (${students.length})',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: context.textPrimary,
+                        ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (students.isEmpty)
+                    const _EmptyState()
+                  else
+                    ...students.map((s) => _StudentTile(student: s)),
+                  const SizedBox(height: 80),
+                ],
               ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Lỗi: $e')),
-      ),
-      floatingActionButton: classAsync.when(
-        data: (classModel) => FloatingActionButton.extended(
-          onPressed: () {
-            final className = classModel?.name ?? 'Class';
-            context.push('/attendance-marking?classId=$classId&className=${Uri.encodeComponent(className)}');
+            );
           },
-          icon: const Icon(Icons.how_to_reg),
-          label: const Text('Điểm danh'),
-        ),
-        loading: () => null,
-        error: (_, __) => null,
-      ),
-    );
-  }
-}
-
-class _ClassDetailView extends StatelessWidget {
-  final ClassModel classModel;
-  final AsyncValue<List<ProfileModel>> studentsAsync;
-
-  const _ClassDetailView({
-    required this.classModel,
-    required this.studentsAsync,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Class Header
-          _ClassHeader(classModel: classModel),
-          const SizedBox(height: 16),
-
-          // Quick Actions
-          Row(
-            children: [
-              Expanded(
-                child: _QuickActionCard(
-                  icon: Icons.how_to_reg,
-                  label: 'Điểm danh',
-                  color: AppColors.success,
-                  onTap: () {
-                    context.push('/attendance-marking?classId=${classModel.id}&className=${Uri.encodeComponent(classModel.name)}');
-                  },
-                ),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Không thể tải chi tiết lớp: $e', textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => ref.invalidate(classDetailBundleProvider(classId)),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Thử lại'),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _QuickActionCard(
-                  icon: Icons.grade,
-                  label: 'Nhập điểm',
-                  color: AppColors.primary,
-                  onTap: () {
-                    context.push('/grade-entry?classId=${classModel.id}&className=${Uri.encodeComponent(classModel.name)}');
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-
-          // Class Info
-          _InfoSection(classModel: classModel),
-          const SizedBox(height: 24),
-
-          // Students List
-          Text(
-            'Học sinh (${studentsAsync.value?.length ?? 0})',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 12),
-          studentsAsync.when(
-            data: (students) => students.isEmpty
-                ? const _EmptyState()
-                : Column(
-                    children: students.map((s) => _StudentTile(student: s)).toList(),
-                  ),
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Text('Lỗi: $e'),
-          ),
-          const SizedBox(height: 80), // FAB spacing
-        ],
+        ),
       ),
+      floatingActionButton: bundleAsync.value == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () {
+                final cls = bundleAsync.value!.classModel;
+                context.push(
+                  '/attendance-marking?classId=${cls.id}&className=${Uri.encodeComponent(cls.name)}',
+                );
+              },
+              icon: const Icon(Icons.how_to_reg),
+              label: const Text('Điểm danh'),
+            ),
     );
   }
 }
@@ -175,6 +337,7 @@ class _QuickActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: context.surfaceCard,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -182,9 +345,9 @@ class _QuickActionCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              Icon(icon, size: 32, color: color),
-              const SizedBox(height: 8),
-              Text(label, style: TextStyle(fontWeight: FontWeight.w500, color: color)),
+              Icon(icon, size: 30, color: color),
+              const SizedBox(height: 6),
+              Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
             ],
           ),
         ),
@@ -195,8 +358,9 @@ class _QuickActionCard extends StatelessWidget {
 
 class _ClassHeader extends StatelessWidget {
   final ClassModel classModel;
+  final int studentCount;
 
-  const _ClassHeader({required this.classModel});
+  const _ClassHeader({required this.classModel, required this.studentCount});
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +369,7 @@ class _ClassHeader extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.info, AppColors.info.withAlpha(180)],
+          colors: [AppColors.info, AppColors.info.withAlpha(185)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -217,50 +381,40 @@ class _ClassHeader extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(50),
+                  color: Colors.white.withAlpha(48),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.class_, color: Colors.white, size: 32),
+                child: const Icon(Icons.class_, color: Colors.white, size: 28),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       classModel.name,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                     if (classModel.subjectName != null)
-                      Text(
-                        classModel.subjectName!,
-                        style: TextStyle(color: Colors.white.withAlpha(200)),
-                      ),
+                      Text(classModel.subjectName!, style: TextStyle(color: Colors.white.withAlpha(210))),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              _HeaderChip(
-                icon: Icons.people,
-                label: '${classModel.enrolledCount ?? 0} students',
-              ),
-              const SizedBox(width: 12),
-              if (classModel.roomName != null)
-                _HeaderChip(
-                  icon: Icons.room,
-                  label: classModel.roomName!,
-                ),
+              _HeaderChip(icon: Icons.people, label: '$studentCount học sinh'),
+              if (classModel.roomName != null && classModel.roomName!.isNotEmpty)
+                _HeaderChip(icon: Icons.room, label: classModel.roomName!),
+              if (classModel.capacity != null)
+                _HeaderChip(icon: Icons.groups_outlined, label: 'Tối đa ${classModel.capacity}'),
             ],
           ),
         ],
@@ -278,7 +432,7 @@ class _HeaderChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: Colors.white.withAlpha(40),
         borderRadius: BorderRadius.circular(20),
@@ -288,10 +442,7 @@ class _HeaderChip extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: Colors.white),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontSize: 12),
-          ),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
         ],
       ),
     );
@@ -306,25 +457,15 @@ class _InfoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: context.surfaceCard,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            _InfoRow(
-              icon: Icons.person,
-              label: 'Teacher',
-              value: classModel.teacherName ?? 'Not assigned',
-            ),
-            _InfoRow(
-              icon: Icons.book,
-              label: 'Subject',
-              value: classModel.subjectName ?? '-',
-            ),
-            _InfoRow(
-              icon: Icons.schedule,
-              label: 'Schedule',
-              value: classModel.schedule ?? 'Not set',
-            ),
+            _InfoRow(icon: Icons.person, label: 'Giáo viên', value: classModel.teacherName ?? 'Chưa phân công'),
+            _InfoRow(icon: Icons.book, label: 'Môn học', value: classModel.subjectName ?? 'Chưa gán'),
+            _InfoRow(icon: Icons.room, label: 'Phòng học', value: classModel.roomName ?? 'Chưa gán'),
+            _InfoRow(icon: Icons.schedule, label: 'Lịch học', value: classModel.schedule ?? 'Chưa thiết lập'),
           ],
         ),
       ),
@@ -337,23 +478,25 @@ class _InfoRow extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+  const _InfoRow({required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.textMuted),
-          const SizedBox(width: 12),
+          Icon(icon, size: 18, color: AppColors.textMuted),
+          const SizedBox(width: 10),
           Text(label, style: TextStyle(color: context.textSecondary)),
           const Spacer(),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(fontWeight: FontWeight.w500, color: context.textPrimary),
+            ),
+          ),
         ],
       ),
     );
@@ -368,24 +511,23 @@ class _StudentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: context.surfaceCard,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: AppColors.student.withAlpha(30),
           child: Text(
             student.initial,
-            style: const TextStyle(
-              color: AppColors.student,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(color: AppColors.student, fontWeight: FontWeight.bold),
           ),
         ),
-        title: Text(student.fullName),
-        subtitle: Text(student.studentCode ?? ''),
+        title: Text(student.fullName, style: TextStyle(fontWeight: FontWeight.w600, color: context.textPrimary)),
+        subtitle: Text(
+          student.studentCode ?? student.gradeLevel ?? '',
+          style: TextStyle(color: context.textSecondary, fontSize: 12),
+        ),
         trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
-        onTap: () {
-          context.push('/students/${student.id}');
-        },
+        onTap: () => context.push('/students/${student.id}'),
       ),
     );
   }
@@ -397,16 +539,13 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(28),
       child: Center(
         child: Column(
           children: [
-            Icon(Icons.people_outline, size: 48, color: AppColors.textMuted),
-            const SizedBox(height: 12),
-            Text(
-              'No students enrolled',
-              style: TextStyle(color: context.textSecondary),
-            ),
+            const Icon(Icons.people_outline, size: 48, color: AppColors.textMuted),
+            const SizedBox(height: 10),
+            Text('Lớp này chưa có học sinh ghi danh', style: TextStyle(color: context.textSecondary)),
           ],
         ),
       ),

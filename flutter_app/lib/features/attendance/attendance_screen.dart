@@ -1,63 +1,64 @@
-/// Attendance Screen - View attendance history
+/// Attendance Screen - full Vietnamese UI, role-scoped for Management, Teacher, Parent, and Student
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../data/models/attendance_model.dart';
 import '../../data/models/class_model.dart';
-import '../../data/models/profile_model.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/classes_repository.dart';
 import '../../shared/providers/auth_provider.dart';
+import '../finance/finance_screen.dart';
 import 'attendance_marking_screen.dart';
-import 'qr_scanner_screen.dart'; // QR integration is now complete
+import 'qr_scanner_screen.dart';
 
 /// Attendance repository provider
 final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
   return AttendanceRepository();
 });
 
-/// Selected date range provider
+/// Selected date range provider (for student/parent history)
 final attendanceDateRangeProvider = StateProvider<DateTimeRange?>((ref) => null);
 
-/// Attendance list provider - now with optional date range
+/// Attendance list provider for a student
 final attendanceListProvider = FutureProvider.family<List<AttendanceModel>, String>((ref, studentId) async {
   final repo = ref.watch(attendanceRepositoryProvider);
   final dateRange = ref.watch(attendanceDateRangeProvider);
-  
-  // NOTE: Repository needs updating to handle date range, or we filter client-side for now
-  // For now, client-side filtering since repo getStudentAttendance is simple
-  final records = await repo.getStudentAttendance(studentId: studentId);
-  
-  if (dateRange == null) return records;
-  
-  return records.where((r) {
-    try {
-      final recordDate = DateTime.parse(r.date);
-      // Normalized dates to avoid time comparison issues
-      final start = DateTime(dateRange.start.year, dateRange.start.month, dateRange.start.day);
-      final end = DateTime(dateRange.end.year, dateRange.end.month, dateRange.end.day).add(const Duration(days: 1));
-      return recordDate.isAfter(start.subtract(const Duration(seconds: 1))) && 
-             recordDate.isBefore(end);
-    } catch (_) {
-      return true;
-    }
-  }).toList();
+  if (studentId.isEmpty) return [];
+
+  final dateFrom = dateRange != null ? DateFormat('yyyy-MM-dd').format(dateRange.start) : null;
+  final dateTo = dateRange != null ? DateFormat('yyyy-MM-dd').format(dateRange.end) : null;
+
+  return repo.getStudentAttendance(
+    studentId: studentId,
+    dateFrom: dateFrom,
+    dateTo: dateTo,
+  );
 });
 
-/// Attendance summary provider
+/// Attendance summary provider for a student
 final attendanceSummaryProvider = FutureProvider.family<Map<String, int>, String>((ref, studentId) async {
   final repo = ref.watch(attendanceRepositoryProvider);
-  // Summary is usually for all time or a specific period
+  if (studentId.isEmpty) {
+    return {'present': 0, 'absent': 0, 'late': 0, 'excused': 0};
+  }
   return repo.getAttendanceSummary(studentId: studentId);
 });
 
-/// Classes provider for teacher
+/// Role-scoped classes provider via Web API (/api/classes)
+final attendanceClassesProvider = FutureProvider<List<ClassModel>>((ref) async {
+  final repo = ClassesRepository();
+  return repo.getClasses();
+});
+
+/// Teacher classes alias kept for any legacy callers
 final teacherClassesProvider = FutureProvider.family<List<ClassModel>, String>((ref, teacherId) async {
   final repo = ClassesRepository();
-  return repo.getTeacherClasses(teacherId);
+  return repo.getClasses();
 });
 
 class AttendanceScreen extends ConsumerWidget {
@@ -65,67 +66,110 @@ class AttendanceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authNotifierProvider);
-    final profile = authState.value;
-    final isStudent = profile?.role == UserRole.student;
+    final profile = ref.watch(authNotifierProvider).value;
+    final role = profile?.role ?? UserRole.student;
+    final isStudent = role == UserRole.student;
+    final isParent = role == UserRole.parent;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isStudent ? 'Chuyên cần của tôi' : 'Điểm danh'),
-        actions: [
-          IconButton(
-            icon: Icon(
-              ref.watch(attendanceDateRangeProvider) != null 
-                  ? Icons.filter_alt_off 
-                  : Icons.calendar_month,
+    if (isStudent || isParent) {
+      return Scaffold(
+        backgroundColor: context.scaffoldBg,
+        appBar: AppBar(
+          title: Text(isStudent ? 'Chuyên cần của tôi' : 'Chuyên cần của con'),
+          actions: [
+            IconButton(
+              icon: Icon(
+                ref.watch(attendanceDateRangeProvider) != null
+                    ? Icons.filter_alt_off
+                    : Icons.calendar_month,
+              ),
+              tooltip: ref.watch(attendanceDateRangeProvider) != null
+                  ? 'Bỏ lọc ngày'
+                  : 'Lọc theo khoảng ngày',
+              onPressed: () async {
+                if (ref.read(attendanceDateRangeProvider) != null) {
+                  ref.read(attendanceDateRangeProvider.notifier).state = null;
+                  return;
+                }
+                final picked = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                  lastDate: DateTime.now(),
+                  locale: const Locale('vi'),
+                );
+                if (picked != null) {
+                  ref.read(attendanceDateRangeProvider.notifier).state = picked;
+                }
+              },
             ),
-            onPressed: () async {
-              if (ref.read(attendanceDateRangeProvider) != null) {
-                ref.read(attendanceDateRangeProvider.notifier).state = null;
-                return;
-              }
-              
-              final picked = await showDateRangePicker(
-                context: context,
-                firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                lastDate: DateTime.now(),
-                builder: (context, child) {
-                  return Theme(
-                    data: Theme.of(context).copyWith(
-                      colorScheme: ColorScheme.fromSeed(
-                        seedColor: AppColors.primary,
-                        primary: AppColors.primary,
+          ],
+        ),
+        body: isStudent
+            ? _StudentAttendanceView(studentId: profile?.id ?? '')
+            : const _ParentAttendanceView(),
+      );
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: context.scaffoldBg,
+        appBar: AppBar(
+          title: const Text('Điểm danh'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.qr_code_scanner),
+              tooltip: 'Quét QR nhanh',
+              onPressed: () {
+                showClassSelection(
+                  context,
+                  ref,
+                  profile?.id ?? '',
+                  onClassSelected: (cls) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => QRScannerScreen(classId: cls.id),
                       ),
-                    ),
-                    child: child!,
-                  );
-                },
-              );
-              
-              if (picked != null) {
-                ref.read(attendanceDateRangeProvider.notifier).state = picked;
-              }
-            },
+                    );
+                  },
+                );
+              },
+            ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Điểm danh lớp'),
+              Tab(text: 'Lịch sử'),
+            ],
           ),
-        ],
+        ),
+        body: const TabBarView(
+          children: [
+            _StaffClassesAttendanceTab(),
+            _StaffAttendanceHistoryTab(),
+          ],
+        ),
       ),
-      body: isStudent
-          ? _StudentAttendanceView(studentId: profile?.id ?? '')
-          : _TeacherAttendanceView(profile: profile, ref: ref),
     );
   }
 
-  static void showClassSelection(BuildContext context, WidgetRef ref, String teacherId, {required void Function(ClassModel) onClassSelected}) {
+  static void showClassSelection(
+    BuildContext context,
+    WidgetRef ref,
+    String teacherId, {
+    required void Function(ClassModel) onClassSelected,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Consumer(
         builder: (context, ref, _) {
-          final classesAsync = ref.watch(teacherClassesProvider(teacherId));
+          final classesAsync = ref.watch(attendanceClassesProvider);
 
           return Container(
-            height: MediaQuery.of(context).size.height * 0.7,
+            height: MediaQuery.of(context).size.height * 0.72,
             decoration: BoxDecoration(
               color: context.scaffoldBg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -139,32 +183,57 @@ class AttendanceScreen extends ConsumerWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.borderDefault,
+                      color: context.borderSubtle,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                Text(
-                  'Chọn lớp học',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
                 const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Chọn lớp học',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: context.textPrimary,
+                          ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Tải lại',
+                      onPressed: () => ref.invalidate(attendanceClassesProvider),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 Expanded(
                   child: classesAsync.when(
                     data: (classes) => classes.isEmpty
-                        ? const Center(child: Text('Bạn không có lớp nào'))
+                        ? const _EmptyState(message: 'Hiện chưa có lớp học nào trong phạm vi quản lý')
                         : ListView.builder(
                             itemCount: classes.length,
                             itemBuilder: (context, index) {
                               final cls = classes[index];
                               return Card(
+                                color: context.surfaceCard,
                                 margin: const EdgeInsets.only(bottom: 8),
                                 child: ListTile(
-                                  title: Text(cls.name),
-                                  subtitle: Text(cls.subjectName ?? 'Môn học'),
+                                  title: Text(
+                                    cls.name,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: context.textPrimary,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    [
+                                      if (cls.subjectName != null) cls.subjectName!,
+                                      if (cls.teacherName != null) cls.teacherName!,
+                                      '${cls.enrolledCount ?? 0} học sinh',
+                                    ].join(' • '),
+                                    style: TextStyle(color: context.textSecondary, fontSize: 12),
+                                  ),
                                   trailing: const Icon(Icons.chevron_right),
                                   onTap: () {
                                     Navigator.pop(context);
@@ -175,7 +244,23 @@ class AttendanceScreen extends ConsumerWidget {
                             },
                           ),
                     loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (e, _) => Center(child: Text('Error: $e')),
+                    error: (e, _) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Không thể tải danh sách lớp: $e', textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () => ref.invalidate(attendanceClassesProvider),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Thử lại'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -187,7 +272,58 @@ class AttendanceScreen extends ConsumerWidget {
   }
 }
 
-/// Student's attendance view
+class _ParentAttendanceView extends ConsumerWidget {
+  const _ParentAttendanceView();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final childrenAsync = ref.watch(parentChildrenProvider);
+    final selectedId = ref.watch(selectedChildIdProvider);
+
+    return childrenAsync.when(
+      data: (children) {
+        if (children.isEmpty) {
+          return const _EmptyState(
+            message: 'Chưa có học sinh nào được liên kết. Vui lòng liên hệ trung tâm.',
+          );
+        }
+
+        final activeId = children.any((c) => c.studentId == selectedId)
+            ? selectedId!
+            : children.first.studentId;
+
+        return Column(
+          children: [
+            if (children.length > 1)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: children.map((child) {
+                    final isSelected = child.studentId == activeId;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(child.fullName),
+                        selected: isSelected,
+                        onSelected: (_) {
+                          ref.read(selectedChildIdProvider.notifier).state = child.studentId;
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            Expanded(child: _StudentAttendanceView(studentId: activeId)),
+          ],
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Không thể tải danh sách con: $e')),
+    );
+  }
+}
+
 class _StudentAttendanceView extends ConsumerWidget {
   final String studentId;
 
@@ -197,6 +333,7 @@ class _StudentAttendanceView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final summaryAsync = ref.watch(attendanceSummaryProvider(studentId));
     final attendanceAsync = ref.watch(attendanceListProvider(studentId));
+    final dateRange = ref.watch(attendanceDateRangeProvider);
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -209,35 +346,41 @@ class _StudentAttendanceView extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Summary Cards
+            if (dateRange != null) ...[
+              Chip(
+                avatar: const Icon(Icons.date_range, size: 16),
+                label: Text(
+                  '${DateFormat('dd/MM/yyyy').format(dateRange.start)} - ${DateFormat('dd/MM/yyyy').format(dateRange.end)}',
+                ),
+                onDeleted: () => ref.read(attendanceDateRangeProvider.notifier).state = null,
+              ),
+              const SizedBox(height: 12),
+            ],
             summaryAsync.when(
               data: (summary) => _AttendanceSummaryCards(summary: summary),
               loading: () => const SizedBox(
-                height: 100,
+                height: 120,
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (e, _) => Text('Error: $e'),
+              error: (e, _) => Text('Lỗi tải thống kê: $e', style: const TextStyle(color: AppColors.error)),
             ),
             const SizedBox(height: 24),
-
-            // Recent Attendance
             Text(
-              'Recent Attendance',
+              'Lịch sử điểm danh gần đây',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+                    fontWeight: FontWeight.bold,
+                    color: context.textPrimary,
+                  ),
             ),
             const SizedBox(height: 12),
             attendanceAsync.when(
               data: (records) => records.isEmpty
-                  ? const _EmptyState(message: 'No attendance records found')
+                  ? const _EmptyState(message: 'Chưa có dữ liệu điểm danh')
                   : Column(
-                      children: records.take(20).map((record) => 
-                        _AttendanceRecordCard(record: record)
-                      ).toList(),
+                      children: records.map((record) => _AttendanceRecordCard(record: record)).toList(),
                     ),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Text('Error: $e'),
+              error: (e, _) => Text('Lỗi tải lịch sử: $e', style: const TextStyle(color: AppColors.error)),
             ),
           ],
         ),
@@ -246,89 +389,353 @@ class _StudentAttendanceView extends ConsumerWidget {
   }
 }
 
-/// Teacher's attendance view - Mark attendance
-class _TeacherAttendanceView extends StatelessWidget {
-  final ProfileModel? profile;
-  final WidgetRef ref;
+class _StaffClassesAttendanceTab extends ConsumerStatefulWidget {
+  const _StaffClassesAttendanceTab();
 
-  const _TeacherAttendanceView({required this.profile, required this.ref});
+  @override
+  ConsumerState<_StaffClassesAttendanceTab> createState() => _StaffClassesAttendanceTabState();
+}
+
+class _StaffClassesAttendanceTabState extends ConsumerState<_StaffClassesAttendanceTab> {
+  String _search = '';
+  String _selectedGrade = 'all';
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Quick actions
-          Text(
-            'Mark Attendance',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
+    final classesAsync = ref.watch(attendanceClassesProvider);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: 'Tìm lớp học, môn học, giáo viên...',
+              prefixIcon: const Icon(Icons.search),
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: context.surfaceCard,
             ),
+            onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _QuickActionButton(
-                  icon: Icons.qr_code_scanner,
-                  label: 'QR Scan',
-                  color: AppColors.primary,
-                  onTap: () {
-                    AttendanceScreen.showClassSelection(context, ref, profile?.id ?? '', 
-                      onClassSelected: (cls) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => QRScannerScreen(
-                              classId: cls.id,
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: ['all', '6', '7', '8', '9', '10', '11', '12'].map((grade) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(grade == 'all' ? 'Tất cả khối' : 'Khối $grade'),
+                  selected: _selectedGrade == grade,
+                  onSelected: (_) => setState(() => _selectedGrade = grade),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async => ref.invalidate(attendanceClassesProvider),
+            child: classesAsync.when(
+              data: (classes) {
+                final filtered = classes.where((c) {
+                  if (_selectedGrade != 'all') {
+                    final matchesGrade = RegExp('^$_selectedGrade(?:[^0-9]|\$)', caseSensitive: false)
+                        .hasMatch(c.name.trim());
+                    if (!matchesGrade) return false;
+                  }
+                  if (_search.isEmpty) return true;
+                  final haystack = [
+                    c.name,
+                    c.subjectName ?? '',
+                    c.teacherName ?? '',
+                    c.roomName ?? '',
+                  ].join(' ').toLowerCase();
+                  return haystack.contains(_search);
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const _EmptyState(message: 'Không tìm thấy lớp học phù hợp');
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final cls = filtered[index];
+                    return Card(
+                      color: context.surfaceCard,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: context.borderSubtle),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            InkWell(
+                              onTap: () => context.push('/classes/${cls.id}'),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(Icons.class_, color: AppColors.primary),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          cls.name,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 15,
+                                            color: context.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          [
+                                            if (cls.subjectName != null) cls.subjectName!,
+                                            if (cls.teacherName != null) cls.teacherName!,
+                                            '${cls.enrolledCount ?? 0} học sinh',
+                                          ].join(' • '),
+                                          style: TextStyle(color: context.textSecondary, fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      }
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => AttendanceMarkingScreen(
+                                            classId: cls.id,
+                                            className: cls.name,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.how_to_reg, size: 18),
+                                    label: const Text('Điểm danh'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => QRScannerScreen(classId: cls.id),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.qr_code_scanner, size: 18),
+                                  label: const Text('Quét QR'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     );
                   },
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Lỗi tải danh sách lớp: $e', textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => ref.invalidate(attendanceClassesProvider),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Thử lại'),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _QuickActionButton(
-                  icon: Icons.list_alt,
-                  label: 'Manual Entry',
-                  color: AppColors.info,
-                  onTap: () {
-                    AttendanceScreen.showClassSelection(context, ref, profile?.id ?? '', 
-                      onClassSelected: (cls) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AttendanceMarkingScreen(
-                              classId: cls.id,
-                              className: cls.name,
-                            ),
-                          ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StaffAttendanceHistoryTab extends ConsumerStatefulWidget {
+  const _StaffAttendanceHistoryTab();
+
+  @override
+  ConsumerState<_StaffAttendanceHistoryTab> createState() => _StaffAttendanceHistoryTabState();
+}
+
+class _StaffAttendanceHistoryTabState extends ConsumerState<_StaffAttendanceHistoryTab> {
+  DateTime _selectedDate = DateTime.now();
+  String? _selectedClassId;
+  bool _loading = true;
+  String? _error;
+  List<AttendanceModel> _records = const [];
+  Map<String, int> _summary = const {'present': 0, 'absent': 0, 'late': 0, 'excused': 0};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      final result = await ref.read(attendanceRepositoryProvider).getAttendanceRecords(
+            date: dateStr,
+            classId: _selectedClassId,
+            limit: 200,
+          );
+      if (!mounted) return;
+      setState(() {
+        _records = result.records;
+        _summary = result.summary;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final classes = ref.watch(attendanceClassesProvider).value ?? const <ClassModel>[];
+
+    return Column(
+      children: [
+        Container(
+          color: context.surfaceCard,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedDate,
+                          firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                          lastDate: DateTime.now().add(const Duration(days: 30)),
                         );
-                      }
-                    );
-                  },
-                ),
+                        if (picked != null) {
+                          setState(() => _selectedDate = picked);
+                          _loadHistory();
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text(DateFormat('dd/MM/yyyy').format(_selectedDate)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String?>(
+                      initialValue: _selectedClassId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Lọc lớp',
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(value: null, child: Text('Tất cả lớp')),
+                        ...classes.map(
+                          (c) => DropdownMenuItem<String?>(
+                            value: c.id,
+                            child: Text(c.name, overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedClassId = value);
+                        _loadHistory();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _StatusChip(label: 'Có mặt', count: _summary['present'] ?? 0, color: AppColors.present),
+                  _StatusChip(label: 'Vắng', count: _summary['absent'] ?? 0, color: AppColors.absent),
+                  _StatusChip(label: 'Muộn', count: _summary['late'] ?? 0, color: AppColors.late),
+                  _StatusChip(label: 'Có phép', count: _summary['excused'] ?? 0, color: AppColors.excused),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          
-          // Today's classes placeholder
-          Text(
-            "Today's Classes",
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadHistory,
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Lỗi tải lịch sử: $_error', textAlign: TextAlign.center),
+                            const SizedBox(height: 8),
+                            OutlinedButton(onPressed: _loadHistory, child: const Text('Thử lại')),
+                          ],
+                        ),
+                      )
+                    : _records.isEmpty
+                        ? ListView(
+                            children: const [
+                              _EmptyState(message: 'Chưa có lượt điểm danh nào trong ngày đã chọn'),
+                            ],
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: _records.length,
+                            itemBuilder: (context, index) => _AttendanceRecordCard(
+                              record: _records[index],
+                              showStudentName: true,
+                            ),
+                          ),
           ),
-          const SizedBox(height: 12),
-          const _EmptyState(message: 'Select a class to mark attendance'),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -341,13 +748,12 @@ class _AttendanceSummaryCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = summary.values.fold(0, (a, b) => a + b);
-    final presentPercent = total > 0 
-        ? ((summary['present'] ?? 0) / total * 100).toStringAsFixed(1)
-        : '0';
+    final presentPercent = total > 0
+        ? (((summary['present'] ?? 0) + (summary['late'] ?? 0)) / total * 100).toStringAsFixed(1)
+        : '0.0';
 
     return Column(
       children: [
-        // Main percentage card
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),
@@ -364,42 +770,25 @@ class _AttendanceSummaryCards extends StatelessWidget {
               Text(
                 '$presentPercent%',
                 style: const TextStyle(
-                  fontSize: 48,
+                  fontSize: 44,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
               ),
               const Text(
-                'Attendance Rate',
-                style: TextStyle(color: Colors.white70, fontSize: 16),
+                'Tỷ lệ chuyên cần',
+                style: TextStyle(color: Colors.white70, fontSize: 15),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        // Status breakdown
         Row(
           children: [
-            _StatusChip(
-              label: 'Present',
-              count: summary['present'] ?? 0,
-              color: AppColors.present,
-            ),
-            _StatusChip(
-              label: 'Absent',
-              count: summary['absent'] ?? 0,
-              color: AppColors.absent,
-            ),
-            _StatusChip(
-              label: 'Late',
-              count: summary['late'] ?? 0,
-              color: AppColors.late,
-            ),
-            _StatusChip(
-              label: 'Excused',
-              count: summary['excused'] ?? 0,
-              color: AppColors.excused,
-            ),
+            _StatusChip(label: 'Có mặt', count: summary['present'] ?? 0, color: AppColors.present),
+            _StatusChip(label: 'Vắng', count: summary['absent'] ?? 0, color: AppColors.absent),
+            _StatusChip(label: 'Đi muộn', count: summary['late'] ?? 0, color: AppColors.late),
+            _StatusChip(label: 'Có phép', count: summary['excused'] ?? 0, color: AppColors.excused),
           ],
         ),
       ],
@@ -422,29 +811,22 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: color.withAlpha(30),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withAlpha(100)),
+          color: color.withAlpha(26),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withAlpha(80)),
         ),
         child: Column(
           children: [
             Text(
               '$count',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color),
             ),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 10,
-                color: color,
-              ),
+              style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -455,42 +837,52 @@ class _StatusChip extends StatelessWidget {
 
 class _AttendanceRecordCard extends StatelessWidget {
   final AttendanceModel record;
+  final bool showStudentName;
 
-  const _AttendanceRecordCard({required this.record});
+  const _AttendanceRecordCard({required this.record, this.showStudentName = false});
 
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(record.status);
+    final title = showStudentName
+        ? (record.studentName ?? 'Học sinh')
+        : (record.className ?? record.date);
+    final subtitleParts = <String>[
+      if (showStudentName && record.className != null) record.className!,
+      record.date,
+      if (record.notes != null && record.notes!.trim().isNotEmpty) record.notes!.trim(),
+    ];
 
     return Card(
+      color: context.surfaceCard,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: Container(
-          width: 48,
-          height: 48,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
-            color: statusColor.withAlpha(30),
-            borderRadius: BorderRadius.circular(8),
+            color: statusColor.withAlpha(28),
+            borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(
-            _getStatusIcon(record.status),
-            color: statusColor,
-          ),
+          child: Icon(_getStatusIcon(record.status), color: statusColor),
         ),
-        title: Text(record.className ?? record.date),
-        subtitle: Text(record.date),
+        title: Text(
+          title,
+          style: TextStyle(fontWeight: FontWeight.w600, color: context.textPrimary),
+        ),
+        subtitle: Text(
+          subtitleParts.join(' • '),
+          style: TextStyle(color: context.textSecondary, fontSize: 12),
+        ),
         trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: statusColor.withAlpha(30),
+            color: statusColor.withAlpha(28),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
             record.status.labelVi,
-            style: TextStyle(
-              color: statusColor,
-              fontWeight: FontWeight.w500,
-            ),
+            style: TextStyle(color: statusColor, fontWeight: FontWeight.w600, fontSize: 12),
           ),
         ),
       ),
@@ -524,40 +916,6 @@ class _AttendanceRecordCard extends StatelessWidget {
   }
 }
 
-class _QuickActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _QuickActionButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              Icon(icon, size: 40, color: color),
-              const SizedBox(height: 8),
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _EmptyState extends StatelessWidget {
   final String message;
 
@@ -571,8 +929,8 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inbox, size: 64, color: AppColors.textMuted),
-            const SizedBox(height: 16),
+            const Icon(Icons.inbox_outlined, size: 56, color: AppColors.textMuted),
+            const SizedBox(height: 12),
             Text(
               message,
               style: TextStyle(color: context.textSecondary),

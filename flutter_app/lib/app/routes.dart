@@ -222,6 +222,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               classId: state.uri.queryParameters['classId'] ?? '',
               className: state.uri.queryParameters['className'] ?? 'Lớp học',
               subjectId: state.uri.queryParameters['subjectId'],
+              subjectCode: state.uri.queryParameters['subjectCode'],
             ),
           ),
           GoRoute(

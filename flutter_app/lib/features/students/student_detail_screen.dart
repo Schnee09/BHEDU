@@ -47,6 +47,16 @@ final studentAttendanceProvider =
       return repo.getStudentAttendance(studentId: studentId);
     });
 
+/// Student notes provider
+final studentNotesProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((
+      ref,
+      studentId,
+    ) async {
+      final repo = ref.watch(studentsRepoProvider);
+      return repo.getStudentNotes(studentId);
+    });
+
 class StudentDetailScreen extends ConsumerStatefulWidget {
   final String studentId;
 
@@ -64,7 +74,7 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -222,6 +232,7 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
                 Tab(text: 'Tổng quan'),
                 Tab(text: 'Điểm số'),
                 Tab(text: 'Điểm danh'),
+                Tab(text: 'Ghi chú'),
               ],
             ),
           ),
@@ -233,6 +244,7 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
           _OverviewTab(student: student),
           _GradesTab(studentId: widget.studentId),
           _AttendanceTab(studentId: widget.studentId),
+          _NotesTab(studentId: widget.studentId),
         ],
       ),
     );
@@ -919,6 +931,161 @@ class _DetailRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Student Notes Tab backed by GET/POST /api/students/:id/notes
+class _NotesTab extends ConsumerStatefulWidget {
+  final String studentId;
+
+  const _NotesTab({required this.studentId});
+
+  @override
+  ConsumerState<_NotesTab> createState() => _NotesTabState();
+}
+
+class _NotesTabState extends ConsumerState<_NotesTab> {
+  final _noteController = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addNote() async {
+    final text = _noteController.text.trim();
+    if (text.isEmpty) return;
+
+    setState(() => _submitting = true);
+    try {
+      await ref.read(studentsRepoProvider).addStudentNote(widget.studentId, text);
+      _noteController.clear();
+      ref.invalidate(studentNotesProvider(widget.studentId));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã thêm ghi chú'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notesAsync = ref.watch(studentNotesProvider(widget.studentId));
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _noteController,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: 'Thêm ghi chú về học sinh...',
+                    filled: true,
+                    fillColor: context.surfaceCard,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: _submitting ? null : _addNote,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.send, size: 18),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async => ref.invalidate(studentNotesProvider(widget.studentId)),
+            child: notesAsync.when(
+              data: (notes) => notes.isEmpty
+                  ? ListView(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Center(
+                            child: Text(
+                              'Chưa có ghi chú nào cho học sinh này',
+                              style: TextStyle(color: context.textSecondary),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+                      itemCount: notes.length,
+                      itemBuilder: (context, index) {
+                        final note = notes[index];
+                        final author = note['created_by'] is Map
+                            ? (note['created_by'] as Map)['full_name'] as String?
+                            : null;
+                        final createdAt = (note['created_at'] as String? ?? '').split('T').first;
+                        return Card(
+                          color: context.surfaceCard,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: context.borderSubtle),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (note['content'] as String?) ?? '',
+                                  style: TextStyle(color: context.textPrimary, fontSize: 14),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  [if (author != null) author, if (createdAt.isNotEmpty) createdAt].join(' • '),
+                                  style: TextStyle(color: context.textSecondary, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text('Không thể tải ghi chú: $e', textAlign: TextAlign.center),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -7,6 +7,7 @@ import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../data/models/class_model.dart';
 import '../../data/repositories/classes_repository.dart';
+import '../../data/repositories/grades_repository.dart';
 import '../../shared/providers/auth_provider.dart';
 import 'class_detail_screen.dart';
 
@@ -43,10 +44,8 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
     final profile = authState.value;
     final isTeacher = profile?.role == UserRole.teacher || profile?.role == UserRole.tutor;
 
-    // For teachers, show only their classes
-    final classesAsync = isTeacher && profile?.id != null
-        ? ref.watch(teacherClassesProvider(profile!.id))
-        : ref.watch(classesListProvider);
+    // Role-scoped via Web API (/api/classes) for both management and teachers
+    final classesAsync = ref.watch(classesListProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -74,11 +73,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
-                if (isTeacher && profile?.id != null) {
-                  ref.invalidate(teacherClassesProvider(profile!.id));
-                } else {
-                  ref.invalidate(classesListProvider);
-                }
+                ref.invalidate(classesListProvider);
               },
               child: classesAsync.when(
                 data: (classes) {
@@ -270,7 +265,7 @@ class _EmptyState extends StatelessWidget {
           Icon(Icons.class_outlined, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 16),
           Text(
-            'No classes found',
+            'Chưa tìm thấy lớp học nào',
             style: TextStyle(color: context.textSecondary),
           ),
         ],
@@ -289,12 +284,31 @@ class _AddClassDialog extends ConsumerStatefulWidget {
 class _AddClassDialogState extends ConsumerState<_AddClassDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _roomController = TextEditingController();
+  final _scheduleController = TextEditingController();
   final _capacityController = TextEditingController();
+  List<SubjectOption> _subjects = const [];
+  String? _selectedSubjectId;
   bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSubjects();
+  }
+
+  Future<void> _loadSubjects() async {
+    try {
+      final list = await GradesRepository().getSubjects();
+      if (mounted) setState(() => _subjects = list);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _roomController.dispose();
+    _scheduleController.dispose();
     _capacityController.dispose();
     super.dispose();
   }
@@ -303,11 +317,14 @@ class _AddClassDialogState extends ConsumerState<_AddClassDialog> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
-    
+
     try {
       final repo = ref.read(classesRepositoryProvider);
       await repo.createClass(
         name: _nameController.text.trim(),
+        subjectId: _selectedSubjectId,
+        room: _roomController.text.trim(),
+        schedule: _scheduleController.text.trim(),
         capacity: int.tryParse(_capacityController.text.trim()),
       );
 
@@ -348,11 +365,39 @@ class _AddClassDialogState extends ConsumerState<_AddClassDialog> {
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Tên lớp học'),
-                validator: (v) => v?.isEmpty == true ? 'Bắt buộc' : null,
+                decoration: const InputDecoration(labelText: 'Tên lớp học *'),
+                validator: (v) => v?.trim().isEmpty == true ? 'Bắt buộc' : null,
                 textCapitalization: TextCapitalization.words,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              if (_subjects.isNotEmpty) ...[
+                DropdownButtonFormField<String?>(
+                  initialValue: _selectedSubjectId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Môn học'),
+                  items: [
+                    const DropdownMenuItem<String?>(value: null, child: Text('Chưa chọn môn')),
+                    ..._subjects.map(
+                      (s) => DropdownMenuItem<String?>(value: s.id, child: Text(s.name)),
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => _selectedSubjectId = v),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _roomController,
+                decoration: const InputDecoration(labelText: 'Phòng học'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _scheduleController,
+                decoration: const InputDecoration(
+                  labelText: 'Lịch học',
+                  hintText: 'VD: T2, T4 (18:00 - 19:30)',
+                ),
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _capacityController,
                 decoration: const InputDecoration(labelText: 'Sĩ số tối đa'),

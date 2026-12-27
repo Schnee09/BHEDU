@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
@@ -236,24 +237,52 @@ class _AddStudentDialogState extends ConsumerState<_AddStudentDialog> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
-    
+
     try {
       final repo = ref.read(studentsRepositoryProvider);
-      await repo.createStudent(
+      final fullName = '${_lastNameController.text.trim()} ${_firstNameController.text.trim()}'.trim();
+      final res = await repo.createStudentViaApi(
+        fullName: fullName,
         email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-        firstName: _firstNameController.text.trim(),
-        lastName: _lastNameController.text.trim(),
-        dateOfBirth: _dateOfBirth,
         phone: _phoneController.text.trim(),
       );
+      final data = res['data'] is Map<String, dynamic> ? res['data'] as Map<String, dynamic> : res;
+      final code = (data['student_code'] ?? res['student_code']) as String?;
+      final tempPass = (res['tempPassword'] ?? data['tempPassword']) as String?;
 
       if (mounted) {
         Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đã tạo học sinh thành công'),
-            backgroundColor: AppColors.success,
+        await showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Đã tạo học sinh thành công'),
+            content: SelectableText(
+              [
+                'Họ tên: $fullName',
+                if (code != null && code.isNotEmpty) 'Mã học sinh: $code',
+                if (tempPass != null && tempPass.isNotEmpty) 'Mật khẩu tạm: $tempPass',
+              ].join('\n'),
+            ),
+            actions: [
+              if (tempPass != null || code != null)
+                TextButton(
+                  onPressed: () {
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: 'Mã HS: ${code ?? ''}\nMật khẩu tạm: ${tempPass ?? ''}',
+                      ),
+                    );
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Đã sao chép thông tin đăng nhập!')),
+                    );
+                  },
+                  child: const Text('Sao chép'),
+                ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Đóng'),
+              ),
+            ],
           ),
         );
       }
