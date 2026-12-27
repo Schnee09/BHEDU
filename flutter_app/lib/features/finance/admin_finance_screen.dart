@@ -11,6 +11,7 @@ import '../../config/theme.dart';
 import '../../core/services/web_api_client.dart';
 import '../../core/ui/ui_components.dart';
 import '../../core/utils/vietqr.dart';
+import '../../data/repositories/classes_repository.dart';
 import '../../data/models/finance_models.dart';
 import 'finance_screen.dart';
 
@@ -66,13 +67,14 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
       final results = await Future.wait([
         api.getJson('/api/admin/academic-years'),
         api.getJson('/api/admin/finance/payment-methods'),
-        api.getJson('/api/classes', queryParameters: {'limit': '100'}),
       ]);
+      final allClasses = await ClassesRepository().getClasses();
       final years = (results[0]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
       final methods =
           (results[1]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
-      final classes =
-          (results[2]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      final classes = allClasses
+          .map((c) => <String, dynamic>{'id': c.id, 'name': c.name})
+          .toList();
 
       String yearId = _selectedYearId;
       if (yearId.isEmpty && years.isNotEmpty) {

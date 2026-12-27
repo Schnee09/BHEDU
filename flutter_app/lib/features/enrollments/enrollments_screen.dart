@@ -8,6 +8,9 @@ import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../core/services/web_api_client.dart';
 import '../../core/ui/ui_components.dart';
+import '../../data/models/profile_model.dart';
+import '../../data/repositories/classes_repository.dart';
+import '../../data/repositories/students_repository.dart';
 
 class EnrollmentsScreen extends ConsumerStatefulWidget {
   const EnrollmentsScreen({super.key});
@@ -37,10 +40,10 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
       _error = null;
     });
     try {
-      final res = await ref
-          .read(webApiClientProvider)
-          .getJson('/api/classes', queryParameters: {'limit': '100'});
-      final list = (res['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      final allClasses = await ClassesRepository().getClasses();
+      final list = allClasses
+          .map((c) => <String, dynamic>{'id': c.id, 'name': c.name})
+          .toList();
       if (mounted) {
         setState(() {
           _classes = list;
@@ -110,6 +113,129 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
     }
   }
 
+  Future<void> _openEnrollDialog() async {
+    final classId = _selectedClassId;
+    if (classId == null) return;
+    final className = (_classes.where((c) => c['id'] == classId).firstOrNull?['name'] as String?) ?? 'lớp';
+    final existingIds = _enrollments
+        .where((e) {
+          final st = (e['status'] as String? ?? 'enrolled').toLowerCase();
+          return st == 'enrolled' || st == 'active';
+        })
+        .map((e) => (e['student_id'] ?? (e['student'] is Map ? (e['student'] as Map)['id'] : null) ?? '').toString())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+
+    final searchCtrl = TextEditingController();
+    List<ProfileModel> students = const [];
+    bool loading = true;
+    String? err;
+
+    final picked = await showDialog<ProfileModel>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          Future<void> fetch(String q) async {
+            setModalState(() {
+              loading = true;
+              err = null;
+            });
+            try {
+              final list = await StudentsRepository().getStudents(
+                search: q.trim().isEmpty ? null : q.trim(),
+                limit: 50,
+              );
+              setModalState(() {
+                students = list.where((s) => !existingIds.contains(s.id)).toList();
+                loading = false;
+              });
+            } catch (e) {
+              setModalState(() {
+                err = '$e';
+                loading = false;
+              });
+            }
+          }
+
+          if (loading && students.isEmpty && err == null) {
+            Future.microtask(() => fetch(''));
+          }
+
+          return AlertDialog(
+            title: Text('Ghi danh vào $className'),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 340,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'Tìm theo tên hoặc mã HS...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.arrow_forward),
+                        onPressed: () => fetch(searchCtrl.text),
+                      ),
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: fetch,
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : err != null
+                            ? Center(child: Text('Lỗi: $err'))
+                            : students.isEmpty
+                                ? const Center(child: Text('Không tìm thấy học sinh'))
+                                : ListView.builder(
+                                    itemCount: students.length,
+                                    itemBuilder: (c, i) {
+                                      final s = students[i];
+                                      return ListTile(
+                                        dense: true,
+                                        title: Text(s.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                        subtitle: Text(s.studentCode ?? s.gradeLevel ?? ''),
+                                        trailing: const Icon(Icons.add_circle_outline, color: AppColors.primary),
+                                        onTap: () => Navigator.pop(ctx, s),
+                                      );
+                                    },
+                                  ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (picked == null) return;
+    try {
+      await ClassesRepository().enrollStudent(classId: classId, studentId: picked.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã ghi danh ${picked.fullName} vào $className!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        await _loadEnrollments(classId);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi ghi danh: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -124,6 +250,13 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
           ),
         ],
       ),
+      floatingActionButton: _selectedClassId == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _openEnrollDialog,
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('Ghi danh HS'),
+            ),
       body: _loadingClasses
           ? const Center(child: CircularProgressIndicator())
           : ListView(

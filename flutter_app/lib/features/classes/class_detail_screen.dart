@@ -9,7 +9,9 @@ import '../../data/models/class_model.dart';
 import '../../data/models/profile_model.dart';
 import '../../data/repositories/classes_repository.dart';
 import '../../data/repositories/grades_repository.dart';
+import '../../data/repositories/students_repository.dart';
 import '../../shared/providers/auth_provider.dart';
+import 'classes_screen.dart';
 
 final classDetailBundleProvider = FutureProvider.family<ClassDetailBundle?, String>((ref, classId) async {
   return ClassesRepository().getClassDetailWithTimetable(classId);
@@ -122,6 +124,35 @@ class ClassDetailScreen extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Đã cập nhật lớp học'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _showEnrollStudentDialog(
+    BuildContext context,
+    WidgetRef ref,
+    ClassModel cls,
+    List<ProfileModel> existingStudents,
+  ) async {
+    final enrolledIds = existingStudents.map((s) => s.id).toSet();
+    final enrolled = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _EnrollStudentPickerDialog(
+        classId: cls.id,
+        className: cls.name,
+        existingStudentIds: enrolledIds,
+      ),
+    );
+    if (enrolled == true) {
+      ref.invalidate(classDetailBundleProvider(classId));
+      ref.invalidate(classesListProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã ghi danh học sinh vào lớp!'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -252,12 +283,23 @@ class ClassDetailScreen extends ConsumerWidget {
                     }),
                   ],
                   const SizedBox(height: 20),
-                  Text(
-                    'Học sinh (${students.length})',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: context.textPrimary,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Học sinh (${students.length})',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: context.textPrimary,
+                            ),
+                      ),
+                      if (isManagement)
+                        TextButton.icon(
+                          onPressed: () => _showEnrollStudentDialog(context, ref, cls, students),
+                          icon: const Icon(Icons.person_add_alt_1, size: 18),
+                          label: const Text('Thêm học sinh'),
                         ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   if (students.isEmpty)
@@ -533,6 +575,146 @@ class _EmptyState extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _EnrollStudentPickerDialog extends StatefulWidget {
+  final String classId;
+  final String className;
+  final Set<String> existingStudentIds;
+
+  const _EnrollStudentPickerDialog({
+    required this.classId,
+    required this.className,
+    required this.existingStudentIds,
+  });
+
+  @override
+  State<_EnrollStudentPickerDialog> createState() => _EnrollStudentPickerDialogState();
+}
+
+class _EnrollStudentPickerDialogState extends State<_EnrollStudentPickerDialog> {
+  final _searchCtrl = TextEditingController();
+  bool _loading = true;
+  bool _submitting = false;
+  String? _error;
+  List<ProfileModel> _students = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _search('');
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String q) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await StudentsRepository().getStudents(
+        search: q.trim().isEmpty ? null : q.trim(),
+        limit: 50,
+      );
+      if (!mounted) return;
+      setState(() {
+        _students = list.where((s) => !widget.existingStudentIds.contains(s.id)).toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _enroll(ProfileModel student) async {
+    setState(() => _submitting = true);
+    try {
+      await ClassesRepository().enrollStudent(
+        classId: widget.classId,
+        studentId: student.id,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Lỗi ghi danh: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Thêm học sinh vào ${widget.className}'),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: 360,
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: 'Tìm theo tên hoặc mã HS...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.arrow_forward),
+                  onPressed: () => _search(_searchCtrl.text),
+                ),
+                isDense: true,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: _search,
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? Center(child: Text('Lỗi: $_error', textAlign: TextAlign.center))
+                      : _students.isEmpty
+                          ? const Center(child: Text('Không tìm thấy học sinh phù hợp'))
+                          : ListView.builder(
+                              itemCount: _students.length,
+                              itemBuilder: (context, idx) {
+                                final s = _students[idx];
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(s.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  subtitle: Text(
+                                    [
+                                      if (s.studentCode != null) s.studentCode!,
+                                      if (s.gradeLevel != null) s.gradeLevel!,
+                                    ].join(' • '),
+                                  ),
+                                  trailing: _submitting
+                                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                      : const Icon(Icons.add_circle_outline, color: AppColors.primary),
+                                  onTap: _submitting ? null : () => _enroll(s),
+                                );
+                              },
+                            ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.pop(context, false),
+          child: const Text('Đóng'),
+        ),
+      ],
     );
   }
 }

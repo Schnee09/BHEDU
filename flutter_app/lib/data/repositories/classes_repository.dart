@@ -1,4 +1,6 @@
-/// Classes Repository - strictly synced with BH-EDU Web API (no broken PostgREST fallbacks)
+/// Classes Repository - strictly synced with BH-EDU Web API
+/// Handles pageSize=20 backend default by fetching all pages in parallel,
+/// and falls back to /api/classes/:classId/enrollments when /students roster is empty.
 library;
 
 import '../../core/services/web_api_client.dart';
@@ -34,27 +36,52 @@ class ClassesRepository {
         .toList();
   }
 
-  /// Get all accessible classes via Web API (respects Zod limit <= 100 and auto-fetches page 2+ if needed)
+  /// Get all accessible classes via Web API.
+  /// Note: Backend `ClassRepository.findAll` reads `pageSize` (default 20), so we
+  /// inspect `pagination.totalPages` / `pagination.total` and fetch remaining pages in parallel.
   Future<List<ClassModel>> getClasses() async {
     final firstJson = await _webApi.getJson(
       '/api/classes',
       queryParameters: {'page': '1', 'limit': '100'},
     );
-    final classes = _parseClassList(firstJson);
+    final byId = <String, ClassModel>{};
+    for (final c in _parseClassList(firstJson)) {
+      if (c.id.isNotEmpty) byId[c.id] = c;
+    }
 
     final pagination = firstJson['pagination'];
-    final total = pagination is Map ? (pagination['total'] as num?)?.toInt() ?? classes.length : classes.length;
-    if (total > 100 && classes.isNotEmpty) {
-      final totalPages = ((total + 99) ~/ 100).clamp(1, 5);
-      for (int page = 2; page <= totalPages; page++) {
-        final nextJson = await _webApi.getJson(
-          '/api/classes',
-          queryParameters: {'page': '$page', 'limit': '100'},
-        );
-        classes.addAll(_parseClassList(nextJson));
+    int totalPages = 1;
+    if (pagination is Map) {
+      final rawTotalPages = (pagination['totalPages'] as num?)?.toInt();
+      final total = (pagination['total'] as num?)?.toInt() ?? byId.length;
+      final pageSize = (pagination['pageSize'] as num?)?.toInt() ?? (byId.isNotEmpty ? byId.length : 20);
+      if (rawTotalPages != null && rawTotalPages > 1) {
+        totalPages = rawTotalPages;
+      } else if (total > byId.length && pageSize > 0) {
+        totalPages = (total + pageSize - 1) ~/ pageSize;
       }
     }
 
+    if (totalPages > 1) {
+      final cappedPages = totalPages.clamp(1, 10);
+      final futures = <Future<Map<String, dynamic>>>[];
+      for (int page = 2; page <= cappedPages; page++) {
+        futures.add(
+          _webApi.getJson(
+            '/api/classes',
+            queryParameters: {'page': '$page', 'limit': '100'},
+          ),
+        );
+      }
+      final responses = await Future.wait(futures);
+      for (final res in responses) {
+        for (final c in _parseClassList(res)) {
+          if (c.id.isNotEmpty) byId[c.id] = c;
+        }
+      }
+    }
+
+    final classes = byId.values.toList()..sort((a, b) => a.name.compareTo(b.name));
     return classes;
   }
 
@@ -73,6 +100,46 @@ class ClassesRepository {
     return null;
   }
 
+  List<ProfileModel> _parseStudentItems(List<dynamic> rawList, {bool onlyActive = false}) {
+    final parsed = <ProfileModel>[];
+    for (final item in rawList) {
+      if (item is! Map<String, dynamic>) continue;
+      if (onlyActive) {
+        final status = (item['status'] as String? ?? 'enrolled').toLowerCase();
+        if (status != 'enrolled' && status != 'active') continue;
+      }
+      final normalized = Map<String, dynamic>.from(item);
+      final id = (item['student_id'] ?? item['id'] ?? '').toString();
+      if (id.isEmpty) continue;
+      normalized['id'] = id;
+      parsed.add(ProfileModel.fromJson(normalized));
+    }
+    return parsed;
+  }
+
+  /// Fallback roster loader from `/api/classes/:classId/enrollments`
+  /// (does not drop rows with future/null `enrollment_date`).
+  Future<List<ProfileModel>> getEnrollmentsRoster(String classId) async {
+    final json = await _webApi.getJson('/api/classes/$classId/enrollments');
+    final raw = json['enrollments'] ?? json['data'];
+    if (raw is! List) return const [];
+    final active = _parseStudentItems(raw, onlyActive: true);
+    if (active.isNotEmpty) return active;
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .where((item) {
+          final status = (item['status'] as String? ?? '').toLowerCase();
+          return status != 'dropped' && status != 'withdrawn' && status != 'transferred';
+        })
+        .map((item) {
+          final normalized = Map<String, dynamic>.from(item);
+          normalized['id'] = (item['student_id'] ?? item['id'] ?? '').toString();
+          return ProfileModel.fromJson(normalized);
+        })
+        .where((p) => p.id.isNotEmpty)
+        .toList();
+  }
+
   /// Get class detail together with enrolled students and timetable slots
   Future<ClassDetailBundle?> getClassDetailWithTimetable(String classId) async {
     final json = await _webApi.getJson(
@@ -87,16 +154,23 @@ class ClassesRepository {
 
     final classModel = ClassModel.fromJson(rawClass);
     final rawStudents = rawClass['students'] is List ? rawClass['students'] as List : const [];
-    final students = <ProfileModel>[];
-    for (final item in rawStudents) {
-      if (item is Map<String, dynamic>) {
-        final normalized = Map<String, dynamic>.from(item);
-        normalized['id'] = (item['student_id'] ?? item['id'] ?? '').toString();
-        if ((normalized['id'] as String).isNotEmpty) {
-          students.add(ProfileModel.fromJson(normalized));
-        }
-      }
+    final byId = <String, ProfileModel>{};
+    for (final s in _parseStudentItems(rawStudents)) {
+      byId[s.id] = s;
     }
+
+    // If roster looks empty or smaller than `enrolledCount`, merge from `/enrollments`
+    if (byId.isEmpty || (classModel.enrolledCount ?? 0) > byId.length) {
+      try {
+        final fallbackRoster = await getEnrollmentsRoster(classId);
+        for (final s in fallbackRoster) {
+          byId.putIfAbsent(s.id, () => s);
+        }
+      } catch (_) {}
+    }
+
+    final students = byId.values.toList()
+      ..sort((a, b) => a.fullName.compareTo(b.fullName));
 
     final rawTimetable = rawClass['timetable'] is List ? rawClass['timetable'] as List : const [];
     final timetable = rawTimetable.whereType<Map<String, dynamic>>().toList();
@@ -105,6 +179,22 @@ class ClassesRepository {
       classModel: classModel,
       students: students,
       timetable: timetable,
+    );
+  }
+
+  /// Enroll a student into a class via Web API (POST /api/admin/enrollments)
+  Future<void> enrollStudent({
+    required String classId,
+    required String studentId,
+    String? enrollmentDate,
+  }) async {
+    await _webApi.postJson(
+      '/api/admin/enrollments',
+      body: {
+        'class_id': classId,
+        'student_id': studentId,
+        if (enrollmentDate != null && enrollmentDate.isNotEmpty) 'enrollment_date': enrollmentDate,
+      },
     );
   }
 

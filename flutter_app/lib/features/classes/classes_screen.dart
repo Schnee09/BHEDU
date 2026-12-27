@@ -188,12 +188,12 @@ class _ClassCard extends StatelessWidget {
                 children: [
                   _InfoChip(
                     icon: Icons.person,
-                    label: classModel.teacherName ?? 'No teacher',
+                    label: classModel.teacherName ?? 'Chưa có GV',
                   ),
                   const SizedBox(width: 16),
                   _InfoChip(
                     icon: Icons.room,
-                    label: classModel.roomName ?? 'No room',
+                    label: classModel.roomName ?? 'Chưa có phòng',
                   ),
                   const Spacer(),
                   Container(

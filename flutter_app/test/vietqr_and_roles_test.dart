@@ -303,5 +303,14 @@ void main() {
       expect(inv.items!.first.totalPrice, 1200000);
       expect(inv.items!.first.invoiceId, '');
     });
+
+    test('ClassModel parses _count.enrollments fallback accurately', () {
+      final cls = ClassModel.fromJson({
+        'id': 'cls-count-1',
+        'name': '10T1',
+        '_count': {'enrollments': 18},
+      });
+      expect(cls.enrolledCount, 18);
+    });
   });
 }

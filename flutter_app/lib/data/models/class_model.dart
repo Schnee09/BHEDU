@@ -60,8 +60,11 @@ class ClassModel extends Equatable {
     final roomFromMap = json['rooms'] is Map<String, dynamic>
         ? (json['rooms'] as Map<String, dynamic>)['name'] as String?
         : null;
+    final countFromObj = json['_count'] is Map<String, dynamic>
+        ? (json['_count'] as Map<String, dynamic>)['enrollments']
+        : null;
     final rawCount =
-        json['enrolled_count'] ?? json['student_count'] ?? json['enrollment_count'];
+        json['enrolled_count'] ?? json['student_count'] ?? json['enrollment_count'] ?? countFromObj;
 
     return ClassModel(
       id: (json['id'] as String?) ?? '',

@@ -54,7 +54,9 @@ class StudentsRepository extends BaseRepository {
     });
   }
 
-  /// Get students enrolled in a class via Web API (/api/classes/:classId/students)
+  /// Get students enrolled in a class via Web API (`/api/classes/:classId/students`),
+  /// automatically falling back to `/api/classes/:classId/enrollments` if empty
+  /// (handles enrollments with future or unset `enrollment_date`).
   Future<List<ProfileModel>> getStudentsInClass(String classId) async {
     return handleAsyncErrors(() async {
       final json = await _webApi.getJson('/api/classes/$classId/students');
@@ -72,7 +74,29 @@ class StudentsRepository extends BaseRepository {
           }
         }
       }
-      return parsed;
+      if (parsed.isNotEmpty) return parsed;
+
+      // Fallback to complete enrollments roster (active only)
+      try {
+        final enrJson = await _webApi.getJson('/api/classes/$classId/enrollments');
+        final enrRaw = enrJson['enrollments'] ?? enrJson['data'];
+        if (enrRaw is List) {
+          final active = <ProfileModel>[];
+          for (final item in enrRaw) {
+            if (item is! Map<String, dynamic>) continue;
+            final status = (item['status'] as String? ?? 'enrolled').toLowerCase();
+            if (status != 'enrolled' && status != 'active') continue;
+            final normalized = Map<String, dynamic>.from(item);
+            final id = (item['student_id'] ?? item['id'] ?? '').toString();
+            if (id.isEmpty) continue;
+            normalized['id'] = id;
+            active.add(ProfileModel.fromJson(normalized));
+          }
+          if (active.isNotEmpty) return active;
+        }
+      } catch (_) {}
+
+      return const [];
     });
   }
 
