@@ -1,8 +1,7 @@
-/// Attendance Repository - synced with Web API (/api/attendance, /api/attendance/bulk, /api/reports/attendance)
+/// Attendance Repository - synced strictly with Web API (/api/attendance, /api/attendance/bulk, /api/reports/attendance)
+/// No broken direct PostgREST fallbacks (avoids PGRST201 ambiguous profiles FK).
 library;
 
-import 'dart:developer' as developer;
-import '../../config/supabase_config.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/web_api_client.dart';
 import '../models/attendance_model.dart';
@@ -44,55 +43,25 @@ class AttendanceRepository {
     String? studentId,
     int limit = 100,
   }) async {
+    final safeLimit = limit.clamp(1, 100);
     final params = <String, String>{
-      'limit': '$limit',
+      'limit': '$safeLimit',
       if (classId != null && classId.isNotEmpty) 'class_id': classId,
       if (date != null && date.isNotEmpty) 'date': date,
-      if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
-      if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
+      if (dateFrom != null && dateFrom.isNotEmpty) 'from_date': dateFrom,
+      if (dateTo != null && dateTo.isNotEmpty) 'to_date': dateTo,
       if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
     };
 
-    try {
-      final json = await _webApi.getJson('/api/attendance', queryParameters: params);
-      final raw = json['data'] ?? json['records'];
-      final list = raw is List ? raw : const [];
-      final records = list
-          .whereType<Map<String, dynamic>>()
-          .map((item) => AttendanceModel.fromJson(item))
-          .toList();
-      final summary = _parseSummary(json['summary'], records);
-      return (records: records, summary: summary);
-    } catch (e) {
-      developer.log('[AttendanceRepository] getAttendanceRecords API fallback: $e');
-    }
-
-    var query = supabase
-        .from('attendance')
-        .select('*, profiles(full_name), classes(name)')
-        .isFilter('deleted_at', null);
-
-    if (studentId != null && studentId.isNotEmpty) {
-      query = query.eq('student_id', studentId);
-    }
-    if (classId != null && classId.isNotEmpty) {
-      query = query.eq('class_id', classId);
-    }
-    if (date != null && date.isNotEmpty) {
-      query = query.eq('date', date);
-    }
-    if (dateFrom != null && dateFrom.isNotEmpty) {
-      query = query.gte('date', dateFrom);
-    }
-    if (dateTo != null && dateTo.isNotEmpty) {
-      query = query.lte('date', dateTo);
-    }
-
-    final response = await query.order('date', ascending: false).limit(limit);
-    final records = (response as List)
-        .map((json) => AttendanceModel.fromJson(json as Map<String, dynamic>))
+    final json = await _webApi.getJson('/api/attendance', queryParameters: params);
+    final raw = json['data'] ?? json['records'];
+    final list = raw is List ? raw : const [];
+    final records = list
+        .whereType<Map<String, dynamic>>()
+        .map((item) => AttendanceModel.fromJson(item))
         .toList();
-    return (records: records, summary: _parseSummary(null, records));
+    final summary = _parseSummary(json['summary'], records);
+    return (records: records, summary: summary);
   }
 
   /// Get attendance records for a student
@@ -120,7 +89,7 @@ class AttendanceRepository {
     final result = await getAttendanceRecords(
       classId: classId,
       date: date,
-      limit: 200,
+      limit: 100,
     );
     return result.records;
   }
@@ -141,7 +110,7 @@ class AttendanceRepository {
     );
   }
 
-  /// Mark attendance for a single student via Web API bulk endpoint (falls back to Supabase)
+  /// Mark attendance for a single student via Web API bulk endpoint
   Future<AttendanceModel> markAttendance({
     required String studentId,
     required String classId,
@@ -151,56 +120,34 @@ class AttendanceRepository {
     String? markedBy,
     bool isQrCheckIn = false,
   }) async {
-    try {
-      await markBulkAttendance(
-        classId: classId,
-        date: date,
-        records: [
-          {
-            'student_id': studentId,
-            'status': status,
-            if (notes != null && notes.isNotEmpty) 'remarks': notes,
-          },
-        ],
-      );
-      return AttendanceModel(
-        id: '',
-        studentId: studentId,
-        classId: classId,
-        date: date,
-        status: AttendanceStatus.fromString(status),
-        notes: notes,
-        markedBy: markedBy,
-        isQrCheckIn: isQrCheckIn,
-      );
-    } catch (e) {
-      developer.log('[AttendanceRepository] markAttendance API fallback: $e');
-    }
-
-    final response = await supabase
-        .from('attendance')
-        .upsert(
-          {
-            'student_id': studentId,
-            'class_id': classId,
-            'date': date,
-            'status': status,
-            if (notes != null) 'remarks': notes,
-            if (markedBy != null) 'marked_by': markedBy,
-          },
-          onConflict: 'student_id,class_id,date',
-        )
-        .select('*, profiles(full_name), classes(name)')
-        .single();
-
-    return AttendanceModel.fromJson(response);
+    await markBulkAttendance(
+      classId: classId,
+      date: date,
+      records: [
+        {
+          'student_id': studentId,
+          'status': status,
+          if (notes != null && notes.isNotEmpty) 'remarks': notes,
+        },
+      ],
+    );
+    return AttendanceModel(
+      id: '',
+      studentId: studentId,
+      classId: classId,
+      date: date,
+      status: AttendanceStatus.fromString(status),
+      notes: notes,
+      markedBy: markedBy,
+      isQrCheckIn: isQrCheckIn,
+    );
   }
 
   /// Get attendance summary for a student
   Future<Map<String, int>> getAttendanceSummary({
     required String studentId,
   }) async {
-    final result = await getAttendanceRecords(studentId: studentId, limit: 200);
+    final result = await getAttendanceRecords(studentId: studentId, limit: 100);
     return result.summary;
   }
 

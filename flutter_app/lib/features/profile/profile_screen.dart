@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/web_api_client.dart';
 import '../../data/models/profile_model.dart';
 import '../../shared/providers/auth_provider.dart';
 
@@ -404,10 +405,13 @@ class _ProfileActionsCard extends ConsumerWidget {
 
     if (confirmed == true) {
       try {
-        await Supabase.instance.client.from('profiles').update({
-          'full_name': nameController.text.trim(),
-          'phone': phoneController.text.trim(),
-        }).eq('id', profile!.id);
+        await ref.read(webApiClientProvider).patchJson(
+          '/api/profile',
+          body: {
+            'full_name': nameController.text.trim(),
+            'phone': phoneController.text.trim(),
+          },
+        );
         
         await ref.read(authNotifierProvider.notifier).refreshProfile();
         

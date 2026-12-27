@@ -116,8 +116,9 @@ class InvoiceModel {
       }
     }
 
+    final rawItems = json['items'] ?? json['invoice_items'];
     return InvoiceModel(
-      id: json['id'] as String,
+      id: (json['id'] as String?) ?? '',
       invoiceNumber: json['invoice_number'] as String? ?? '',
       studentId: json['student_id'] as String? ?? '',
       studentAccountId: json['student_account_id'] as String?,
@@ -130,9 +131,10 @@ class InvoiceModel {
       paidAmount: ((json['paid_amount'] ?? 0) as num).toDouble(),
       status: InvoiceStatus.fromString(json['status'] as String? ?? 'pending'),
       notes: json['notes'] as String?,
-      items: json['invoice_items'] != null
-          ? (json['invoice_items'] as List)
-              .map((i) => InvoiceItemModel.fromJson(i as Map<String, dynamic>))
+      items: rawItems is List
+          ? rawItems
+              .whereType<Map<String, dynamic>>()
+              .map((i) => InvoiceItemModel.fromJson(i))
               .toList()
           : null,
     );
@@ -192,14 +194,15 @@ class InvoiceItemModel {
   });
 
   factory InvoiceItemModel.fromJson(Map<String, dynamic> json) {
+    final rawTotal = json['total_price'] ?? json['amount'] ?? 0;
     return InvoiceItemModel(
-      id: json['id'],
-      invoiceId: json['invoice_id'],
-      feeTypeId: json['fee_type_id'],
-      description: json['description'],
-      quantity: json['quantity'] ?? 1,
-      unitPrice: (json['unit_price'] ?? 0).toDouble(),
-      totalPrice: (json['total_price'] ?? 0).toDouble(),
+      id: (json['id'] as String?) ?? '',
+      invoiceId: (json['invoice_id'] as String?) ?? '',
+      feeTypeId: json['fee_type_id'] as String?,
+      description: (json['description'] as String?) ?? '',
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+      unitPrice: ((json['unit_price'] ?? rawTotal) as num).toDouble(),
+      totalPrice: (rawTotal as num).toDouble(),
     );
   }
 }

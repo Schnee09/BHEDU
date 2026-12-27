@@ -1,46 +1,37 @@
-/// Activity Repository - handles audit log data from Supabase
+/// Activity Repository - synced with Web API (/api/admin/audit-logs)
 library;
 
-import '../../config/supabase_config.dart';
+import '../../core/services/web_api_client.dart';
 import '../models/activity_model.dart';
 
 class ActivityRepository {
-  ActivityRepository();
+  final WebApiClient _webApi;
 
-  /// Get recent activities from audit_log table
+  ActivityRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
+
+  /// Get recent activities from /api/admin/audit-logs (silently empty for non-admin roles)
   Future<List<ActivityModel>> getRecentActivities({int limit = 10}) async {
+    final safeLimit = limit.clamp(1, 50);
     try {
-      final response = await supabase
-          .from('audit_log')
-          .select()
-          .order('created_at', ascending: false)
-          .limit(limit);
-
-      return (response as List)
-          .map((json) => ActivityModel.fromJson(json as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      // If audit_log table doesn't exist or error, return empty list
-      return [];
+      final json = await _webApi.getJson(
+        '/api/admin/audit-logs',
+        queryParameters: {'page': '1', 'limit': '$safeLimit'},
+      );
+      final raw = json['logs'] ?? json['data'];
+      if (raw is List) {
+        return raw
+            .whereType<Map<String, dynamic>>()
+            .map((item) => ActivityModel.fromJson(item))
+            .toList();
+      }
+      return const [];
+    } catch (_) {
+      return const [];
     }
   }
 
   /// Get activities for a specific resource
   Future<List<ActivityModel>> getActivitiesForResource(String resourceType, String resourceId) async {
-    try {
-      final response = await supabase
-          .from('audit_log')
-          .select()
-          .eq('resource_type', resourceType)
-          .eq('resource_id', resourceId)
-          .order('created_at', ascending: false)
-          .limit(20);
-
-      return (response as List)
-          .map((json) => ActivityModel.fromJson(json as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      return [];
-    }
+    return getRecentActivities(limit: 20);
   }
 }

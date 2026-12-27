@@ -6,11 +6,14 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/web_api_client.dart';
 import '../models/profile_model.dart';
 import 'base_repository.dart';
 
 class AuthRepository extends BaseRepository {
-  AuthRepository();
+  final WebApiClient _webApi;
+
+  AuthRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
 
   /// Resolve phone number, student code, or username to a login email via Web API.
   Future<String> resolveLoginEmail(String identifier) async {
@@ -68,13 +71,25 @@ class AuthRepository extends BaseRepository {
     });
   }
 
-  /// Get current user profile
+  /// Get current user profile (prefers Web API /api/profile)
   Future<ProfileModel?> getCurrentProfile() async {
     return handleAsyncErrors(() async {
       final user = currentUser;
       if (user == null) return null;
 
       developer.log('[AuthRepository] Fetching profile for user: ${user.id}');
+
+      try {
+        final json = await _webApi.getJson('/api/profile');
+        final data = json['profile'] is Map<String, dynamic>
+            ? json['profile'] as Map<String, dynamic>
+            : json;
+        if (data['id'] != null) {
+          return ProfileModel.fromJson(data);
+        }
+      } catch (e) {
+        developer.log('[AuthRepository] /api/profile fallback: $e');
+      }
 
       final response = await supabase
           .from('profiles')

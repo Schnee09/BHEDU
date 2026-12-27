@@ -283,5 +283,25 @@ void main() {
       expect(g1p.category, GradeCategory.oneperiod);
       expect(gMid.category, GradeCategory.midterm);
     });
+
+    test('InvoiceModel parses Web API items without classes join', () {
+      final inv = InvoiceModel.fromJson({
+        'id': 'inv-web-1',
+        'invoice_number': 'HP-202612-99',
+        'issue_date': '2026-12-01',
+        'due_date': '2026-12-15',
+        'total_amount': 1200000,
+        'paid_amount': 0,
+        'status': 'pending',
+        'items': [
+          {'id': 'item-1', 'description': 'Học phí tháng 12', 'amount': 1200000},
+        ],
+      });
+      expect(inv.className, isNull);
+      expect(inv.items, isNotNull);
+      expect(inv.items!.length, 1);
+      expect(inv.items!.first.totalPrice, 1200000);
+      expect(inv.items!.first.invoiceId, '');
+    });
   });
 }

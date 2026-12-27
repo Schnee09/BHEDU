@@ -1,7 +1,6 @@
-/// Notification Repository - synced with Web API /api/notifications
+/// Notification Repository - strictly synced with Web API /api/notifications
 library;
 
-import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/supabase_config.dart';
 import '../../core/services/web_api_client.dart';
@@ -16,66 +15,42 @@ class NotificationRepository {
 
   NotificationRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
 
-  /// Get notifications for the current user (prefers Web API)
+  /// Get notifications for the current user via Web API (clamps limit <= 100)
   Future<List<NotificationModel>> getNotifications({
     required String userId,
     int limit = 50,
   }) async {
-    try {
-      final json = await _webApi.getJson(
-        '/api/notifications',
-        queryParameters: {'page': '1', 'limit': '$limit'},
-      );
-      final raw = json['notifications'] ?? json['data'];
-      if (raw is List) {
-        return raw
-            .whereType<Map<String, dynamic>>()
-            .map((item) => NotificationModel.fromJson(item))
-            .toList();
-      }
-    } catch (e) {
-      developer.log('[NotificationRepository] Web API fallback: $e');
+    final safeLimit = limit.clamp(1, 100);
+    final json = await _webApi.getJson(
+      '/api/notifications',
+      queryParameters: {'page': '1', 'limit': '$safeLimit'},
+    );
+    final raw = json['notifications'] ?? json['data'];
+    if (raw is List) {
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map((item) => NotificationModel.fromJson(item))
+          .toList();
     }
-
-    final response = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', ascending: false)
-        .limit(limit);
-
-    return (response as List)
-        .map((json) => NotificationModel.fromJson(json as Map<String, dynamic>))
-        .toList();
+    return const [];
   }
 
-  /// Mark a notification as read
+  /// Mark a notification as read via Web API
   Future<void> markAsRead(String id) async {
-    await supabase.from('notifications').update({'is_read': true}).eq('id', id);
+    await _webApi.patchJson('/api/notifications/$id');
   }
 
-  /// Mark all notifications as read for a user
+  /// Mark all notifications as read for a user via Web API
   Future<void> markAllAsRead(String userId) async {
-    try {
-      await _webApi.patchJson('/api/notifications');
-      return;
-    } catch (e) {
-      developer.log('[NotificationRepository] markAllAsRead API fallback: $e');
-    }
-
-    await supabase
-        .from('notifications')
-        .update({'is_read': true})
-        .eq('user_id', userId)
-        .eq('is_read', false);
+    await _webApi.patchJson('/api/notifications');
   }
 
-  /// Delete a notification
+  /// Delete a notification via Web API
   Future<void> deleteNotification(String id) async {
-    await supabase.from('notifications').delete().eq('id', id);
+    await _webApi.deleteJson('/api/notifications/$id');
   }
 
-  /// Stream of notification changes for realtime updates
+  /// Stream of notification changes for realtime updates (gracefully ignored if RLS blocks)
   Stream<List<NotificationModel>> watchNotifications(String userId) {
     return supabase
         .from('notifications')

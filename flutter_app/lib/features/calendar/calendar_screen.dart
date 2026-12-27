@@ -36,7 +36,7 @@ final calendarEventsProvider = FutureProvider<Map<DateTime, List<CalendarEvent>>
 
   final result = await repo.getAttendanceRecords(
     studentId: studentId,
-    limit: 200,
+    limit: 100,
   );
 
   final Map<DateTime, List<CalendarEvent>> events = {};

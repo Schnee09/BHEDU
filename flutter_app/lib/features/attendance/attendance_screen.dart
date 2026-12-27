@@ -615,7 +615,7 @@ class _StaffAttendanceHistoryTabState extends ConsumerState<_StaffAttendanceHist
       final result = await ref.read(attendanceRepositoryProvider).getAttendanceRecords(
             date: dateStr,
             classId: _selectedClassId,
-            limit: 200,
+            limit: 100,
           );
       if (!mounted) return;
       setState(() {

@@ -66,7 +66,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
       final results = await Future.wait([
         api.getJson('/api/admin/academic-years'),
         api.getJson('/api/admin/finance/payment-methods'),
-        api.getJson('/api/classes', queryParameters: {'pageSize': '100'}),
+        api.getJson('/api/classes', queryParameters: {'limit': '100'}),
       ]);
       final years = (results[0]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
       final methods =

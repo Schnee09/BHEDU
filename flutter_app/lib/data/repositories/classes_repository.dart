@@ -1,8 +1,6 @@
-/// Classes Repository - synced with BH-EDU Web API (no broken `rooms(name)` joins)
+/// Classes Repository - strictly synced with BH-EDU Web API (no broken PostgREST fallbacks)
 library;
 
-import 'dart:developer' as developer;
-import '../../config/supabase_config.dart';
 import '../../core/services/web_api_client.dart';
 import '../models/class_model.dart';
 import '../models/profile_model.dart';
@@ -24,29 +22,40 @@ class ClassesRepository {
 
   ClassesRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
 
-  /// Get all accessible classes via Web API (role-scoped: management sees all, teacher sees assigned)
+  List<ClassModel> _parseClassList(Map<String, dynamic> json) {
+    final raw = json['data'] is List
+        ? json['data'] as List
+        : (json['data'] is Map<String, dynamic>
+            ? (json['data']['data'] as List? ?? const [])
+            : const []);
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map((item) => ClassModel.fromJson(item))
+        .toList();
+  }
+
+  /// Get all accessible classes via Web API (respects Zod limit <= 100 and auto-fetches page 2+ if needed)
   Future<List<ClassModel>> getClasses() async {
-    try {
-      final json = await _webApi.getJson('/api/classes', queryParameters: {'pageSize': '200'});
-      final raw = json['data'] is List
-          ? json['data'] as List
-          : (json['data'] is Map<String, dynamic>
-              ? (json['data']['data'] as List? ?? const [])
-              : const []);
-      return raw
-          .whereType<Map<String, dynamic>>()
-          .map((item) => ClassModel.fromJson(item))
-          .toList();
-    } catch (e) {
-      developer.log('[ClassesRepository] getClasses API fallback: $e');
-      final response = await supabase
-          .from('classes')
-          .select('*, teachers:profiles!teacher_id(full_name), subjects(name, code)')
-          .order('name');
-      return (response as List)
-          .map((json) => ClassModel.fromJson(json as Map<String, dynamic>))
-          .toList();
+    final firstJson = await _webApi.getJson(
+      '/api/classes',
+      queryParameters: {'page': '1', 'limit': '100'},
+    );
+    final classes = _parseClassList(firstJson);
+
+    final pagination = firstJson['pagination'];
+    final total = pagination is Map ? (pagination['total'] as num?)?.toInt() ?? classes.length : classes.length;
+    if (total > 100 && classes.isNotEmpty) {
+      final totalPages = ((total + 99) ~/ 100).clamp(1, 5);
+      for (int page = 2; page <= totalPages; page++) {
+        final nextJson = await _webApi.getJson(
+          '/api/classes',
+          queryParameters: {'page': '$page', 'limit': '100'},
+        );
+        classes.addAll(_parseClassList(nextJson));
+      }
     }
+
+    return classes;
   }
 
   /// Get classes scoped for the current user (delegates to Web API role scoping)
@@ -54,26 +63,14 @@ class ClassesRepository {
     return getClasses();
   }
 
-  /// Get a single class with details
+  /// Get a single class with details via Web API
   Future<ClassModel?> getClass(String classId) async {
-    try {
-      final json = await _webApi.getJson('/api/classes/$classId');
-      final raw = json['class'] ?? json['data'];
-      if (raw is Map<String, dynamic>) {
-        return ClassModel.fromJson(raw);
-      }
-    } catch (e) {
-      developer.log('[ClassesRepository] getClass API fallback: $e');
+    final json = await _webApi.getJson('/api/classes/$classId');
+    final raw = json['class'] ?? json['data'];
+    if (raw is Map<String, dynamic>) {
+      return ClassModel.fromJson(raw);
     }
-
-    final response = await supabase
-        .from('classes')
-        .select('*, teachers:profiles!teacher_id(full_name), subjects(name, code)')
-        .eq('id', classId)
-        .maybeSingle();
-
-    if (response == null) return null;
-    return ClassModel.fromJson(response);
+    return null;
   }
 
   /// Get class detail together with enrolled students and timetable slots
@@ -111,16 +108,11 @@ class ClassesRepository {
     );
   }
 
-  /// Get class enrollment count
+  /// Get class enrollment count via Web API
   Future<int> getEnrollmentCount(String classId) async {
-    final response = await supabase
-        .from('enrollments')
-        .select('id')
-        .eq('class_id', classId)
-        .inFilter('status', ['enrolled', 'active'])
-        .isFilter('deleted_at', null);
-
-    return (response as List).length;
+    final json = await _webApi.getJson('/api/classes/$classId/students');
+    final raw = json['students'] ?? json['data'];
+    return raw is List ? raw.length : 0;
   }
 
   /// Create a new class via Web API

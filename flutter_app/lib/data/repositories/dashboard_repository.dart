@@ -41,72 +41,22 @@ class DashboardRepository extends BaseRepository {
 
   Future<DashboardStats> getStats() async {
     return handleAsyncErrors(() async {
-      // 1. Prefer Web API for exact center-wide metrics
+      // 1. Fetch center-wide metrics strictly from Web API
       try {
         final json = await _webApi.getJson('/api/dashboard/stats');
         final data = (json['data'] as Map<String, dynamic>?) ?? json;
         return DashboardStats.fromApiJson(data);
       } catch (e) {
-        developer.log('[DashboardRepository] Web API fallback: $e');
+        developer.log('[DashboardRepository] /api/dashboard/stats unavailable: $e');
+        return const DashboardStats(
+          totalStudents: 0,
+          totalTeachers: 0,
+          totalClasses: 0,
+          attendanceRate: 0,
+          averageGrade: 0,
+          todayLessons: 0,
+        );
       }
-
-      // 2. Fallback to RLS-scoped direct counts (no fabricated numbers)
-      int studentsCount = 0;
-      try {
-        final res = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('role', 'student')
-            .limit(1)
-            .count(CountOption.exact);
-        studentsCount = res.count;
-      } catch (e) {
-        developer.log('Error getting students count', error: e);
-      }
-
-      int teachersCount = 0;
-      try {
-        final res = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('role', 'teacher')
-            .limit(1)
-            .count(CountOption.exact);
-        teachersCount = res.count;
-      } catch (e) {
-        developer.log('Error getting teachers count', error: e);
-      }
-
-      int classesCount = 0;
-      try {
-        final res = await supabase.from('classes').select('id');
-        classesCount = (res as List).length;
-      } catch (e) {
-        developer.log('Error getting classes count', error: e);
-      }
-
-      int todayLessons = 0;
-      try {
-        final todayWeekday = DateTime.now().weekday;
-        final res = await supabase
-            .from('timetable_slots')
-            .select('id')
-            .eq('day_of_week', todayWeekday)
-            .limit(1)
-            .count(CountOption.exact);
-        todayLessons = res.count;
-      } catch (e) {
-        developer.log('Error getting lessons count', error: e);
-      }
-
-      return DashboardStats(
-        totalStudents: studentsCount,
-        totalTeachers: teachersCount,
-        totalClasses: classesCount,
-        attendanceRate: 0,
-        averageGrade: 0,
-        todayLessons: todayLessons,
-      );
     });
   }
 }

@@ -95,7 +95,7 @@ class GradesRepository {
       if (studentId.isNotEmpty) 'student_id': studentId,
       if (classId != null && classId.isNotEmpty) 'class_id': classId,
       if (semParam != null) 'semester': semParam,
-      'limit': '200',
+      'limit': '100',
     };
 
     final json = await _webApi.getJson('/api/grades', queryParameters: params);
@@ -272,7 +272,7 @@ class GradesRepository {
         'class_id': classId,
         'component_type': category,
         if (subjectId != null && subjectId.isNotEmpty) 'subject_id': subjectId,
-        'limit': '200',
+        'limit': '100',
       },
     );
     final raw = json['data'];

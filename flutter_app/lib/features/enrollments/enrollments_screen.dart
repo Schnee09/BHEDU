@@ -39,7 +39,7 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
     try {
       final res = await ref
           .read(webApiClientProvider)
-          .getJson('/api/classes', queryParameters: {'pageSize': '100'});
+          .getJson('/api/classes', queryParameters: {'limit': '100'});
       final list = (res['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
       if (mounted) {
         setState(() {
