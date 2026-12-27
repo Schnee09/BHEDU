@@ -1,0 +1,160 @@
+import 'package:bh_edu/core/services/notification_service.dart';
+import 'package:bh_edu/data/models/notification_model.dart';
+import 'package:bh_edu/data/repositories/notification_repository.dart';
+import 'package:bh_edu/features/notifications/notifications_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeNotificationRepository extends NotificationRepository {
+  List<NotificationModel> items;
+  bool shouldFail = false;
+
+  _FakeNotificationRepository(this.items);
+
+  @override
+  Future<List<NotificationModel>> getNotifications({
+    required String userId,
+    int limit = 50,
+  }) async {
+    if (shouldFail) throw Exception('network error');
+    return List<NotificationModel>.from(items);
+  }
+
+  @override
+  Future<void> markAsRead(String id) async {
+    if (shouldFail) throw Exception('mark failed');
+    items = items
+        .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
+        .toList();
+  }
+
+  @override
+  Future<void> markAllAsRead(String userId) async {
+    if (shouldFail) throw Exception('mark all failed');
+    items = items.map((n) => n.copyWith(isRead: true)).toList();
+  }
+
+  @override
+  Future<void> deleteNotification(String id) async {
+    if (shouldFail) throw Exception('delete failed');
+    items = items.where((n) => n.id != id).toList();
+  }
+}
+
+NotificationModel _sampleNotif(
+  String id, {
+  bool isRead = false,
+  String category = 'general',
+  String? link,
+}) {
+  return NotificationModel(
+    id: id,
+    userId: 'user-1',
+    title: 'Tiêu đề $id',
+    message: 'Nội dung $id',
+    type: NotificationType.info,
+    createdAt: DateTime(2026, 12, 28, 8, 0),
+    isRead: isRead,
+    category: category,
+    link: link,
+  );
+}
+
+void main() {
+  test('NotificationModel.fromJson handles missing user_id safely', () {
+    final model = NotificationModel.fromJson({
+      'id': 'n1',
+      'title': 'Thông báo test',
+      'message': 'Xin chào',
+      'type': 'warning',
+      'is_read': false,
+      'category': 'academic',
+      'link': '/dashboard/requests',
+      'created_at': '2026-12-28T08:00:00Z',
+    });
+
+    expect(model.id, 'n1');
+    expect(model.userId, '');
+    expect(model.type, NotificationType.warning);
+    expect(model.category, 'academic');
+  });
+
+  test('resolveNotificationRoute maps web links and categories', () {
+    expect(
+      resolveNotificationRoute(
+        _sampleNotif(
+          '1',
+          category: 'finance',
+          link: '/dashboard/parent/finance?child_id=abc',
+        ),
+      ),
+      '/finance',
+    );
+    expect(
+      resolveNotificationRoute(
+        _sampleNotif('2', category: 'academic', link: '/dashboard/requests'),
+      ),
+      '/requests',
+    );
+    expect(
+      resolveNotificationRoute(_sampleNotif('3', category: 'attendance')),
+      '/attendance',
+    );
+    expect(
+      resolveNotificationRoute(_sampleNotif('4', category: 'grade')),
+      '/grades',
+    );
+    expect(
+      resolveNotificationRoute(_sampleNotif('5', category: 'system')),
+      '/settings',
+    );
+    expect(
+      resolveNotificationRoute(_sampleNotif('6', category: 'general')),
+      isNull,
+    );
+  });
+
+  test(
+    'NotificationsNotifier performs optimistic updates and detects new unread items',
+    () async {
+      final repo = _FakeNotificationRepository([
+        _sampleNotif('n1', isRead: false),
+        _sampleNotif('n2', isRead: true),
+      ]);
+      final notifier = NotificationsNotifier(
+        repo,
+        getCurrentUserId: () => 'user-1',
+        pollInterval: null,
+        initialUserId: 'user-1',
+      );
+      addTearDown(notifier.dispose);
+
+      // Allow initial microtask refresh to finish
+      await Future<void>.delayed(Duration.zero);
+      expect(notifier.state.notifications.length, 2);
+      expect(notifier.state.unreadCount, 1);
+      expect(notifier.state.latestIncoming, isNull);
+
+      // Simulate new unread notification arriving on subsequent refresh
+      repo.items.insert(0, _sampleNotif('n3', isRead: false));
+      await notifier.refresh(silent: true);
+      expect(notifier.state.latestIncoming?.id, 'n3');
+      notifier.clearLatestIncoming();
+      expect(notifier.state.latestIncoming, isNull);
+
+      // Optimistic markAsRead
+      await notifier.markAsRead('n3');
+      expect(notifier.state.unreadCount, 1);
+
+      // Optimistic markAllAsRead
+      await notifier.markAllAsRead();
+      expect(notifier.state.unreadCount, 0);
+
+      // Optimistic deleteNotification
+      await notifier.deleteNotification('n2');
+      expect(notifier.state.notifications.map((e) => e.id).toList(), [
+        'n3',
+        'n1',
+      ]);
+    },
+  );
+}

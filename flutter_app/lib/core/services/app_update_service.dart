@@ -4,7 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-const String kCurrentAppVersion = '1.3.3';
+const String kCurrentAppVersion = '1.3.4';
 const String kGithubReleasesApiUrl =
     'https://api.github.com/repos/Schnee09/BHEDU/releases/latest';
 const String kLatestApkDownloadUrl =

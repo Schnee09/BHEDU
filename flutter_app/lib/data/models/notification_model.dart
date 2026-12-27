@@ -51,6 +51,9 @@ class NotificationModel extends Equatable {
         return Icons.grade;
       case 'finance':
         return Icons.account_balance_wallet;
+      case 'request':
+      case 'academic':
+        return Icons.assignment_outlined;
       case 'system':
         return Icons.settings_suggest;
       default:
@@ -73,12 +76,14 @@ class NotificationModel extends Equatable {
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
     return NotificationModel(
-      id: json['id'] as String,
-      userId: json['user_id'] as String,
-      title: json['title'] as String,
+      id: (json['id'] as String?) ?? '',
+      userId: (json['user_id'] as String?) ?? '',
+      title: (json['title'] as String?) ?? 'Thông báo',
       message: json['message'] as String?,
       type: NotificationType.fromString(json['type'] as String?),
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt:
+          DateTime.tryParse((json['created_at'] as String?) ?? '') ??
+          DateTime.now(),
       isRead: json['is_read'] as bool? ?? false,
       category: json['category'] as String? ?? 'general',
       link: json['link'] as String?,

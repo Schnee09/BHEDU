@@ -12,6 +12,7 @@ import '../../core/providers/customization_provider.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/biometric_service.dart';
 import '../../core/services/cache_service.dart';
+import '../../core/services/push_registration_service.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
 
@@ -268,6 +269,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: language == 'vi' ? 'Tiếng Việt' : 'English',
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showLanguageDialog(),
+          ),
+
+          // Notifications section
+          _SectionHeader(title: 'Thông báo'),
+          _SettingsTile(
+            icon: Icons.notifications_active_outlined,
+            title: 'Nhận thông báo trong ứng dụng',
+            subtitle: ref.watch(pushRegistrationProvider).enabled
+                ? 'Đang bật • Sẵn sàng kích hoạt Firebase Push'
+                : 'Đã tắt thông báo trong ứng dụng',
+            trailing: Switch(
+              value: ref.watch(pushRegistrationProvider).enabled,
+              activeThumbColor: palette.primary,
+              onChanged: (value) async {
+                await ref
+                    .read(pushRegistrationProvider.notifier)
+                    .setEnabled(value);
+              },
+            ),
           ),
 
           // Security section

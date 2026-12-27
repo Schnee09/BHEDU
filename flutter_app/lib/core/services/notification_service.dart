@@ -1,8 +1,8 @@
-/// Notification Service for push/real-time notifications
+/// Notification Service for in-app alerts, polling, and optimistic actions
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/notification_model.dart';
 import '../../data/repositories/notification_repository.dart';
@@ -13,11 +13,13 @@ class NotificationsState {
   final List<NotificationModel> notifications;
   final bool isLoading;
   final String? error;
+  final NotificationModel? latestIncoming;
 
   const NotificationsState({
     this.notifications = const [],
     this.isLoading = false,
     this.error,
+    this.latestIncoming,
   });
 
   int get unreadCount => notifications.where((n) => !n.isRead).length;
@@ -26,88 +28,166 @@ class NotificationsState {
     List<NotificationModel>? notifications,
     bool? isLoading,
     String? error,
+    bool clearError = false,
+    NotificationModel? latestIncoming,
+    bool clearLatestIncoming = false,
   }) {
     return NotificationsState(
       notifications: notifications ?? this.notifications,
       isLoading: isLoading ?? this.isLoading,
-      error: error,
+      error: clearError ? null : (error ?? this.error),
+      latestIncoming: clearLatestIncoming
+          ? null
+          : (latestIncoming ?? this.latestIncoming),
     );
   }
 }
 
-/// Notifications notifier
+/// Notifications notifier powered by Web API polling & optimistic updates
 class NotificationsNotifier extends StateNotifier<NotificationsState> {
   final NotificationRepository _repository;
-  final Ref _ref;
-  StreamSubscription? _subscription;
+  final String? Function() _getCurrentUserId;
+  final Duration? _pollInterval;
 
-  NotificationsNotifier(this._repository, this._ref) : super(const NotificationsState()) {
-    _init();
+  Timer? _pollTimer;
+  Set<String> _knownIds = {};
+  bool _hasInitialized = false;
+  bool _isRefreshing = false;
+
+  NotificationsNotifier(
+    this._repository, {
+    required String? Function() getCurrentUserId,
+    Duration? pollInterval = const Duration(seconds: 60),
+    String? initialUserId,
+  }) : _getCurrentUserId = getCurrentUserId,
+       _pollInterval = pollInterval,
+       super(const NotificationsState()) {
+    onUserChanged(initialUserId);
   }
 
   @override
   void dispose() {
-    _subscription?.cancel();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
-  void _init() {
-    final authState = _ref.watch(authNotifierProvider);
-    final user = authState.value;
-    
-    if (user != null) {
-      _initRealtime(user.id);
-      loadNotifications();
+  void onUserChanged(String? userId) {
+    _pollTimer?.cancel();
+    if (userId == null || userId.isEmpty) {
+      _knownIds = {};
+      _hasInitialized = false;
+      state = const NotificationsState();
+      return;
+    }
+
+    refresh();
+    final interval = _pollInterval;
+    if (interval != null) {
+      _pollTimer = Timer.periodic(interval, (_) {
+        refresh(silent: true);
+      });
     }
   }
 
-  void _initRealtime(String userId) {
-    _subscription?.cancel();
-    _subscription = _repository.watchNotifications(userId).listen(
-      (notifications) {
-        state = state.copyWith(
-          notifications: notifications,
-          isLoading: false,
-        );
-      },
-      onError: (error) {
-        state = state.copyWith(error: error.toString(), isLoading: false);
-      },
-    );
-  }
+  Future<void> loadNotifications() => refresh();
 
-  Future<void> loadNotifications() async {
-    final user = _ref.read(authNotifierProvider).value;
-    if (user == null) return;
+  Future<void> refresh({bool silent = false}) async {
+    final userId = _getCurrentUserId();
+    if (userId == null || userId.isEmpty || _isRefreshing) return;
 
-    state = state.copyWith(isLoading: true);
+    _isRefreshing = true;
+    if (!silent) {
+      state = state.copyWith(isLoading: true, clearError: true);
+    }
 
     try {
-      final notifications = await _repository.getNotifications(userId: user.id);
-      state = state.copyWith(notifications: notifications, isLoading: false);
+      final fetched = await _repository.getNotifications(userId: userId);
+      NotificationModel? incoming;
+
+      if (_hasInitialized) {
+        for (final item in fetched) {
+          if (!item.isRead && !_knownIds.contains(item.id)) {
+            incoming = item;
+            break;
+          }
+        }
+      }
+
+      _knownIds = fetched.map((n) => n.id).toSet();
+      _hasInitialized = true;
+
+      state = state.copyWith(
+        notifications: fetched,
+        isLoading: false,
+        clearError: true,
+        latestIncoming: incoming,
+      );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      if (!silent) {
+        state = state.copyWith(isLoading: false, error: e.toString());
+      } else {
+        debugPrint('Silent notification refresh failed: $e');
+      }
+    } finally {
+      _isRefreshing = false;
+    }
+  }
+
+  void clearLatestIncoming() {
+    if (state.latestIncoming != null) {
+      state = state.copyWith(clearLatestIncoming: true);
     }
   }
 
   Future<void> markAsRead(String id) async {
+    final previous = state.notifications;
+    final idx = previous.indexWhere((n) => n.id == id);
+    if (idx == -1 || previous[idx].isRead) return;
+
+    final updated = List<NotificationModel>.from(previous);
+    updated[idx] = updated[idx].copyWith(isRead: true);
+    state = state.copyWith(notifications: updated, clearError: true);
+
     try {
       await _repository.markAsRead(id);
-      // State updates automatically via stream subscription
     } catch (e) {
+      state = state.copyWith(notifications: previous, error: e.toString());
       debugPrint('Error marking notification as read: $e');
     }
   }
 
   Future<void> markAllAsRead() async {
-    final user = _ref.read(authNotifierProvider).value;
-    if (user == null) return;
+    final userId = _getCurrentUserId();
+    if (userId == null || userId.isEmpty) return;
+
+    final previous = state.notifications;
+    if (previous.every((n) => n.isRead)) return;
+
+    final updated = previous.map((n) => n.copyWith(isRead: true)).toList();
+    state = state.copyWith(notifications: updated, clearError: true);
 
     try {
-      await _repository.markAllAsRead(user.id);
-      // State updates automatically via stream subscription
+      await _repository.markAllAsRead(userId);
     } catch (e) {
+      state = state.copyWith(notifications: previous, error: e.toString());
       debugPrint('Error marking all notifications as read: $e');
+    }
+  }
+
+  Future<void> deleteNotification(String id) async {
+    final previous = state.notifications;
+    final exists = previous.any((n) => n.id == id);
+    if (!exists) return;
+
+    final updated = previous.where((n) => n.id != id).toList();
+    state = state.copyWith(notifications: updated, clearError: true);
+
+    try {
+      await _repository.deleteNotification(id);
+      _knownIds.remove(id);
+    } catch (e) {
+      state = state.copyWith(notifications: previous, error: e.toString());
+      debugPrint('Error deleting notification: $e');
     }
   }
 }
@@ -116,5 +196,19 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 final notificationsProvider =
     StateNotifierProvider<NotificationsNotifier, NotificationsState>((ref) {
       final repository = ref.watch(notificationRepositoryProvider);
-      return NotificationsNotifier(repository, ref);
+      final notifier = NotificationsNotifier(
+        repository,
+        getCurrentUserId: () => ref.read(authNotifierProvider).value?.id,
+        initialUserId: ref.read(authNotifierProvider).value?.id,
+      );
+
+      ref.listen(authNotifierProvider, (prev, next) {
+        final prevId = prev?.value?.id;
+        final nextId = next.value?.id;
+        if (prevId != nextId) {
+          notifier.onUserChanged(nextId);
+        }
+      });
+
+      return notifier;
     });

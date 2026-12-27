@@ -73,8 +73,11 @@ class WebApiClient {
     return _send('PATCH', path, body: body);
   }
 
-  Future<Map<String, dynamic>> deleteJson(String path) {
-    return _send('DELETE', path);
+  Future<Map<String, dynamic>> deleteJson(
+    String path, {
+    Map<String, dynamic>? body,
+  }) {
+    return _send('DELETE', path, body: body);
   }
 
   Future<Map<String, dynamic>> _send(

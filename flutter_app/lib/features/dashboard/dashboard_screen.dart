@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/providers/customization_provider.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/ui/ui_components.dart';
 import '../../data/models/profile_model.dart';
 import '../../data/repositories/dashboard_repository.dart';
@@ -31,6 +32,9 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authNotifierProvider);
     final profile = authState.value;
+    final unreadCount = ref.watch(
+      notificationsProvider.select((s) => s.unreadCount),
+    );
 
     final isDark = context.isDark;
 
@@ -60,7 +64,11 @@ class DashboardScreen extends ConsumerWidget {
             onPressed: () => context.push('/help'),
           ),
           IconButton(
-            icon: const Icon(Icons.notifications_outlined),
+            icon: Badge.count(
+              count: unreadCount,
+              isLabelVisible: unreadCount > 0,
+              child: const Icon(Icons.notifications_outlined),
+            ),
             tooltip: 'Thông báo',
             onPressed: () => context.push('/notifications'),
           ),
