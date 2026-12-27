@@ -138,7 +138,38 @@ class StudentsRepository extends BaseRepository {
     return getStudents(search: query, limit: 20);
   }
 
-  /// Create a new student with auth account (Admin only)
+  /// Create a new student via Web API (POST /api/admin/students)
+  /// Returns created payload including `student_code` and `tempPassword`.
+  Future<Map<String, dynamic>> createStudentViaApi({
+    required String fullName,
+    String? email,
+    String? phone,
+    String? gradeLevel,
+    String? parentName,
+    String? parentPhone,
+    String? address,
+  }) async {
+    final parts = fullName.trim().split(RegExp(r'\s+'));
+    final firstName = parts.isNotEmpty ? parts.last : fullName.trim();
+    final lastName = parts.length > 1 ? parts.sublist(0, parts.length - 1).join(' ') : '';
+    final json = await _webApi.postJson(
+      '/api/admin/students',
+      body: {
+        'full_name': fullName.trim(),
+        'first_name': firstName,
+        'last_name': lastName,
+        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (gradeLevel != null && gradeLevel.trim().isNotEmpty) 'grade_level': gradeLevel.trim(),
+        if (parentName != null && parentName.trim().isNotEmpty) 'parent_name': parentName.trim(),
+        if (parentPhone != null && parentPhone.trim().isNotEmpty) 'parent_phone': parentPhone.trim(),
+        if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
+      },
+    );
+    return json;
+  }
+
+  /// Create a new student with auth account (Admin only, legacy RPC)
   Future<String> createStudent({
     required String email,
     required String password,
@@ -163,12 +194,39 @@ class StudentsRepository extends BaseRepository {
     });
   }
 
-  /// Update student profile
+  /// Update student profile via Web API (PATCH /api/students/:id)
   Future<void> updateStudent(String id, Map<String, dynamic> data) async {
     return handleAsyncErrors(() async {
       developer.log('[StudentsRepository] Updating student: $id');
+      try {
+        await _webApi.patchJson('/api/students/$id', body: data);
+        return;
+      } catch (e) {
+        developer.log('[StudentsRepository] updateStudent API fallback: $e');
+      }
       await supabase.from(tableName).update(data).eq('id', id);
     });
+  }
+
+  /// Fetch notes for a student (GET /api/students/:id/notes)
+  Future<List<Map<String, dynamic>>> getStudentNotes(String studentId) async {
+    final json = await _webApi.getJson('/api/students/$studentId/notes');
+    final raw = json['notes'] ?? json['data'];
+    if (raw is List) {
+      return raw.whereType<Map<String, dynamic>>().toList();
+    }
+    return const [];
+  }
+
+  /// Add a note for a student (POST /api/students/:id/notes)
+  Future<Map<String, dynamic>> addStudentNote(String studentId, String content) async {
+    final json = await _webApi.postJson(
+      '/api/students/$studentId/notes',
+      body: {'content': content.trim()},
+    );
+    return (json['note'] is Map<String, dynamic>)
+        ? json['note'] as Map<String, dynamic>
+        : json;
   }
 
   /// Delete student and auth account (Admin only)

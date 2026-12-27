@@ -22,6 +22,7 @@ class GradeModel extends Equatable {
   // Joined data
   final String? studentName;
   final String? subjectName;
+  final String? subjectCode;
   final String? className;
 
   const GradeModel({
@@ -40,6 +41,7 @@ class GradeModel extends Equatable {
     this.createdAt,
     this.studentName,
     this.subjectName,
+    this.subjectCode,
     this.className,
   });
 
@@ -56,28 +58,49 @@ class GradeModel extends Equatable {
     return 'Yếu';
   }
 
-  /// Create from Supabase JSON
+  /// Create from Web API or Supabase JSON
   factory GradeModel.fromJson(Map<String, dynamic> json) {
+    final subjectMap = json['subject'] is Map<String, dynamic>
+        ? json['subject'] as Map<String, dynamic>
+        : (json['subjects'] is Map<String, dynamic>
+            ? json['subjects'] as Map<String, dynamic>
+            : null);
+    final classMap = json['class'] is Map<String, dynamic>
+        ? json['class'] as Map<String, dynamic>
+        : (json['classes'] is Map<String, dynamic>
+            ? json['classes'] as Map<String, dynamic>
+            : null);
+    final studentMap = json['student'] is Map<String, dynamic>
+        ? json['student'] as Map<String, dynamic>
+        : (json['profiles'] is Map<String, dynamic>
+            ? json['profiles'] as Map<String, dynamic>
+            : null);
+    final rawScore = json['score'] ?? json['points_earned'];
+
     return GradeModel(
-      id: json['id'] as String,
-      studentId: json['student_id'] as String,
+      id: (json['id'] as String?) ?? '',
+      studentId: (json['student_id'] as String?) ?? '',
       classId: json['class_id'] as String?,
-      subjectId: json['subject_id'] as String?,
-      category: GradeCategory.fromString(json['category'] as String? ?? 'oral'),
-      score: (json['score'] as num?)?.toDouble() ?? 0,
+      subjectId: (json['subject_id'] as String?) ?? (subjectMap?['id'] as String?),
+      category: GradeCategory.fromString(
+        (json['component_type'] ?? json['category'] ?? 'oral').toString(),
+      ),
+      score: (rawScore as num?)?.toDouble() ?? 0,
       maxScore: (json['max_score'] as num?)?.toDouble() ?? 10.0,
-      notes: json['notes'] as String?,
+      notes: (json['feedback'] ?? json['notes']) as String?,
       gradedBy: json['graded_by'] as String?,
       gradedAt: json['graded_at'] as String?,
       semester: json['semester'] as String?,
-      academicYear: json['academic_year'] as String?,
-      createdAt: json['created_at'] != null 
-          ? DateTime.parse(json['created_at'] as String) 
+      academicYear: json['academic_year'] is Map
+          ? (json['academic_year'] as Map)['name'] as String?
+          : json['academic_year'] as String?,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'] as String)
           : null,
-      // Joined data
-      studentName: json['profiles']?['full_name'] as String?,
-      subjectName: json['subjects']?['name'] as String?,
-      className: json['classes']?['name'] as String?,
+      studentName: studentMap?['full_name'] as String?,
+      subjectName: subjectMap?['name'] as String?,
+      subjectCode: subjectMap?['code'] as String?,
+      className: classMap?['name'] as String?,
     );
   }
 

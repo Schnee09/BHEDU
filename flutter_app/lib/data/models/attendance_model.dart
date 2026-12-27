@@ -37,25 +37,35 @@ class AttendanceModel extends Equatable {
     this.className,
   });
 
-  /// Create from Supabase JSON
+  /// Create from Web API or Supabase JSON
   factory AttendanceModel.fromJson(Map<String, dynamic> json) {
+    final studentMap = json['student'] is Map<String, dynamic>
+        ? json['student'] as Map<String, dynamic>
+        : (json['profiles'] is Map<String, dynamic>
+            ? json['profiles'] as Map<String, dynamic>
+            : null);
+    final classMap = json['class'] is Map<String, dynamic>
+        ? json['class'] as Map<String, dynamic>
+        : (json['classes'] is Map<String, dynamic>
+            ? json['classes'] as Map<String, dynamic>
+            : null);
+
     return AttendanceModel(
-      id: json['id'] as String,
-      studentId: json['student_id'] as String,
+      id: (json['id'] as String?) ?? '',
+      studentId: (json['student_id'] as String?) ?? '',
       classId: json['class_id'] as String?,
-      date: json['date'] as String,
+      date: (json['date'] as String?) ?? '',
       status: AttendanceStatus.fromString(json['status'] as String? ?? 'absent'),
       checkInTime: json['check_in_time'] as String?,
       checkOutTime: json['check_out_time'] as String?,
-      notes: json['notes'] as String?,
+      notes: (json['remarks'] ?? json['notes']) as String?,
       markedBy: json['marked_by'] as String?,
       isQrCheckIn: json['is_qr_check_in'] as bool? ?? false,
-      createdAt: json['created_at'] != null 
-          ? DateTime.parse(json['created_at'] as String) 
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'] as String)
           : null,
-      // Joined data
-      studentName: json['profiles']?['full_name'] as String?,
-      className: json['classes']?['name'] as String?,
+      studentName: (studentMap?['full_name'] ?? json['student_name']) as String?,
+      className: (classMap?['name'] ?? json['class_name']) as String?,
     );
   }
 

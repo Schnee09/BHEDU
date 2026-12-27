@@ -1,35 +1,110 @@
-/// Grades Repository - handles Supabase grade operations
+/// Grades Repository - synced with BH-EDU Web API (/api/grades, /api/grades/vietnamese-entry, /api/subjects, /api/reports/grades)
 library;
 
-import '../../config/supabase_config.dart';
+import '../../core/services/web_api_client.dart';
 import '../models/grade_model.dart';
 
-class GradesRepository {
-  GradesRepository();
+class SubjectOption {
+  final String id;
+  final String name;
+  final String code;
 
-  /// Get grades for a student with optional filtering
+  const SubjectOption({
+    required this.id,
+    required this.name,
+    required this.code,
+  });
+
+  factory SubjectOption.fromJson(Map<String, dynamic> json) {
+    return SubjectOption(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      code: (json['code'] as String?) ?? '',
+    );
+  }
+}
+
+class StudentVietnameseGradeRow {
+  final String studentId;
+  final String? studentCode;
+  final String fullName;
+  double? midterm;
+  double? finalScore;
+  double? average;
+
+  StudentVietnameseGradeRow({
+    required this.studentId,
+    this.studentCode,
+    required this.fullName,
+    this.midterm,
+    this.finalScore,
+    this.average,
+  });
+
+  factory StudentVietnameseGradeRow.fromJson(Map<String, dynamic> json) {
+    final gradesMap = json['grades'] is Map<String, dynamic>
+        ? json['grades'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    return StudentVietnameseGradeRow(
+      studentId: (json['id'] ?? json['student_id'] ?? '').toString(),
+      studentCode: json['student_code'] as String?,
+      fullName: (json['full_name'] as String?) ?? 'Học sinh',
+      midterm: (gradesMap['midterm'] as num?)?.toDouble(),
+      finalScore: (gradesMap['final'] as num?)?.toDouble(),
+      average: (gradesMap['average'] as num?)?.toDouble(),
+    );
+  }
+
+  double? get computedAverage {
+    if (midterm != null && finalScore != null) {
+      return (midterm! * 2 + finalScore! * 3) / 5;
+    }
+    if (midterm != null) return midterm;
+    if (finalScore != null) return finalScore;
+    return average;
+  }
+}
+
+class GradesRepository {
+  final WebApiClient _webApi;
+
+  GradesRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
+
+  String? _normalizeSemesterParam(String? semester) {
+    if (semester == null) return null;
+    final trimmed = semester.trim();
+    if (trimmed.isEmpty || trimmed == 'Cả năm' || trimmed == 'Tất cả') return null;
+    if (trimmed == 'Học kỳ 1' || trimmed.toUpperCase() == 'HK1' || trimmed == '1') {
+      return 'HK1';
+    }
+    if (trimmed == 'Học kỳ 2' || trimmed.toUpperCase() == 'HK2' || trimmed == '2') {
+      return 'HK2';
+    }
+    return trimmed;
+  }
+
+  /// Get grades for a student via Web API
   Future<List<GradeModel>> getStudentGrades({
     required String studentId,
     String? semester,
+    String? classId,
     String? academicYear,
   }) async {
-    var query = supabase
-        .from('grades')
-        .select('*, profiles(full_name), subjects(name), classes(name)')
-        .eq('student_id', studentId);
+    final semParam = _normalizeSemesterParam(semester);
+    final params = <String, String>{
+      if (studentId.isNotEmpty) 'student_id': studentId,
+      if (classId != null && classId.isNotEmpty) 'class_id': classId,
+      if (semParam != null) 'semester': semParam,
+      'limit': '200',
+    };
 
-    if (semester != null) {
-      query = query.eq('semester', semester);
-    }
-    if (academicYear != null) {
-      query = query.eq('academic_year', academicYear);
-    }
-
-    final response = await query
-        .order('created_at', ascending: false)
-        .limit(100);
-
-    return (response as List).map((json) => GradeModel.fromJson(json as Map<String, dynamic>)).toList();
+    final json = await _webApi.getJson('/api/grades', queryParameters: params);
+    final raw = json['data'];
+    final list = raw is List ? raw : const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map((item) => GradeModel.fromJson(item))
+        .toList();
   }
 
   /// Get grades grouped by subject for display
@@ -46,7 +121,7 @@ class GradesRepository {
 
     final grouped = <String, List<GradeModel>>{};
     for (final grade in grades) {
-      final subjectName = grade.subjectName ?? 'Unknown';
+      final subjectName = grade.subjectName ?? 'Môn học khác';
       grouped.putIfAbsent(subjectName, () => []);
       grouped[subjectName]!.add(grade);
     }
@@ -54,7 +129,7 @@ class GradesRepository {
     return grouped;
   }
 
-  /// Calculate average grade for a student
+  /// Calculate weighted average grade for a student
   Future<double> calculateAverage({
     required String studentId,
     String? semester,
@@ -79,7 +154,84 @@ class GradesRepository {
     return totalWeight > 0 ? totalWeighted / totalWeight : 0;
   }
 
-  /// Enter a grade (for teachers)
+  /// Fetch active subjects list from Web API
+  Future<List<SubjectOption>> getSubjects() async {
+    final json = await _webApi.getJson('/api/subjects');
+    final raw = json['subjects'] ?? json['data'];
+    final list = raw is List ? raw : const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map((item) => SubjectOption.fromJson(item))
+        .where((s) => s.code.isNotEmpty)
+        .toList();
+  }
+
+  /// Load Vietnamese grade entry sheet (Midterm/Final) for a class, subject, and semester
+  Future<List<StudentVietnameseGradeRow>> getVietnameseClassGrades({
+    required String classId,
+    required String subjectCode,
+    required String semester,
+  }) async {
+    final semParam = _normalizeSemesterParam(semester) ?? 'HK1';
+    final json = await _webApi.getJson(
+      '/api/grades/vietnamese-entry',
+      queryParameters: {
+        'class_id': classId,
+        'subject_code': subjectCode,
+        'semester': semParam,
+      },
+    );
+    final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+    final raw = data['students'] ?? json['students'];
+    final list = raw is List ? raw : const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map((item) => StudentVietnameseGradeRow.fromJson(item))
+        .where((r) => r.studentId.isNotEmpty)
+        .toList();
+  }
+
+  /// Save Vietnamese grade entry sheet (Midterm x2 / Final x3) atomically via Web API
+  Future<int> saveVietnameseClassGrades({
+    required String classId,
+    required String subjectCode,
+    required String semester,
+    required List<StudentVietnameseGradeRow> rows,
+  }) async {
+    final semParam = _normalizeSemesterParam(semester) ?? 'HK1';
+    final json = await _webApi.postJson(
+      '/api/grades/vietnamese-entry',
+      body: {
+        'class_id': classId,
+        'subject_code': subjectCode,
+        'semester': semParam,
+        'students': rows
+            .map(
+              (r) => {
+                'student_id': r.studentId,
+                'grades': {
+                  'midterm': r.midterm,
+                  'final': r.finalScore,
+                },
+              },
+            )
+            .toList(),
+      },
+    );
+    final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+    return (data['count'] as num?)?.toInt() ?? rows.length;
+  }
+
+  /// Fetch class grade statistics report
+  Future<Map<String, dynamic>> getClassGradeReport(String classId) async {
+    final json = await _webApi.getJson(
+      '/api/reports/grades',
+      queryParameters: {'classId': classId},
+    );
+    return json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+  }
+
+  /// Legacy compatibility helper — routes to POST /api/grades
   Future<GradeModel> enterGrade({
     required String studentId,
     required String classId,
@@ -91,44 +243,43 @@ class GradesRepository {
     String? semester,
     String? academicYear,
   }) async {
-    final response = await supabase
-        .from('grades')
-        .upsert({
-          'student_id': studentId,
-          'class_id': classId,
-          'subject_id': subjectId,
-          'category': category,
-          'score': score,
-          'max_score': 10.0,
-          'notes': notes,
-          'graded_by': gradedBy,
-          'graded_at': DateTime.now().toIso8601String(),
-          'semester': semester,
-          'academic_year': academicYear,
-        }, onConflict: 'student_id, class_id, subject_id, category')
-        .select('*, profiles(full_name), subjects(name)')
-        .single();
-
-    return GradeModel.fromJson(response);
+    final semParam = _normalizeSemesterParam(semester) ?? 'HK1';
+    final json = await _webApi.postJson(
+      '/api/grades',
+      body: {
+        'student_id': studentId,
+        'class_id': classId,
+        if (subjectId.isNotEmpty) 'subject_id': subjectId,
+        'component_type': category,
+        'score': score,
+        if (notes != null && notes.isNotEmpty) 'feedback': notes,
+        'semester': semParam,
+      },
+    );
+    final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+    return GradeModel.fromJson(data);
   }
 
-  /// Get specific grades for a class and category (for teachers to edit)
+  /// Legacy compatibility helper — routes to GET /api/grades
   Future<List<GradeModel>> getClassGradesByCategory({
     required String classId,
     required String category,
     String? subjectId,
   }) async {
-    var query = supabase
-        .from('grades')
-        .select('*')
-        .eq('class_id', classId)
-        .eq('category', category);
-    
-    if (subjectId != null && subjectId.isNotEmpty) {
-      query = query.eq('subject_id', subjectId);
-    }
-
-    final response = await query;
-    return (response as List).map((json) => GradeModel.fromJson(json as Map<String, dynamic>)).toList();
+    final json = await _webApi.getJson(
+      '/api/grades',
+      queryParameters: {
+        'class_id': classId,
+        'component_type': category,
+        if (subjectId != null && subjectId.isNotEmpty) 'subject_id': subjectId,
+        'limit': '200',
+      },
+    );
+    final raw = json['data'];
+    final list = raw is List ? raw : const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map((item) => GradeModel.fromJson(item))
+        .toList();
   }
 }

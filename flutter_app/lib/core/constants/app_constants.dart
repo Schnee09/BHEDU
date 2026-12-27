@@ -66,10 +66,30 @@ enum GradeCategory {
   final int weight;
   
   static GradeCategory fromString(String category) {
-    return GradeCategory.values.firstWhere(
-      (c) => c.value == category.toLowerCase(),
-      orElse: () => GradeCategory.oral,
-    );
+    final normalized = category.toLowerCase().trim();
+    switch (normalized) {
+      case 'oral':
+        return GradeCategory.oral;
+      case '15min':
+      case 'fifteen_min':
+      case 'quiz':
+        return GradeCategory.quiz15;
+      case '1period':
+      case 'one_period':
+      case 'test':
+        return GradeCategory.oneperiod;
+      case 'midterm':
+      case 'mid_term':
+        return GradeCategory.midterm;
+      case 'final':
+      case 'final_exam':
+        return GradeCategory.final_;
+      default:
+        return GradeCategory.values.firstWhere(
+          (c) => c.value == normalized,
+          orElse: () => GradeCategory.oral,
+        );
+    }
   }
 }
 

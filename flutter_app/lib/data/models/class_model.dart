@@ -20,6 +20,7 @@ class ClassModel extends Equatable {
   // Joined data
   final String? teacherName;
   final String? subjectName;
+  final String? subjectCode;
   final String? roomName;
   final String? schedule;
 
@@ -38,32 +39,51 @@ class ClassModel extends Equatable {
     this.createdAt,
     this.teacherName,
     this.subjectName,
+    this.subjectCode,
     this.roomName,
     this.schedule,
   });
 
-  /// Create from Supabase JSON
+  /// Create from Web API or Supabase JSON
   factory ClassModel.fromJson(Map<String, dynamic> json) {
+    final subjectMap = json['subject'] is Map<String, dynamic>
+        ? json['subject'] as Map<String, dynamic>
+        : (json['subjects'] is Map<String, dynamic>
+            ? json['subjects'] as Map<String, dynamic>
+            : null);
+    final teacherMap = json['teacher'] is Map<String, dynamic>
+        ? json['teacher'] as Map<String, dynamic>
+        : (json['teachers'] is Map<String, dynamic>
+            ? json['teachers'] as Map<String, dynamic>
+            : null);
+    final rawRoom = json['room'];
+    final roomFromMap = json['rooms'] is Map<String, dynamic>
+        ? (json['rooms'] as Map<String, dynamic>)['name'] as String?
+        : null;
+    final rawCount =
+        json['enrolled_count'] ?? json['student_count'] ?? json['enrollment_count'];
+
     return ClassModel(
-      id: json['id'] as String,
-      name: json['name'] as String,
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
       description: json['description'] as String?,
       teacherId: json['teacher_id'] as String?,
-      subjectId: json['subject_id'] as String?,
+      subjectId: (json['subject_id'] as String?) ?? (subjectMap?['id'] as String?),
       roomId: json['room_id'] as String?,
-      academicYear: json['academic_year'] as String?,
+      academicYear: json['academic_year'] is Map
+          ? (json['academic_year'] as Map)['name'] as String?
+          : json['academic_year'] as String?,
       semester: json['semester'] as String?,
-      capacity: json['capacity'] as int?,
-      enrolledCount: json['enrolled_count'] as int?,
-      isActive: json['is_active'] as bool? ?? true,
-      createdAt: json['created_at'] != null 
-          ? DateTime.parse(json['created_at'] as String) 
+      capacity: (json['capacity'] as num?)?.toInt(),
+      enrolledCount: (rawCount as num?)?.toInt(),
+      isActive: json['is_active'] as bool? ?? (json['status'] != 'inactive'),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'] as String)
           : null,
-      // Joined data
-      teacherName: json['teachers']?['full_name'] as String? ?? 
-                   json['teacher']?['full_name'] as String?,
-      subjectName: json['subjects']?['name'] as String?,
-      roomName: json['rooms']?['name'] as String?,
+      teacherName: teacherMap?['full_name'] as String?,
+      subjectName: subjectMap?['name'] as String?,
+      subjectCode: subjectMap?['code'] as String?,
+      roomName: (rawRoom is String && rawRoom.isNotEmpty) ? rawRoom : roomFromMap,
       schedule: json['schedule'] as String?,
     );
   }
