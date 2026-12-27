@@ -45,7 +45,7 @@ class GradesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isStudent ? 'My Grades' : 'Grades'),
+        title: Text(isStudent ? 'Bảng điểm của tôi' : 'Điểm số'),
         actions: [
           IconButton(
             icon: const Icon(Icons.filter_list),
@@ -69,7 +69,7 @@ class GradesScreen extends ConsumerWidget {
   void _showFilterOptions(BuildContext context, WidgetRef ref) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: context.scaffoldBg,
       builder: (context) => Container(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -267,7 +267,7 @@ class _TeacherActionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text(description, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                    Text(description, style: TextStyle(color: context.textSecondary, fontSize: 12)),
                   ],
                 ),
               ),
@@ -386,7 +386,7 @@ class _SubjectGradesCard extends StatelessWidget {
         ),
         subtitle: Text(
           'Average: ${average.toStringAsFixed(1)} • ${grades.length} grades',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          style: TextStyle(color: context.textSecondary, fontSize: 12),
         ),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -415,7 +415,7 @@ class _SubjectGradesCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       category.labelVi,
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: context.textSecondary),
                     ),
                   ),
                   Text(
@@ -478,7 +478,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               message,
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.textSecondary),
               textAlign: TextAlign.center,
             ),
           ],

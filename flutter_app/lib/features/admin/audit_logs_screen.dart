@@ -95,9 +95,9 @@ class _AuditLogsScreenState extends ConsumerState<AuditLogsScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 '$actor • $createdAt',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.textSecondary,
+                                  color: context.textSecondary,
                                 ),
                               ),
                             ],

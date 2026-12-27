@@ -142,8 +142,8 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'all_present', child: Text('Mark All Present')),
-              const PopupMenuItem(value: 'all_absent', child: Text('Mark All Absent')),
+              const PopupMenuItem(value: 'all_present', child: Text('Tất cả có mặt')),
+              const PopupMenuItem(value: 'all_absent', child: Text('Tất cả vắng')),
             ],
           ),
         ],
@@ -151,7 +151,7 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : entries.isEmpty
-              ? const Center(child: Text('No students in this class'))
+              ? const Center(child: Text('Lớp này chưa có học sinh ghi danh'))
               : ListView.builder(
                   padding: const EdgeInsets.all(8),
                   itemCount: entries.length,

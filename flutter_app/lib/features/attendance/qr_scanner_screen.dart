@@ -156,7 +156,7 @@ class _QRScannerScreenState extends ConsumerState<QRScannerScreen> {
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
-              color: AppColors.surface,
+              color: context.surfaceCard,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -188,9 +188,9 @@ class _QRScannerScreenState extends ConsumerState<QRScannerScreen> {
                       color: AppColors.textMuted,
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Hướng camera vào mã QR của học sinh',
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: context.textSecondary),
                     ),
                   ],
                 ],

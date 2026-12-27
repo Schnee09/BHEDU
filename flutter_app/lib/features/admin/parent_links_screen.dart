@@ -139,7 +139,7 @@ class _ParentLinksScreenState extends ConsumerState<ParentLinksScreen> {
                       const SizedBox(height: 4),
                       Text(
                         'HS: $studentName${studentCode.isNotEmpty ? ' • $studentCode' : ''}',
-                        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 13, color: context.textSecondary),
                       ),
                       if (_statusFilter == 'pending' && id.isNotEmpty) ...[
                         const SizedBox(height: 10),

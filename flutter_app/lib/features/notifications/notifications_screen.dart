@@ -150,7 +150,7 @@ class _NotificationCard extends StatelessWidget {
                     Text(
                       notification.message ?? '',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: context.textSecondary,
                         fontSize: 13,
                       ),
                     ),
@@ -184,7 +184,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'Không có thông báo mới',
-            style: TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.textSecondary),
           ),
         ],
       ),

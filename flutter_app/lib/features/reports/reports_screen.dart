@@ -224,7 +224,7 @@ class _PersonalQRView extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           'Sử dụng mã này để điểm danh nhanh',
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.textSecondary),
         ),
         const SizedBox(height: 40),
         Container(
@@ -299,7 +299,7 @@ class _SummaryCard extends StatelessWidget {
             ),
             Text(
               title,
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: context.textSecondary),
             ),
           ],
         ),

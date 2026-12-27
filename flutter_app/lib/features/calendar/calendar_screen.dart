@@ -272,7 +272,7 @@ class _DayEventsPanel extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       'Không có sự kiện',
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: context.textSecondary),
                     ),
                   ],
                 ),

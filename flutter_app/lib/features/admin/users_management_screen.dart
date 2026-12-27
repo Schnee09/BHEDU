@@ -213,9 +213,9 @@ class _UsersManagementScreenState extends ConsumerState<UsersManagementScreen> {
                             if (email.isNotEmpty)
                               Text(
                                 email,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.textSecondary,
+                                  color: context.textSecondary,
                                 ),
                               ),
                           ],

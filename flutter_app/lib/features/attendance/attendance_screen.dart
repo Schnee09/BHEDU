@@ -71,7 +71,7 @@ class AttendanceScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isStudent ? 'My Attendance' : 'Attendance'),
+        title: Text(isStudent ? 'Chuyên cần của tôi' : 'Điểm danh'),
         actions: [
           IconButton(
             icon: Icon(
@@ -126,9 +126,9 @@ class AttendanceScreen extends ConsumerWidget {
 
           return Container(
             height: MediaQuery.of(context).size.height * 0.7,
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            decoration: BoxDecoration(
+              color: context.scaffoldBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             ),
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -575,7 +575,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               message,
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.textSecondary),
               textAlign: TextAlign.center,
             ),
           ],

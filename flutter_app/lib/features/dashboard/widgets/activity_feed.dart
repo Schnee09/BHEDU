@@ -28,7 +28,7 @@ class ActivityFeed extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderLight),
       ),
@@ -56,48 +56,48 @@ class ActivityFeed extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text(
+                    Text(
                       'Hoạt động gần đây',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: context.textPrimary,
                       ),
                     ),
                   ],
                 ),
                 IconButton(
                   onPressed: () => ref.refresh(recentActivitiesProvider),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.refresh,
                     size: 20,
-                    color: AppColors.textSecondary,
+                    color: context.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
 
-          const Divider(height: 1, color: AppColors.borderSubtle),
+          Divider(height: 1, color: context.borderSubtle),
 
           // Content
           activitiesAsync.when(
             data: (activities) {
               if (activities.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(24),
+                return Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Center(
                     child: Column(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.access_time,
                           size: 32,
                           color: AppColors.textMuted,
                         ),
-                        SizedBox(height: 8),
+                        const SizedBox(height: 8),
                         Text(
                           'Chưa có hoạt động nào',
-                          style: TextStyle(color: AppColors.textSecondary),
+                          style: TextStyle(color: context.textSecondary),
                         ),
                       ],
                     ),
@@ -109,9 +109,9 @@ class ActivityFeed extends ConsumerWidget {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: activities.length,
-                separatorBuilder: (_, __) => const Divider(
+                separatorBuilder: (_, __) => Divider(
                   height: 1,
-                  color: AppColors.borderSubtle,
+                  color: context.borderSubtle,
                 ),
                 itemBuilder: (context, index) {
                   final activity = activities[index];
@@ -174,9 +174,9 @@ class _ActivityItem extends StatelessWidget {
               children: [
                 RichText(
                   text: TextSpan(
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppColors.textPrimary,
+                      color: context.textPrimary,
                     ),
                     children: [
                       TextSpan(
@@ -185,7 +185,7 @@ class _ActivityItem extends StatelessWidget {
                       ),
                       TextSpan(
                         text: ' ${activity.actionLabel} ',
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: context.textSecondary),
                       ),
                       TextSpan(
                         text: activity.resourceLabel,
@@ -283,7 +283,7 @@ class _LoadingState extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant,
+                    color: context.surfaceMuted,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
@@ -296,7 +296,7 @@ class _LoadingState extends StatelessWidget {
                         height: 14,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceVariant,
+                          color: context.surfaceMuted,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -305,7 +305,7 @@ class _LoadingState extends StatelessWidget {
                         height: 10,
                         width: 80,
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceVariant,
+                          color: context.surfaceMuted,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),

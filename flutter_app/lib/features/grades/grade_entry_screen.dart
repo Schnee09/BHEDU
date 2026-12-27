@@ -162,7 +162,7 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.surfaceCard,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withAlpha(10),
@@ -180,7 +180,7 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
                     Text(
                       'Loại điểm',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: context.textSecondary,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -268,8 +268,8 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
       bottomNavigationBar: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.surfaceVariant)),
+          color: context.surfaceCard,
+          border: Border(top: BorderSide(color: context.surfaceMuted)),
         ),
         child: SafeArea(
           child: ElevatedButton.icon(
@@ -302,7 +302,7 @@ class _StudentGradeCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.surfaceVariant),
+        side: BorderSide(color: context.surfaceMuted),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),

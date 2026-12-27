@@ -75,6 +75,19 @@ class AppColors {
   static const Color chart5 = Color(0xFFF472B6);
 }
 
+/// Adaptive Light / Dark color getters on BuildContext
+/// Always use these in widgets instead of hardcoded dark AppColors.
+extension AppThemeContext on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get scaffoldBg => isDark ? AppColors.background : const Color(0xFFFAF9F6);
+  Color get surfaceCard => isDark ? AppColors.surface : const Color(0xFFFFFFFF);
+  Color get surfaceMuted => isDark ? AppColors.surfaceVariant : const Color(0xFFF5F5F4);
+  Color get textPrimary => isDark ? AppColors.textPrimary : const Color(0xFF1C1917);
+  Color get textSecondary => isDark ? AppColors.textSecondary : const Color(0xFF57534E);
+  Color get textMuted => isDark ? AppColors.textTertiary : const Color(0xFF78716C);
+  Color get borderSubtle => isDark ? AppColors.borderSubtle : const Color(0xFFE7E5E4);
+}
+
 /// BH-EDU Theme Data
 class AppTheme {
   AppTheme._();

@@ -375,7 +375,7 @@ class _StudentCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.surfaceVariant),
+        side: BorderSide(color: context.surfaceMuted),
       ),
       child: ListTile(
         leading: CircleAvatar(
@@ -397,7 +397,7 @@ class _StudentCard extends StatelessWidget {
             if (student.studentCode != null) ...[
               Text(
                 student.studentCode!,
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                style: TextStyle(color: context.textSecondary, fontSize: 12),
               ),
               const SizedBox(width: 8),
             ],
@@ -455,7 +455,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'Không tìm thấy học sinh nào',
-            style: TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.textSecondary),
           ),
         ],
       ),

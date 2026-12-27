@@ -54,12 +54,12 @@ class _OverallStatsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Tổng quan tháng này',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            color: context.textPrimary,
           ),
         ),
         const SizedBox(height: 16),
@@ -177,7 +177,7 @@ class _WeeklyChartSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderLight),
       ),
@@ -199,12 +199,12 @@ class _WeeklyChartSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              const Text(
+              Text(
                 'Điểm danh theo tuần',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: context.textPrimary,
                 ),
               ),
             ],
@@ -268,7 +268,7 @@ class _WeeklyChartSection extends StatelessWidget {
                   show: true,
                   drawVerticalLine: false,
                   getDrawingHorizontalLine: (value) =>
-                      FlLine(color: AppColors.borderSubtle, strokeWidth: 1),
+                      FlLine(color: context.borderSubtle, strokeWidth: 1),
                 ),
                 barGroups: [
                   _makeBarGroup(0, 95),
@@ -313,7 +313,7 @@ class _StatusBreakdownSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderLight),
       ),
@@ -335,12 +335,12 @@ class _StatusBreakdownSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              const Text(
+              Text(
                 'Phân bố trạng thái',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: context.textPrimary,
                 ),
               ),
             ],
@@ -409,7 +409,7 @@ class _StatusRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.textSecondary),
           ),
         ),
         Text('$count', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -418,7 +418,7 @@ class _StatusRow extends StatelessWidget {
           width: 60,
           height: 6,
           decoration: BoxDecoration(
-            color: AppColors.surfaceVariant,
+            color: context.surfaceMuted,
             borderRadius: BorderRadius.circular(3),
           ),
           child: FractionallySizedBox(

@@ -34,7 +34,7 @@ class ClassDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Class Details'),
+        title: const Text('Chi tiết lớp học'),
         actions: [
           // QR Scanner
           IconButton(
@@ -52,20 +52,20 @@ class ClassDetailScreen extends ConsumerWidget {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'grades', child: Text('Enter Grades')),
+              const PopupMenuItem(value: 'grades', child: Text('Nhập điểm')),
             ],
           ),
         ],
       ),
       body: classAsync.when(
         data: (classModel) => classModel == null
-            ? const Center(child: Text('Class not found'))
+            ? const Center(child: Text('Không tìm thấy lớp học'))
             : _ClassDetailView(
                 classModel: classModel,
                 studentsAsync: studentsAsync,
               ),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text('Lỗi: $e')),
       ),
       floatingActionButton: classAsync.when(
         data: (classModel) => FloatingActionButton.extended(
@@ -74,7 +74,7 @@ class ClassDetailScreen extends ConsumerWidget {
             context.push('/attendance-marking?classId=$classId&className=${Uri.encodeComponent(className)}');
           },
           icon: const Icon(Icons.how_to_reg),
-          label: const Text('Mark Attendance'),
+          label: const Text('Điểm danh'),
         ),
         loading: () => null,
         error: (_, __) => null,
@@ -109,7 +109,7 @@ class _ClassDetailView extends StatelessWidget {
               Expanded(
                 child: _QuickActionCard(
                   icon: Icons.how_to_reg,
-                  label: 'Attendance',
+                  label: 'Điểm danh',
                   color: AppColors.success,
                   onTap: () {
                     context.push('/attendance-marking?classId=${classModel.id}&className=${Uri.encodeComponent(classModel.name)}');
@@ -120,7 +120,7 @@ class _ClassDetailView extends StatelessWidget {
               Expanded(
                 child: _QuickActionCard(
                   icon: Icons.grade,
-                  label: 'Enter Grades',
+                  label: 'Nhập điểm',
                   color: AppColors.primary,
                   onTap: () {
                     context.push('/grade-entry?classId=${classModel.id}&className=${Uri.encodeComponent(classModel.name)}');
@@ -137,7 +137,7 @@ class _ClassDetailView extends StatelessWidget {
 
           // Students List
           Text(
-            'Students (${studentsAsync.value?.length ?? 0})',
+            'Học sinh (${studentsAsync.value?.length ?? 0})',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -150,7 +150,7 @@ class _ClassDetailView extends StatelessWidget {
                     children: students.map((s) => _StudentTile(student: s)).toList(),
                   ),
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Text('Error: $e'),
+            error: (e, _) => Text('Lỗi: $e'),
           ),
           const SizedBox(height: 80), // FAB spacing
         ],
@@ -351,7 +351,7 @@ class _InfoRow extends StatelessWidget {
         children: [
           Icon(icon, size: 20, color: AppColors.textMuted),
           const SizedBox(width: 12),
-          Text(label, style: TextStyle(color: AppColors.textSecondary)),
+          Text(label, style: TextStyle(color: context.textSecondary)),
           const Spacer(),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
         ],
@@ -405,7 +405,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'No students enrolled',
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.textSecondary),
             ),
           ],
         ),

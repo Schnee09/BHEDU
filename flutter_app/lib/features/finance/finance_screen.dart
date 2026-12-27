@@ -180,12 +180,12 @@ class FinanceScreen extends ConsumerWidget {
                       SectionHeader(title: 'Danh sách hóa đơn (${invoices.length})'),
                       const SizedBox(height: 8),
                       if (invoices.isEmpty)
-                        const AppCard(
+                        AppCard(
                           padding: EdgeInsets.all(24),
                           child: Center(
                             child: Text(
                               'Chưa có hóa đơn học phí nào.',
-                              style: TextStyle(color: AppColors.textSecondary),
+                              style: TextStyle(color: context.textSecondary),
                             ),
                           ),
                         )
@@ -276,7 +276,7 @@ class FinanceScreen extends ConsumerWidget {
             const SizedBox(height: 4),
             Text(
               '${invoice.invoiceNumber}${invoice.className != null ? ' • Lớp ${invoice.className}' : ''}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: context.textSecondary),
             ),
             const SizedBox(height: 16),
             if (payload != null)
@@ -456,7 +456,7 @@ class _InvoiceCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Ngày lập: ${dateFmt.format(invoice.issueDate)} • Hạn đóng: ${dateFmt.format(invoice.dueDate)}',
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 11, color: context.textSecondary),
           ),
           const SizedBox(height: 10),
           Row(
@@ -467,7 +467,7 @@ class _InvoiceCard extends StatelessWidget {
                   children: [
                     Text(
                       'Tổng: ${currencyFormat.format(invoice.totalAmount)}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 12, color: context.textSecondary),
                     ),
                     Text(
                       isPaid
@@ -517,7 +517,7 @@ class _CopyRow extends StatelessWidget {
             width: 105,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: context.textSecondary),
             ),
           ),
           Expanded(

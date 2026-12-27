@@ -207,9 +207,9 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
                                   if (code != null)
                                     Text(
                                       code,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
-                                        color: AppColors.textSecondary,
+                                        color: context.textSecondary,
                                       ),
                                     ),
                                   const SizedBox(height: 4),
@@ -218,7 +218,7 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: isActive ? AppColors.success : AppColors.textSecondary,
+                                      color: isActive ? AppColors.success : context.textSecondary,
                                     ),
                                   ),
                                 ],

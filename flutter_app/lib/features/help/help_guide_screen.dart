@@ -41,9 +41,9 @@ class HelpGuideScreen extends ConsumerWidget {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Bấm vào từng bước bên dưới để mở thẳng màn hình tương ứng.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: context.textSecondary),
                 ),
               ],
             ),
@@ -82,9 +82,9 @@ class HelpGuideScreen extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             step.$2,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: context.textSecondary,
                             ),
                           ),
                         ],

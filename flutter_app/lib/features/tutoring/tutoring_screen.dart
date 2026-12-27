@@ -114,12 +114,12 @@ class _TutoringScreenState extends ConsumerState<TutoringScreen> {
                                 ),
                               if (tutorName.isNotEmpty)
                                 Text('Giáo viên kèm: $tutorName',
-                                    style: const TextStyle(
-                                        fontSize: 12, color: AppColors.textSecondary)),
+                                    style: TextStyle(
+                                        fontSize: 12, color: context.textSecondary)),
                               if (date.isNotEmpty)
                                 Text('Thời gian: $date',
-                                    style: const TextStyle(
-                                        fontSize: 11, color: AppColors.textSecondary)),
+                                    style: TextStyle(
+                                        fontSize: 11, color: context.textSecondary)),
                             ],
                           ),
                         ),

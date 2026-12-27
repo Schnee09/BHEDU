@@ -106,7 +106,7 @@ class _WeekNavigator extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      color: AppColors.surface,
+      color: context.surfaceCard,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -196,7 +196,7 @@ class _DayTabsState extends State<_DayTabs> {
                         fontSize: 11,
                         color: isSelected
                             ? Colors.white
-                            : AppColors.textSecondary,
+                            : context.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -209,7 +209,7 @@ class _DayTabsState extends State<_DayTabs> {
                             ? Colors.white
                             : isToday
                             ? AppColors.primary
-                            : AppColors.textPrimary,
+                            : context.textPrimary,
                       ),
                     ),
                   ],
@@ -388,7 +388,7 @@ class _ScheduleCard extends ConsumerWidget {
                         Text(
                           item.room,
                           style: TextStyle(
-                            color: AppColors.textSecondary,
+                            color: context.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -403,7 +403,7 @@ class _ScheduleCard extends ConsumerWidget {
                           child: Text(
                             item.teacher,
                             style: TextStyle(
-                              color: AppColors.textSecondary,
+                              color: context.textSecondary,
                               fontSize: 12,
                             ),
                             overflow: TextOverflow.ellipsis,

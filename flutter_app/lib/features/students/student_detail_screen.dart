@@ -93,7 +93,7 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
         SliverAppBar(
           expandedHeight: 200,
           pinned: true,
-          backgroundColor: AppColors.surface,
+          backgroundColor: context.surfaceCard,
           flexibleSpace: FlexibleSpaceBar(
             background: Container(
               decoration: BoxDecoration(
@@ -208,7 +208,7 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
             TabBar(
               controller: _tabController,
               labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.textSecondary,
+              unselectedLabelColor: context.textSecondary,
               indicatorColor: AppColors.primary,
               indicatorWeight: 3,
               tabs: const [
@@ -479,7 +479,7 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Container(color: AppColors.surface, child: tabBar);
+    return Container(color: context.surfaceCard, child: tabBar);
   }
 
   @override
@@ -584,7 +584,7 @@ class _OverviewTab extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     student.notes!,
-                    style: TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: context.textSecondary),
                   ),
                 ),
               ],
@@ -608,19 +608,19 @@ class _GradesTab extends ConsumerWidget {
     return gradesAsync.when(
       data: (grades) {
         if (grades.isEmpty) {
-          return const Center(
+          return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
+                const Icon(
                   Icons.grade_outlined,
                   size: 48,
                   color: AppColors.textMuted,
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Text(
                   'Chưa có điểm nào',
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: context.textSecondary),
                 ),
               ],
             ),
@@ -693,19 +693,19 @@ class _AttendanceTab extends ConsumerWidget {
     return attendanceAsync.when(
       data: (records) {
         if (records.isEmpty) {
-          return const Center(
+          return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
+                const Icon(
                   Icons.calendar_today_outlined,
                   size: 48,
                   color: AppColors.textMuted,
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Text(
                   'Chưa có dữ liệu điểm danh',
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: context.textSecondary),
                 ),
               ],
             ),
@@ -843,7 +843,7 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderLight),
       ),
@@ -865,16 +865,16 @@ class _SectionCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: context.textPrimary,
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.borderSubtle),
+          Divider(height: 1, color: context.borderSubtle),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(children: children),
@@ -901,8 +901,8 @@ class _DetailRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: context.textSecondary,
               fontSize: 14,
             ),
           ),

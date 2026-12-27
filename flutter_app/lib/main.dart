@@ -18,13 +18,13 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
   
-  // Set system UI style - Warm Brown theme
+  // Set system UI style - Adaptive Warm Light default
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: Color(0xFF1A1410),  // Matching AppColors.background
-      systemNavigationBarIconBrightness: Brightness.light,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: Color(0xFFFAF9F6),
+      systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
   

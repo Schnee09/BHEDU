@@ -158,7 +158,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
-                                      color: published ? AppColors.success : AppColors.textSecondary,
+                                      color: published ? AppColors.success : context.textSecondary,
                                     ),
                                   ),
                                 ],

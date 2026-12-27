@@ -145,7 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             name: 'attendance-marking',
             builder: (context, state) => AttendanceMarkingScreen(
               classId: state.uri.queryParameters['classId'] ?? '',
-              className: state.uri.queryParameters['className'] ?? 'Class',
+              className: state.uri.queryParameters['className'] ?? 'Lớp học',
             ),
           ),
           GoRoute(
@@ -153,7 +153,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             name: 'grade-entry',
             builder: (context, state) => GradeEntryScreen(
               classId: state.uri.queryParameters['classId'] ?? '',
-              className: state.uri.queryParameters['className'] ?? 'Class',
+              className: state.uri.queryParameters['className'] ?? 'Lớp học',
               subjectId: state.uri.queryParameters['subjectId'],
             ),
           ),
@@ -231,7 +231,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.scaffoldBg,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -245,7 +245,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             const SizedBox(height: 8),
             Text(
               state.uri.toString(),
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.textSecondary),
             ),
             const SizedBox(height: 24),
             ElevatedButton(

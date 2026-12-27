@@ -22,11 +22,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
       extendBodyBehindAppBar: true,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.background, Color(0xFF1E293B)],
+            colors: [context.scaffoldBg, Color(0xFF1E293B)],
           ),
         ),
         child: SafeArea(
@@ -56,9 +56,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Nhập email của bạn để nhận hướng dẫn đặt lại mật khẩu.',
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.textSecondary),
         ),
         const SizedBox(height: 32),
         TextField(
@@ -110,10 +110,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Vui lòng kiểm tra hộp thư đến (và thư rác) để đặt lại mật khẩu của bạn.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.textSecondary),
         ),
         const SizedBox(height: 32),
         SizedBox(

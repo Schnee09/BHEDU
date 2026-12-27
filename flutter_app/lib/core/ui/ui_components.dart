@@ -196,7 +196,7 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
           if (onMore != null)
-            TextButton(onPressed: onMore, child: const Text('See all')),
+            TextButton(onPressed: onMore, child: const Text('Xem tất cả')),
         ],
       ),
     );

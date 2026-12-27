@@ -275,7 +275,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                   bankInfo.isConfigured
                       ? '${bankInfo.bankName} • STK: ${bankInfo.accountNumber}\nChủ TK: ${bankInfo.accountHolder}'
                       : 'Chưa cấu hình tài khoản ngân hàng VietQR.',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: context.textSecondary),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -386,14 +386,14 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                           ),
                           Text(
                             invoiceNum,
-                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            style: TextStyle(fontSize: 11, color: context.textSecondary),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Tổng: ${_currency.format(total)} • Đã đóng: ${_currency.format(paid)}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 12, color: context.textSecondary),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -525,7 +525,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                           ),
                         ],
                       ),
-                      Text(sub, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text(sub, style: TextStyle(fontSize: 12, color: context.textSecondary)),
                       const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -823,7 +823,7 @@ class _KpiTile extends StatelessWidget {
         children: [
           Text(
             label.toUpperCase(),
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: context.textSecondary),
           ),
           const SizedBox(height: 6),
           FittedBox(

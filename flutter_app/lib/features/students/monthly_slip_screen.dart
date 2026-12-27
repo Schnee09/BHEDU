@@ -188,7 +188,7 @@ class _MonthlySlipScreenState extends ConsumerState<MonthlySlipScreen> {
                   if (student['student_code'] != null)
                     Text(
                       'Mã HS: ${student['student_code']}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 12, color: context.textSecondary),
                     ),
                 ],
               ),
@@ -214,10 +214,10 @@ class _MonthlySlipScreenState extends ConsumerState<MonthlySlipScreen> {
             const SectionHeader(title: '2. Kết quả kiểm tra trong tháng'),
             const SizedBox(height: 8),
             if (grades.isEmpty)
-              const AppCard(
+              AppCard(
                 padding: EdgeInsets.all(16),
                 child: Text('Chưa có đầu điểm mới trong tháng này.',
-                    style: TextStyle(color: AppColors.textSecondary)),
+                    style: TextStyle(color: context.textSecondary)),
               )
             else
               ...grades.map((g) => Padding(
@@ -295,7 +295,7 @@ class _MiniStat extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          Text(label, style: TextStyle(fontSize: 12, color: context.textSecondary)),
           Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: color)),
         ],
       ),

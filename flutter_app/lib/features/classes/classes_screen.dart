@@ -43,7 +43,7 @@ class ClassesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isTeacher ? 'My Classes' : 'Classes'),
+        title: Text(isTeacher ? 'Lớp dạy của tôi' : 'Lớp học'),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -64,7 +64,7 @@ class ClassesScreen extends ConsumerWidget {
                   },
                 ),
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('Error: $e')),
+          error: (e, _) => Center(child: Text('Lỗi: $e')),
         ),
       ),
       floatingActionButton: isTeacher
@@ -80,7 +80,7 @@ class ClassesScreen extends ConsumerWidget {
                 }
               },
               icon: const Icon(Icons.add),
-              label: const Text('Add Class'),
+              label: const Text('Tạo lớp'),
             ),
     );
   }
@@ -137,7 +137,7 @@ class _ClassCard extends StatelessWidget {
                           Text(
                             classModel.subjectName!,
                             style: TextStyle(
-                              color: AppColors.textSecondary,
+                              color: context.textSecondary,
                               fontSize: 13,
                             ),
                           ),
@@ -210,7 +210,7 @@ class _InfoChip extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            color: AppColors.textSecondary,
+            color: context.textSecondary,
             fontSize: 12,
           ),
         ),
@@ -232,7 +232,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'No classes found',
-            style: TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.textSecondary),
           ),
         ],
       ),

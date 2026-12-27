@@ -457,8 +457,8 @@ class _StatCard extends ConsumerWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: context.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
