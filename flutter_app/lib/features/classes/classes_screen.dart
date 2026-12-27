@@ -27,14 +27,21 @@ final teacherClassesProvider = FutureProvider.family<List<ClassModel>, String>((
   return repo.getTeacherClasses(teacherId);
 });
 
-class ClassesScreen extends ConsumerWidget {
+class ClassesScreen extends ConsumerStatefulWidget {
   const ClassesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ClassesScreen> createState() => _ClassesScreenState();
+}
+
+class _ClassesScreenState extends ConsumerState<ClassesScreen> {
+  String _selectedGrade = 'all';
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final profile = authState.value;
-    final isTeacher = profile?.role == UserRole.teacher;
+    final isTeacher = profile?.role == UserRole.teacher || profile?.role == UserRole.tutor;
 
     // For teachers, show only their classes
     final classesAsync = isTeacher && profile?.id != null
@@ -45,27 +52,59 @@ class ClassesScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(isTeacher ? 'Lớp dạy của tôi' : 'Lớp học'),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          if (isTeacher && profile?.id != null) {
-            ref.invalidate(teacherClassesProvider(profile!.id));
-          } else {
-            ref.invalidate(classesListProvider);
-          }
-        },
-        child: classesAsync.when(
-          data: (classes) => classes.isEmpty
-              ? const _EmptyState()
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: classes.length,
-                  itemBuilder: (context, index) {
-                    return _ClassCard(classModel: classes[index]);
-                  },
-                ),
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('Lỗi: $e')),
-        ),
+      body: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: ['all', '6', '7', '8', '9', '10', '11', '12'].map((grade) {
+                final isSelected = _selectedGrade == grade;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(grade == 'all' ? 'Tất cả khối' : 'Khối $grade'),
+                    selected: isSelected,
+                    onSelected: (_) => setState(() => _selectedGrade = grade),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async {
+                if (isTeacher && profile?.id != null) {
+                  ref.invalidate(teacherClassesProvider(profile!.id));
+                } else {
+                  ref.invalidate(classesListProvider);
+                }
+              },
+              child: classesAsync.when(
+                data: (classes) {
+                  final filtered = _selectedGrade == 'all'
+                      ? classes
+                      : classes.where((c) {
+                          final name = c.name.trim();
+                          return RegExp('^$_selectedGrade(?:[^0-9]|\$)', caseSensitive: false)
+                              .hasMatch(name);
+                        }).toList();
+                  return filtered.isEmpty
+                      ? const _EmptyState()
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            return _ClassCard(classModel: filtered[index]);
+                          },
+                        );
+                },
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text('Lỗi: $e')),
+              ),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: isTeacher
           ? null

@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../data/models/profile_model.dart';
@@ -190,6 +191,12 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
             ),
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.description_outlined, color: Colors.white),
+              onPressed: () =>
+                  context.push('/students/${student.id}/monthly-report'),
+              tooltip: 'Phiếu liên lạc tháng',
+            ),
             IconButton(
               icon: const Icon(Icons.edit, color: Colors.white),
               onPressed: () => _showEditDialog(student),

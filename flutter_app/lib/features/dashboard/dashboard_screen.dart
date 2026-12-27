@@ -14,6 +14,7 @@ import '../../data/models/profile_model.dart';
 import '../../data/repositories/dashboard_repository.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
+import '../finance/finance_screen.dart';
 import 'widgets/activity_feed.dart';
 
 /// Dashboard stats provider
@@ -31,22 +32,36 @@ class DashboardScreen extends ConsumerWidget {
     final authState = ref.watch(authNotifierProvider);
     final profile = authState.value;
 
+    final isDark = context.isDark;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dashboard'),
+        title: const Text('Trang chủ'),
         elevation: 0,
         backgroundColor: Colors.transparent,
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () => context.push('/search'),
+            icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+            tooltip: isDark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối',
+            onPressed: () {
+              ref
+                  .read(customizationProvider.notifier)
+                  .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'Hướng dẫn sử dụng',
+            onPressed: () => context.push('/help'),
           ),
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Thông báo',
             onPressed: () => context.push('/notifications'),
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Cài đặt',
             onPressed: () => context.push('/settings'),
           ),
         ],
@@ -56,8 +71,20 @@ class DashboardScreen extends ConsumerWidget {
           ? const _DashboardSkeleton()
           : RefreshIndicator(
               onRefresh: () async {
-                // Refresh data logic
-                await Future.delayed(const Duration(seconds: 1));
+                ref.invalidate(dashboardStatsProvider);
+                if (profile?.isParent == true) {
+                  ref.invalidate(parentChildrenProvider);
+                }
+                await ref.read(dashboardStatsProvider.future).catchError(
+                      (_) => const DashboardStats(
+                        totalStudents: 0,
+                        totalTeachers: 0,
+                        totalClasses: 0,
+                        attendanceRate: 0,
+                        averageGrade: 0,
+                        todayLessons: 0,
+                      ),
+                    );
               },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -75,7 +102,14 @@ class DashboardScreen extends ConsumerWidget {
                         .animate()
                         .fadeIn(duration: 400.ms)
                         .slideY(begin: 0.2, end: 0, curve: Curves.easeOutBack),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 20),
+
+                    // Parent dedicated "Con của tôi" hub
+                    if (profile?.isParent == true) ...[
+                      const SectionHeader(title: 'Con của tôi'),
+                      const _ParentChildrenSection(),
+                      const SizedBox(height: 20),
+                    ],
 
                     // Quick Actions
                     SectionHeader(
@@ -315,8 +349,10 @@ class _QuickActionsGrid extends StatelessWidget {
         return [
           _QuickAction(Icons.contact_phone, 'Tiếp nhận', AppColors.success, () => nav('/reception')),
           _QuickAction(Icons.account_balance_wallet, 'Học phí', AppColors.warning, () => nav('/finance')),
-          _QuickAction(Icons.assessment, 'Báo cáo', AppColors.primary, () => nav('/reports')),
-          _QuickAction(Icons.calendar_month, 'Lịch học', AppColors.info, () => nav('/calendar')),
+          _QuickAction(Icons.how_to_reg, 'Ghi danh', AppColors.info, () => nav('/enrollments')),
+          _QuickAction(Icons.manage_accounts, 'Người dùng', AppColors.primary, () => nav('/users')),
+          _QuickAction(Icons.family_restroom, 'Duyệt PH', AppColors.success, () => nav('/parent-links')),
+          _QuickAction(Icons.campaign, 'Bảng tin', AppColors.warning, () => nav('/announcements')),
         ];
       case UserRole.teacher:
       case UserRole.tutor:
@@ -341,6 +377,100 @@ class _QuickActionsGrid extends StatelessWidget {
           _QuickAction(Icons.person, 'Hồ sơ', AppColors.success, () => nav('/profile')),
         ];
     }
+  }
+}
+
+class _ParentChildrenSection extends ConsumerWidget {
+  const _ParentChildrenSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final childrenAsync = ref.watch(parentChildrenProvider);
+    return childrenAsync.when(
+      data: (children) {
+        if (children.isEmpty) {
+          return const AppCard(
+            padding: EdgeInsets.all(14),
+            child: Text(
+              'Chưa có học sinh nào được liên kết. Vui lòng liên hệ lễ tân trung tâm để kích hoạt.',
+              style: TextStyle(fontSize: 13),
+            ),
+          );
+        }
+        return Column(
+          children: children.map((child) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                          child: Text(
+                            child.fullName.isNotEmpty ? child.fullName[0].toUpperCase() : 'H',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                child.fullName,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
+                              if (child.studentCode != null)
+                                Text(
+                                  'Mã HS: ${child.studentCode}',
+                                  style: TextStyle(fontSize: 12, color: context.textSecondary),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            ref.read(selectedChildIdProvider.notifier).state = child.studentId;
+                            context.push('/finance');
+                          },
+                          icon: const Icon(Icons.qr_code_2, size: 16),
+                          label: const Text('Học phí & VietQR'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              context.push('/students/${child.studentId}/monthly-report'),
+                          icon: const Icon(Icons.description_outlined, size: 16),
+                          label: const Text('Phiếu liên lạc tháng'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+      loading: () => const LinearProgressIndicator(),
+      error: (e, _) => AppCard(
+        padding: const EdgeInsets.all(14),
+        child: Text('Không thể tải danh sách con: $e'),
+      ),
+    );
   }
 }
 

@@ -392,15 +392,35 @@ class _StudentCard extends StatelessWidget {
           student.fullName,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Row(
+        subtitle: Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (student.studentCode != null) ...[
+            if (student.studentCode != null)
               Text(
                 student.studentCode!,
                 style: TextStyle(color: context.textSecondary, fontSize: 12),
               ),
-              const SizedBox(width: 8),
-            ],
+            if (student.activeClasses.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  student.activeClasses.take(2).join(', ') +
+                      (student.activeClasses.length > 2
+                          ? ' +${student.activeClasses.length - 2}'
+                          : ''),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
