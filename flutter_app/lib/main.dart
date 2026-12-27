@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'config/supabase_config.dart';
 import 'core/services/cache_service.dart';
@@ -31,7 +32,8 @@ void main() async {
   // Initialize cache service
   await CacheService.init();
   
-  // Initialize Vietnamese locale for timeago
+  // Initialize Vietnamese locale for intl & timeago
+  await initializeDateFormatting('vi');
   timeago.setLocaleMessages('vi', timeago.ViMessages());
   timeago.setDefaultLocale('vi');
   

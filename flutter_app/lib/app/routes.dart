@@ -5,12 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/theme.dart';
 import '../core/constants/app_constants.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/finance/finance_screen.dart';
-// import '../features/search/search_screen.dart'; // Unused
+import '../features/search/search_screen.dart';
 import '../features/admin/announcements_screen.dart';
 import '../features/admin/audit_logs_screen.dart';
 import '../features/admin/parent_links_screen.dart';
@@ -26,6 +27,7 @@ import '../features/enrollments/enrollments_screen.dart';
 import '../features/grades/grades_screen.dart';
 import '../features/grades/grade_entry_screen.dart';
 import '../features/help/help_guide_screen.dart';
+import '../features/more/all_features_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/reception/reception_screen.dart';
@@ -40,30 +42,95 @@ import '../shared/providers/auth_provider.dart';
 
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Router provider
+class _RouterRefreshNotifier extends ChangeNotifier {
+  _RouterRefreshNotifier(Ref ref) {
+    ref.listen(authNotifierProvider, (_, __) => notifyListeners());
+  }
+}
+
+/// Branded splash screen shown while checking persisted session on cold launch
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.scaffoldBg,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.primary, AppColors.primaryDark],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Icon(Icons.school, color: Colors.white, size: 38),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'BH-EDU',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: context.textPrimary,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Đang tải phiên đăng nhập...',
+              style: TextStyle(color: context.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 24),
+            const SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(strokeWidth: 2.6),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Router provider — keeps a single GoRouter instance and listens via refreshListenable
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authNotifierProvider);
+  final refreshNotifier = _RouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
 
   return GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/splash',
+    refreshListenable: refreshNotifier,
     debugLogDiagnostics: kDebugMode,
     redirect: (context, state) {
+      final authState = ref.read(authNotifierProvider);
+      bool hasSession = false;
+      try {
+        hasSession = Supabase.instance.client.auth.currentSession != null;
+      } catch (_) {}
+
+      final isLoading =
+          authState.isLoading || (hasSession && authState.value == null && !authState.hasError);
       final isLoggedIn = authState.value != null;
-      final isLoggingIn = state.matchedLocation == '/login';
 
-      // If not logged in, redirect to login
-      if (!isLoggedIn && !isLoggingIn) {
-        return '/login';
-      }
-
-      // If logged in but on login page, redirect to dashboard
-      if (isLoggedIn && isLoggingIn) {
-        return '/dashboard';
-      }
-
-      return null;
+      return resolveAuthRedirect(
+        isLoading: isLoading,
+        isLoggedIn: isLoggedIn,
+        location: state.matchedLocation,
+      );
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        name: 'splash',
+        builder: (context, state) => const _SplashScreen(),
+      ),
       GoRoute(
         path: '/login',
         name: 'login',
@@ -201,6 +268,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/help',
             name: 'help',
             builder: (context, state) => const HelpGuideScreen(),
+          ),
+          GoRoute(
+            path: '/more',
+            name: 'more',
+            builder: (context, state) => const AllFeaturesScreen(),
+          ),
+          GoRoute(
+            path: '/search',
+            name: 'search',
+            builder: (context, state) => const SearchScreen(),
           ),
           GoRoute(
             path: '/notifications',

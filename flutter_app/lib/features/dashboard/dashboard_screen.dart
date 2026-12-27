@@ -41,6 +41,11 @@ class DashboardScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         actions: [
           IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: 'Tìm kiếm',
+            onPressed: () => context.push('/search'),
+          ),
+          IconButton(
             icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
             tooltip: isDark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối',
             onPressed: () {
@@ -215,7 +220,7 @@ class _WelcomeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Chào buổi sáng,',
+                  _getGreeting(),
                   style: TextStyle(
                     color: Colors.white.withAlpha(200),
                     fontSize: 14,
@@ -264,23 +269,28 @@ class _WelcomeCard extends StatelessWidget {
     );
   }
 
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Chào buổi sáng,';
+    if (hour < 18) return 'Chào buổi chiều,';
+    return 'Chào buổi tối,';
+  }
+
   String _getRoleLabel(UserRole? role) {
-    switch (role) {
-      case UserRole.admin: return 'Quản trị viên';
-      case UserRole.staff: return 'Nhân viên';
-      case UserRole.teacher: return 'Giáo viên';
-      case UserRole.student: return 'Học sinh';
-      default: return 'Khách';
-    }
+    return role?.labelVi ?? 'Người dùng';
   }
 
   IconData _getRoleIcon(UserRole? role) {
     switch (role) {
+      case UserRole.superAdmin: return Icons.shield;
+      case UserRole.owner: return Icons.account_balance;
       case UserRole.admin: return Icons.admin_panel_settings;
       case UserRole.staff: return Icons.work;
       case UserRole.teacher: return Icons.school;
+      case UserRole.tutor: return Icons.menu_book;
+      case UserRole.parent: return Icons.family_restroom;
       case UserRole.student: return Icons.person;
-      default: return Icons.person_outline;
+      case null: return Icons.person_outline;
     }
   }
 }
@@ -348,33 +358,39 @@ class _QuickActionsGrid extends StatelessWidget {
       case UserRole.staff:
         return [
           _QuickAction(Icons.contact_phone, 'Tiếp nhận', AppColors.success, () => nav('/reception')),
+          _QuickAction(Icons.how_to_reg, 'Điểm danh', AppColors.info, () => nav('/attendance')),
+          _QuickAction(Icons.grade, 'Điểm số', AppColors.primary, () => nav('/grades')),
           _QuickAction(Icons.account_balance_wallet, 'Học phí', AppColors.warning, () => nav('/finance')),
-          _QuickAction(Icons.how_to_reg, 'Ghi danh', AppColors.info, () => nav('/enrollments')),
-          _QuickAction(Icons.manage_accounts, 'Người dùng', AppColors.primary, () => nav('/users')),
-          _QuickAction(Icons.family_restroom, 'Duyệt PH', AppColors.success, () => nav('/parent-links')),
-          _QuickAction(Icons.campaign, 'Bảng tin', AppColors.warning, () => nav('/announcements')),
+          _QuickAction(Icons.description_outlined, 'Đơn từ', AppColors.info, () => nav('/requests')),
+          _QuickAction(Icons.grid_view_rounded, 'Tất cả tính năng', AppColors.primary, () => nav('/more')),
         ];
       case UserRole.teacher:
       case UserRole.tutor:
         return [
           _QuickAction(Icons.how_to_reg, 'Điểm danh', AppColors.info, () => nav('/attendance')),
-          _QuickAction(Icons.grade, 'Nhập điểm', AppColors.primary, () => nav('/classes')),
-          _QuickAction(Icons.calendar_month, 'Lịch dạy', AppColors.success, () => nav('/calendar')),
+          _QuickAction(Icons.grade, 'Nhập điểm', AppColors.primary, () => nav('/grades')),
           _QuickAction(Icons.qr_code_scanner, 'Quét QR', AppColors.warning, () => nav('/qr-scanner')),
+          _QuickAction(Icons.menu_book, 'Học kèm', AppColors.success, () => nav('/tutoring')),
+          _QuickAction(Icons.schedule, 'Thời khóa biểu', AppColors.info, () => nav('/timetable')),
+          _QuickAction(Icons.grid_view_rounded, 'Tất cả tính năng', AppColors.primary, () => nav('/more')),
         ];
       case UserRole.parent:
         return [
           _QuickAction(Icons.account_balance_wallet, 'Học phí & QR', AppColors.warning, () => nav('/finance')),
-          _QuickAction(Icons.calendar_today, 'Lịch học', AppColors.info, () => nav('/timetable')),
-          _QuickAction(Icons.notifications, 'Thông báo', AppColors.primary, () => nav('/notifications')),
-          _QuickAction(Icons.person, 'Tài khoản', AppColors.success, () => nav('/profile')),
+          _QuickAction(Icons.how_to_reg, 'Điểm danh', AppColors.success, () => nav('/attendance')),
+          _QuickAction(Icons.grade, 'Điểm số', AppColors.primary, () => nav('/grades')),
+          _QuickAction(Icons.description_outlined, 'Đơn từ', AppColors.info, () => nav('/requests')),
+          _QuickAction(Icons.schedule, 'Thời khóa biểu', AppColors.info, () => nav('/timetable')),
+          _QuickAction(Icons.grid_view_rounded, 'Tất cả tính năng', AppColors.primary, () => nav('/more')),
         ];
       case UserRole.student:
         return [
           _QuickAction(Icons.grade, 'Xem điểm', AppColors.primary, () => nav('/grades')),
-          _QuickAction(Icons.calendar_today, 'Lịch học', AppColors.info, () => nav('/timetable')),
-          _QuickAction(Icons.notifications, 'Thông báo', AppColors.warning, () => nav('/notifications')),
-          _QuickAction(Icons.person, 'Hồ sơ', AppColors.success, () => nav('/profile')),
+          _QuickAction(Icons.how_to_reg, 'Điểm danh', AppColors.success, () => nav('/attendance')),
+          _QuickAction(Icons.schedule, 'Thời khóa biểu', AppColors.info, () => nav('/timetable')),
+          _QuickAction(Icons.description_outlined, 'Đơn từ', AppColors.warning, () => nav('/requests')),
+          _QuickAction(Icons.bar_chart, 'Báo cáo & QR', AppColors.success, () => nav('/reports')),
+          _QuickAction(Icons.grid_view_rounded, 'Tất cả tính năng', AppColors.primary, () => nav('/more')),
         ];
     }
   }
