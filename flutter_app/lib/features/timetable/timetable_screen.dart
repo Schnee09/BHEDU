@@ -1,17 +1,50 @@
-/// Timetable Screen - Weekly schedule view
-/// Cross-platform synchronized with web Pro Max design
+/// Timetable Screen - Real weekly schedule from Web API (/api/timetable/my & /api/timetable/all)
+/// Note: BH-EDU uses day_of_week: 0 = Thứ 2 (Monday) .. 6 = Chủ nhật (Sunday)
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../core/providers/customization_provider.dart';
+import '../../core/services/web_api_client.dart';
+import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
-import '../classes/class_detail_screen.dart';
 
-/// Current week offset provider
+/// Current week offset provider (0 = this week)
 final weekOffsetProvider = StateProvider<int>((ref) => 0);
+
+/// Selected day index (0 = Mon .. 6 = Sun)
+final selectedTimetableDayProvider = StateProvider<int>((ref) => DateTime.now().weekday - 1);
+
+/// Whether management views all center slots vs personal slots
+final timetableViewAllProvider = StateProvider<bool>((ref) => false);
+
+String _mondayOfWeek(int weekOffset) {
+  final now = DateTime.now();
+  final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+  final target = monday.add(Duration(days: weekOffset * 7));
+  return DateFormat('yyyy-MM-dd').format(target);
+}
+
+final timetableSlotsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final weekOffset = ref.watch(weekOffsetProvider);
+  final viewAll = ref.watch(timetableViewAllProvider);
+  final profile = ref.watch(authNotifierProvider).value;
+  final weekStart = _mondayOfWeek(weekOffset);
+  final api = ref.watch(webApiClientProvider);
+
+  final canViewAll = profile?.isManagement == true;
+  final endpoint = (canViewAll && viewAll) ? '/api/timetable/all' : '/api/timetable/my';
+  final json = await api.getJson(endpoint, queryParameters: {'week_start_date': weekStart});
+  final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+  final rawSlots = data['slots'] ?? json['slots'];
+  if (rawSlots is List) {
+    return rawSlots.whereType<Map<String, dynamic>>().toList();
+  }
+  return const [];
+});
 
 class TimetableScreen extends ConsumerWidget {
   const TimetableScreen({super.key});
@@ -19,12 +52,17 @@ class TimetableScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final weekOffset = ref.watch(weekOffsetProvider);
+    final selectedDay = ref.watch(selectedTimetableDayProvider);
+    final viewAll = ref.watch(timetableViewAllProvider);
+    final profile = ref.watch(authNotifierProvider).value;
+    final isManagement = profile?.isManagement == true;
+    final slotsAsync = ref.watch(timetableSlotsProvider);
     final weekDates = _getWeekDates(weekOffset);
-    final today = DateTime.now();
-    final todayIndex = today.weekday - 1; // 0 = Monday
+    final todayIndex = DateTime.now().weekday - 1;
     final palette = ref.watch(accentColorProvider);
 
     return Scaffold(
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: const Text('Thời khóa biểu'),
         actions: [
@@ -33,13 +71,18 @@ class TimetableScreen extends ConsumerWidget {
             tooltip: 'Hôm nay',
             onPressed: () {
               ref.read(weekOffsetProvider.notifier).state = 0;
+              ref.read(selectedTimetableDayProvider.notifier).state = DateTime.now().weekday - 1;
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Tải lại',
+            onPressed: () => ref.invalidate(timetableSlotsProvider),
           ),
         ],
       ),
       body: GestureDetector(
         onHorizontalDragEnd: (details) {
-          // Swipe right = previous week, swipe left = next week
           if (details.primaryVelocity != null) {
             if (details.primaryVelocity! > 300) {
               ref.read(weekOffsetProvider.notifier).state--;
@@ -50,25 +93,94 @@ class TimetableScreen extends ConsumerWidget {
         },
         child: Column(
           children: [
-            // Week navigation
             _WeekNavigator(
               weekDates: weekDates,
               weekOffset: weekOffset,
               onPrevious: () => ref.read(weekOffsetProvider.notifier).state--,
               onNext: () => ref.read(weekOffsetProvider.notifier).state++,
             ),
-
-            // Day tabs
+            if (isManagement)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Toàn trung tâm'),
+                      selected: viewAll,
+                      onSelected: (_) => ref.read(timetableViewAllProvider.notifier).state = true,
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('Lịch của tôi'),
+                      selected: !viewAll,
+                      onSelected: (_) => ref.read(timetableViewAllProvider.notifier).state = false,
+                    ),
+                  ],
+                ),
+              ),
             _DayTabs(
               weekDates: weekDates,
               todayIndex: weekOffset == 0 ? todayIndex : -1,
+              selectedIndex: selectedDay,
+              slotCounts: _countSlotsByDay(slotsAsync.value ?? const []),
+              onSelected: (idx) => ref.read(selectedTimetableDayProvider.notifier).state = idx,
             ),
-
-            // Schedule content
+            Divider(height: 1, color: context.borderSubtle),
             Expanded(
-              child: _ScheduleContent(
-                weekDates: weekDates,
-                todayIndex: weekOffset == 0 ? todayIndex : -1,
+              child: RefreshIndicator(
+                onRefresh: () async => ref.invalidate(timetableSlotsProvider),
+                child: slotsAsync.when(
+                  data: (allSlots) {
+                    final daySlots = allSlots.where((s) => (s['day_of_week'] as num?)?.toInt() == selectedDay).toList()
+                      ..sort(
+                        (a, b) => (a['start_time'] as String? ?? '').compareTo(b['start_time'] as String? ?? ''),
+                      );
+
+                    if (daySlots.isEmpty) {
+                      return ListView(
+                        children: [
+                          SizedBox(height: MediaQuery.of(context).size.height * 0.16),
+                          const Icon(Icons.event_available_outlined, size: 56, color: AppColors.textMuted),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: Text(
+                              'Không có lịch học/dạy trong ngày này',
+                              style: TextStyle(color: context.textSecondary),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: daySlots.length,
+                      itemBuilder: (context, index) => _ScheduleCard(slot: daySlots[index], index: index),
+                    );
+                  },
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => ListView(
+                    children: [
+                      const SizedBox(height: 80),
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                            const SizedBox(height: 10),
+                            Text('Không thể tải thời khóa biểu: $e', textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            ElevatedButton.icon(
+                              onPressed: () => ref.invalidate(timetableSlotsProvider),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Thử lại'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -77,11 +189,19 @@ class TimetableScreen extends ConsumerWidget {
     );
   }
 
+  Map<int, int> _countSlotsByDay(List<Map<String, dynamic>> slots) {
+    final map = <int, int>{};
+    for (final s in slots) {
+      final d = (s['day_of_week'] as num?)?.toInt();
+      if (d != null) map[d] = (map[d] ?? 0) + 1;
+    }
+    return map;
+  }
+
   List<DateTime> _getWeekDates(int weekOffset) {
     final now = DateTime.now();
-    final monday = now.subtract(Duration(days: now.weekday - 1));
+    final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
     final offsetMonday = monday.add(Duration(days: weekOffset * 7));
-
     return List.generate(7, (i) => offsetMonday.add(Duration(days: i)));
   }
 }
@@ -101,33 +221,24 @@ class _WeekNavigator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final startDate = DateFormat('MMM d').format(weekDates.first);
-    final endDate = DateFormat('MMM d, y').format(weekDates.last);
+    final startDate = DateFormat('dd/MM').format(weekDates.first);
+    final endDate = DateFormat('dd/MM/yyyy').format(weekDates.last);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       color: context.surfaceCard,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left),
-            onPressed: onPrevious,
-          ),
+          IconButton(icon: const Icon(Icons.chevron_left), onPressed: onPrevious),
           Column(
             children: [
               Text(
                 '$startDate - $endDate',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.textPrimary),
               ),
               if (weekOffset == 0)
-                Text(
-                  'This Week',
-                  style: TextStyle(color: AppColors.primary, fontSize: 12),
-                ),
+                const Text('Tuần này', style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
             ],
           ),
           IconButton(icon: const Icon(Icons.chevron_right), onPressed: onNext),
@@ -137,81 +248,79 @@ class _WeekNavigator extends StatelessWidget {
   }
 }
 
-class _DayTabs extends StatefulWidget {
+class _DayTabs extends StatelessWidget {
   final List<DateTime> weekDates;
   final int todayIndex;
+  final int selectedIndex;
+  final Map<int, int> slotCounts;
+  final ValueChanged<int> onSelected;
 
-  const _DayTabs({required this.weekDates, required this.todayIndex});
-
-  @override
-  State<_DayTabs> createState() => _DayTabsState();
-}
-
-class _DayTabsState extends State<_DayTabs> {
-  late int _selectedIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedIndex = widget.todayIndex >= 0 && widget.todayIndex < 5
-        ? widget.todayIndex
-        : 0;
-  }
+  const _DayTabs({
+    required this.weekDates,
+    required this.todayIndex,
+    required this.selectedIndex,
+    required this.slotCounts,
+    required this.onSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
     return Container(
-      height: 70,
+      height: 76,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: List.generate(7, (index) {
-          final date = widget.weekDates[index];
-          final isToday = index == widget.todayIndex;
-          final isSelected = index == _selectedIndex;
+          final date = weekDates[index];
+          final isToday = index == todayIndex;
+          final isSelected = index == selectedIndex;
+          final count = slotCounts[index] ?? 0;
 
           return Expanded(
             child: GestureDetector(
-              onTap: () => setState(() => _selectedIndex = index),
+              onTap: () => onSelected(index),
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.primary
                       : isToday
-                      ? AppColors.primary.withAlpha(30)
-                      : Colors.transparent,
+                          ? AppColors.primary.withAlpha(28)
+                          : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
-                  border: isToday && !isSelected
-                      ? Border.all(color: AppColors.primary, width: 2)
-                      : null,
+                  border: isToday && !isSelected ? Border.all(color: AppColors.primary, width: 1.5) : null,
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       dayNames[index],
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isSelected
-                            ? Colors.white
-                            : context.textSecondary,
-                      ),
+                      style: TextStyle(fontSize: 11, color: isSelected ? Colors.white : context.textSecondary),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       '${date.day}',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: isSelected
                             ? Colors.white
                             : isToday
-                            ? AppColors.primary
-                            : context.textPrimary,
+                                ? AppColors.primary
+                                : context.textPrimary,
                       ),
                     ),
+                    if (count > 0)
+                      Container(
+                        margin: const EdgeInsets.only(top: 2),
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: isSelected ? Colors.white : AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -223,199 +332,115 @@ class _DayTabsState extends State<_DayTabs> {
   }
 }
 
-class _ScheduleContent extends StatelessWidget {
-  final List<DateTime> weekDates;
-  final int todayIndex;
-
-  const _ScheduleContent({required this.weekDates, required this.todayIndex});
-
-  @override
-  Widget build(BuildContext context) {
-    // Sample schedule data - in production, fetch from API
-    final sampleClasses = [
-      _ScheduleItem(
-        id: '1',
-        time: '08:00 - 09:30',
-        subject: 'Toán',
-        room: 'A101',
-        teacher: 'Nguyễn Văn A',
-      ),
-      _ScheduleItem(
-        id: '2',
-        time: '09:45 - 11:15',
-        subject: 'Văn',
-        room: 'A102',
-        teacher: 'Trần Thị B',
-      ),
-      _ScheduleItem(
-        id: '3',
-        time: '13:00 - 14:30',
-        subject: 'Anh',
-        room: 'A103',
-        teacher: 'Lê Văn C',
-      ),
-      _ScheduleItem(
-        id: '4',
-        time: '14:45 - 16:15',
-        subject: 'Vật lý',
-        room: 'Lab 1',
-        teacher: 'Phạm Thị D',
-      ),
-    ];
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: sampleClasses.length,
-      itemBuilder: (context, index) {
-        final item = sampleClasses[index];
-        return _ScheduleCard(item: item, index: index);
-      },
-    );
-  }
-}
-
-class _ScheduleItem {
-  final String id;
-  final String time;
-  final String subject;
-  final String room;
-  final String teacher;
-
-  _ScheduleItem({
-    required this.id,
-    required this.time,
-    required this.subject,
-    required this.room,
-    required this.teacher,
-  });
-}
-
 class _ScheduleCard extends ConsumerWidget {
-  final _ScheduleItem item;
+  final Map<String, dynamic> slot;
   final int index;
 
-  const _ScheduleCard({required this.item, required this.index});
+  const _ScheduleCard({required this.slot, required this.index});
+
+  String _shortTime(String? raw) {
+    if (raw == null || raw.isEmpty) return '';
+    return raw.length >= 5 ? raw.substring(0, 5) : raw;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = ref.watch(accentColorProvider);
-    final colors = [
-      AppColors.info,
-      AppColors.success,
-      palette.primary, // Use dynamic accent color
-      AppColors.warning,
-    ];
+    final colors = [AppColors.info, AppColors.success, palette.primary, AppColors.warning];
     final color = colors[index % colors.length];
+
+    final start = _shortTime(slot['start_time'] as String?);
+    final end = _shortTime(slot['end_time'] as String?);
+    final classMap = slot['class'] is Map ? slot['class'] as Map : null;
+    final subjectMap = slot['subject'] is Map ? slot['subject'] as Map : null;
+    final teacherMap = slot['teacher'] is Map ? slot['teacher'] as Map : null;
+    final studentMap = slot['student'] is Map ? slot['student'] as Map : null;
+
+    final classId = (slot['class_id'] ?? classMap?['id']) as String?;
+    final className = classMap?['name'] as String?;
+    final subjectName = subjectMap?['name'] as String?;
+    final teacherName = teacherMap?['full_name'] as String?;
+    final studentName = studentMap?['full_name'] as String?;
+    final room = (slot['room'] as String?) ?? 'Chưa xếp phòng';
+    final weeklyNote = slot['weekly_note'] as String?;
+    final isTutoring = classId == null && studentName != null;
+
+    final title = isTutoring
+        ? 'Học kèm: $studentName${subjectName != null ? ' ($subjectName)' : ''}'
+        : [if (className != null) className, if (subjectName != null) subjectName].join(' • ');
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: GlassContainer(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         showGlow: false,
         child: InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ClassDetailScreen(classId: item.id),
-              ),
-            );
-          },
+          onTap: classId != null && classId.isNotEmpty ? () => context.push('/classes/$classId') : null,
           borderRadius: BorderRadius.circular(12),
           child: Row(
             children: [
-              // Time column
               SizedBox(
-                width: 60,
+                width: 54,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.time.split(' - ')[0],
-                      style: TextStyle(
-                        color: palette.primary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    Text(start, style: TextStyle(color: palette.primary, fontSize: 14, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 2),
-                    Text(
-                      item.time.split(' - ').length > 1
-                          ? item.time.split(' - ')[1]
-                          : '',
-                      style: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 11,
-                      ),
-                    ),
+                    Text(end, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
                   ],
                 ),
               ),
-              // Color indicator
               Container(
                 width: 4,
-                height: 60,
+                height: 58,
                 margin: const EdgeInsets.only(right: 12),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withAlpha(100),
-                      blurRadius: 8,
-                      spreadRadius: 0,
-                    ),
-                  ],
-                ),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
               ),
-              // Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.subject,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
+                      title.isNotEmpty ? title : 'Tiết học',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.textPrimary),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
                     Row(
                       children: [
-                        Icon(Icons.room, size: 14, color: AppColors.textMuted),
+                        const Icon(Icons.room, size: 14, color: AppColors.textMuted),
                         const SizedBox(width: 4),
-                        Text(
-                          item.room,
-                          style: TextStyle(
-                            color: context.textSecondary,
-                            fontSize: 12,
+                        Flexible(
+                          child: Text(room, style: TextStyle(color: context.textSecondary, fontSize: 12), overflow: TextOverflow.ellipsis),
+                        ),
+                        if (teacherName != null) ...[
+                          const SizedBox(width: 10),
+                          const Icon(Icons.person, size: 14, color: AppColors.textMuted),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(teacherName, style: TextStyle(color: context.textSecondary, fontSize: 12), overflow: TextOverflow.ellipsis),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Icon(
-                          Icons.person,
-                          size: 14,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            item.teacher,
-                            style: TextStyle(
-                              color: context.textSecondary,
-                              fontSize: 12,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
+                        ],
                       ],
                     ),
+                    if (weeklyNote != null && weeklyNote.trim().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.warning.withAlpha(24),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Ghi chú tuần: $weeklyNote',
+                          style: const TextStyle(fontSize: 11, color: AppColors.warning, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              // Arrow indicator
-              Icon(Icons.chevron_right, color: AppColors.textMuted),
+              if (classId != null && classId.isNotEmpty)
+                const Icon(Icons.chevron_right, color: AppColors.textMuted),
             ],
           ),
         ),

@@ -1,22 +1,19 @@
-/// Reports Screen - Analytics and reports with charts
+/// Reports Screen - real role-scoped analytics with fl_chart + personal QR
 library;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../shared/providers/auth_provider.dart';
+import '../finance/finance_screen.dart';
 import 'reports_provider.dart';
 
-/// Report type enum
 enum ReportType { attendance, grades, personalQR }
 
-/// Selected report type provider
-final selectedReportTypeProvider = StateProvider<ReportType>(
-  (ref) => ReportType.attendance,
-);
+final selectedReportTypeProvider = StateProvider<ReportType>((ref) => ReportType.attendance);
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
@@ -25,15 +22,40 @@ class ReportsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reportType = ref.watch(selectedReportTypeProvider);
     final profile = ref.watch(authNotifierProvider).value;
-    final isStudent = profile?.role == UserRole.student;
+    final role = profile?.role ?? UserRole.student;
+    final isStudent = role == UserRole.student;
+    final isParent = role == UserRole.parent;
+    final isStaffOrTeacher = !isStudent && !isParent;
+
+    final effectiveType = (!isStudent && reportType == ReportType.personalQR)
+        ? ReportType.attendance
+        : reportType;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Báo cáo & Tiện ích')),
+      backgroundColor: context.scaffoldBg,
+      appBar: AppBar(
+        title: const Text('Báo cáo & Thống kê'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Tải lại',
+            onPressed: () {
+              ref.invalidate(staffWeeklyAttendanceProvider);
+              ref.invalidate(staffAttendanceSummaryProvider);
+              ref.invalidate(reportClassesProvider);
+              if (profile != null) {
+                ref.invalidate(studentAttendanceSummaryProvider(profile.id));
+                ref.invalidate(studentWeeklyTrendProvider(profile.id));
+                ref.invalidate(studentGradeDistributionProvider(profile.id));
+              }
+            },
+          ),
+        ],
+      ),
       body: Column(
         children: [
-          // Report type selector
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SegmentedButton<ReportType>(
@@ -55,59 +77,230 @@ class ReportsScreen extends ConsumerWidget {
                       label: Text('Mã QR'),
                     ),
                 ],
-                selected: {reportType},
+                selected: {effectiveType},
                 onSelectionChanged: (selected) {
-                  ref.read(selectedReportTypeProvider.notifier).state =
-                      selected.first;
+                  ref.read(selectedReportTypeProvider.notifier).state = selected.first;
                 },
               ),
             ),
           ),
-
-          // Report content
+          if (isParent) const _ParentReportChildSelector(),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              child: _buildContent(reportType, profile?.id ?? ''),
+              child: isStaffOrTeacher
+                  ? _StaffReportBody(type: effectiveType)
+                  : _PersonalReportBody(type: effectiveType, isParent: isParent),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildContent(ReportType type, String userId) {
+class _ParentReportChildSelector extends ConsumerWidget {
+  const _ParentReportChildSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final children = ref.watch(parentChildrenProvider).value ?? const [];
+    final selectedId = ref.watch(selectedChildIdProvider);
+    if (children.length <= 1) return const SizedBox.shrink();
+
+    final activeId = children.any((c) => c.studentId == selectedId)
+        ? selectedId!
+        : children.first.studentId;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: children.map((child) {
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(child.fullName),
+              selected: child.studentId == activeId,
+              onSelected: (_) => ref.read(selectedChildIdProvider.notifier).state = child.studentId,
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _PersonalReportBody extends ConsumerWidget {
+  final ReportType type;
+  final bool isParent;
+
+  const _PersonalReportBody({required this.type, required this.isParent});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(authNotifierProvider).value;
+    String studentId = profile?.id ?? '';
+
+    if (isParent) {
+      final children = ref.watch(parentChildrenProvider).value ?? const [];
+      if (children.isEmpty) {
+        return const Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Text('Chưa có học sinh nào được liên kết.'),
+          ),
+        );
+      }
+      final selectedId = ref.watch(selectedChildIdProvider);
+      studentId = children.any((c) => c.studentId == selectedId)
+          ? selectedId!
+          : children.first.studentId;
+    }
+
     switch (type) {
       case ReportType.attendance:
-        return _AttendanceReport(studentId: userId);
+        return _AttendanceReport(
+          summaryAsync: ref.watch(studentAttendanceSummaryProvider(studentId)),
+          trendAsync: ref.watch(studentWeeklyTrendProvider(studentId)),
+          trendTitle: 'Tỷ lệ chuyên cần theo thứ (%)',
+        );
       case ReportType.grades:
-        return _GradesReport(studentId: userId);
+        return _StudentGradesReport(studentId: studentId);
       case ReportType.personalQR:
-        return _PersonalQRView(studentId: userId);
+        return _PersonalQRView(studentId: studentId);
     }
   }
 }
 
-class _AttendanceReport extends ConsumerWidget {
-  final String studentId;
-  const _AttendanceReport({required this.studentId});
+class _StaffReportBody extends ConsumerWidget {
+  final ReportType type;
+
+  const _StaffReportBody({required this.type});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final summaryAsync = ref.watch(studentAttendanceSummaryProvider(studentId));
-    final trendAsync = ref.watch(studentWeeklyTrendProvider(studentId));
+    if (type == ReportType.attendance) {
+      return _AttendanceReport(
+        summaryAsync: ref.watch(staffAttendanceSummaryProvider),
+        trendAsync: ref.watch(staffWeeklyAttendanceProvider),
+        trendTitle: 'Chuyên cần trung tâm theo tuần (%)',
+      );
+    }
 
+    final classesAsync = ref.watch(reportClassesProvider);
+    final selectedClassId = ref.watch(selectedReportClassIdProvider);
+
+    return classesAsync.when(
+      data: (classes) {
+        if (classes.isEmpty) {
+          return const Center(child: Text('Chưa có lớp học nào để thống kê'));
+        }
+        final activeClassId = classes.any((c) => c.id == selectedClassId)
+            ? selectedClassId!
+            : classes.first.id;
+        final reportAsync = ref.watch(staffClassGradeReportProvider(activeClassId));
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: activeClassId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Chọn lớp học',
+                filled: true,
+                fillColor: context.surfaceCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              items: classes
+                  .map(
+                    (c) => DropdownMenuItem<String>(
+                      value: c.id,
+                      child: Text(c.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) ref.read(selectedReportClassIdProvider.notifier).state = v;
+              },
+            ),
+            const SizedBox(height: 16),
+            reportAsync.when(
+              data: (data) {
+                final avg = (data['averageScore'] ?? data['average'] ?? data['mean'] ?? 0) as num;
+                final total = (data['totalGrades'] ?? data['total'] ?? data['count'] ?? 0) as num;
+                final passRate = (data['passRate'] ?? data['pass_rate']) as num?;
+                return Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _SummaryCard(
+                            title: 'Điểm TB lớp',
+                            value: avg.toStringAsFixed(1),
+                            color: AppColors.primary,
+                            icon: Icons.grade,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _SummaryCard(
+                            title: 'Số đầu điểm',
+                            value: '${total.toInt()}',
+                            color: AppColors.info,
+                            icon: Icons.format_list_numbered,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (passRate != null) ...[
+                      const SizedBox(height: 12),
+                      _SummaryCard(
+                        title: 'Tỷ lệ đạt (≥ 5.0)',
+                        value: '${passRate.toStringAsFixed(1)}%',
+                        color: AppColors.success,
+                        icon: Icons.verified,
+                      ),
+                    ],
+                  ],
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Text('Lỗi tải thống kê điểm lớp: $e', style: const TextStyle(color: AppColors.error)),
+            ),
+          ],
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Text('Lỗi tải danh sách lớp: $e'),
+    );
+  }
+}
+
+class _AttendanceReport extends StatelessWidget {
+  final AsyncValue<Map<String, int>> summaryAsync;
+  final AsyncValue<List<WeeklyAttendancePoint>> trendAsync;
+  final String trendTitle;
+
+  const _AttendanceReport({
+    required this.summaryAsync,
+    required this.trendAsync,
+    required this.trendTitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return summaryAsync.when(
       data: (summary) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Summary cards
           Row(
             children: [
               Expanded(
                 child: _SummaryCard(
-                  title: 'Ngày có mặt',
-                  value: summary['present'].toString(),
+                  title: 'Có mặt',
+                  value: '${summary['present'] ?? 0}',
                   color: AppColors.success,
                   icon: Icons.check_circle,
                 ),
@@ -115,10 +308,10 @@ class _AttendanceReport extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: _SummaryCard(
-                  title: 'Ngày vắng',
-                  value: summary['absent'].toString(),
+                  title: 'Vắng',
+                  value: '${summary['absent'] ?? 0}',
                   color: AppColors.error,
-                  icon: Icons.calendar_today,
+                  icon: Icons.cancel,
                 ),
               ),
             ],
@@ -129,7 +322,7 @@ class _AttendanceReport extends ConsumerWidget {
               Expanded(
                 child: _SummaryCard(
                   title: 'Đi trễ',
-                  value: summary['late'].toString(),
+                  value: '${summary['late'] ?? 0}',
                   color: AppColors.warning,
                   icon: Icons.schedule,
                 ),
@@ -138,7 +331,7 @@ class _AttendanceReport extends ConsumerWidget {
               Expanded(
                 child: _SummaryCard(
                   title: 'Có phép',
-                  value: summary['excused'].toString(),
+                  value: '${summary['excused'] ?? 0}',
                   color: AppColors.info,
                   icon: Icons.verified_user,
                 ),
@@ -146,41 +339,36 @@ class _AttendanceReport extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 24),
-
-          // Attendance pie chart
-          const Text(
+          Text(
             'Phân bố trạng thái',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.textPrimary),
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            height: 200, 
-            child: _AttendancePieChart(summary: summary),
-          ),
+          SizedBox(height: 200, child: _AttendancePieChart(summary: summary)),
           const SizedBox(height: 24),
-
-          // Weekly trend
-          const Text(
-            'Chuyên cần tuần này',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          Text(
+            trendTitle,
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.textPrimary),
           ),
           const SizedBox(height: 16),
           trendAsync.when(
-            data: (trend) => SizedBox(height: 200, child: _WeeklyBarChart(trend: trend)),
+            data: (trend) => trend.isEmpty
+                ? const Center(child: Text('Chưa có dữ liệu biểu đồ tuần'))
+                : SizedBox(height: 200, child: _WeeklyBarChart(trend: trend)),
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Text('Error loading trend: $e'),
+            error: (e, _) => Text('Lỗi tải biểu đồ tuần: $e'),
           ),
         ],
       ),
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Text('Error: $e'),
+      error: (e, _) => Text('Lỗi tải thống kê điểm danh: $e', style: const TextStyle(color: AppColors.error)),
     );
   }
 }
 
-class _GradesReport extends ConsumerWidget {
+class _StudentGradesReport extends ConsumerWidget {
   final String studentId;
-  const _GradesReport({required this.studentId});
+  const _StudentGradesReport({required this.studentId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -189,20 +377,18 @@ class _GradesReport extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Summary info (Average from another provider if needed)
-        const Text(
-          'Phân bố điểm số (Gần đây)',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        Text(
+          'Diễn biến điểm số gần đây',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.textPrimary),
         ),
         const SizedBox(height: 16),
         distributionAsync.when(
-          data: (scores) => scores.isEmpty 
-            ? const Center(child: Text('Chưa có dữ liệu điểm số'))
-            : SizedBox(height: 250, child: _GradeDistributionChart(scores: scores)),
+          data: (scores) => scores.isEmpty
+              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Chưa có dữ liệu điểm số')))
+              : SizedBox(height: 250, child: _GradeDistributionChart(scores: scores)),
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Text('Error: $e'),
+          error: (e, _) => Text('Lỗi tải điểm số: $e'),
         ),
-        const SizedBox(height: 24),
       ],
     );
   }
@@ -217,16 +403,16 @@ class _PersonalQRView extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 20),
-        const Text(
+        Text(
           'Mã QR của tôi',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: context.textPrimary),
         ),
         const SizedBox(height: 8),
         Text(
           'Sử dụng mã này để điểm danh nhanh',
           style: TextStyle(color: context.textSecondary),
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 36),
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
@@ -240,21 +426,12 @@ class _PersonalQRView extends StatelessWidget {
               ),
             ],
           ),
-          child: QrImageView(
-            data: studentId,
-            version: QrVersions.auto,
-            size: 250.0,
-            gapless: false,
-          ),
+          child: QrImageView(data: studentId, version: QrVersions.auto, size: 240.0, gapless: false),
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 24),
         Text(
           'ID: $studentId',
-          style: TextStyle(
-            color: AppColors.textMuted,
-            fontSize: 12,
-            fontFamily: 'monospace',
-          ),
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontFamily: 'monospace'),
         ),
       ],
     );
@@ -277,30 +454,16 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: context.surfaceCard,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: color, size: 20),
-                const Spacer(),
-              ],
-            ),
+            Icon(icon, color: color, size: 20),
             const SizedBox(height: 8),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-            Text(
-              title,
-              style: TextStyle(fontSize: 12, color: context.textSecondary),
-            ),
+            Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: color)),
+            Text(title, style: TextStyle(fontSize: 12, color: context.textSecondary)),
           ],
         ),
       ),
@@ -314,11 +477,11 @@ class _AttendancePieChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int present = summary['present'] ?? 0;
-    final int absent = summary['absent'] ?? 0;
-    final int late = summary['late'] ?? 0;
-    final int excused = summary['excused'] ?? 0;
-    final int total = present + absent + late + excused;
+    final present = summary['present'] ?? 0;
+    final absent = summary['absent'] ?? 0;
+    final late = summary['late'] ?? 0;
+    final excused = summary['excused'] ?? 0;
+    final total = present + absent + late + excused;
 
     if (total == 0) return const Center(child: Text('Chưa có dữ liệu'));
 
@@ -366,7 +529,7 @@ class _AttendancePieChart extends StatelessWidget {
 }
 
 class _WeeklyBarChart extends StatelessWidget {
-  final List<int> trend;
+  final List<WeeklyAttendancePoint> trend;
   const _WeeklyBarChart({required this.trend});
 
   @override
@@ -374,40 +537,46 @@ class _WeeklyBarChart extends StatelessWidget {
     return BarChart(
       BarChartData(
         alignment: BarChartAlignment.spaceAround,
-        maxY: trend.isEmpty ? 5 : trend.reduce((a, b) => a > b ? a : b).toDouble() + 1,
-        barTouchData: BarTouchData(enabled: false),
+        maxY: 100,
+        barTouchData: BarTouchData(enabled: true),
         titlesData: FlTitlesData(
           show: true,
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               getTitlesWidget: (value, meta) {
-                const days = ['T2', 'T3', 'T4', 'T5', 'T6'];
-                int index = value.toInt();
-                if (index < 0 || index >= days.length) return const SizedBox.shrink();
-                return Text(
-                  days[index],
-                  style: const TextStyle(fontSize: 10),
-                );
+                final idx = value.toInt();
+                if (idx < 0 || idx >= trend.length) return const SizedBox.shrink();
+                return Text(trend[idx].dayLabel, style: const TextStyle(fontSize: 10));
               },
             ),
           ),
-          leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 32,
+              interval: 25,
+              getTitlesWidget: (value, meta) => Text('${value.toInt()}%', style: const TextStyle(fontSize: 10)),
+            ),
+          ),
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
         ),
         borderData: FlBorderData(show: false),
-        barGroups: List.generate(trend.length, (i) => BarChartGroupData(
-          x: i,
-          barRods: [
-            BarChartRodData(
-              toY: trend[i].toDouble(),
-              color: AppColors.primary,
-              width: 20,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ],
-        )),
+        barGroups: List.generate(
+          trend.length,
+          (i) => BarChartGroupData(
+            x: i,
+            barRods: [
+              BarChartRodData(
+                toY: trend[i].value.clamp(0, 100),
+                color: AppColors.primary,
+                width: 20,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -421,18 +590,15 @@ class _GradeDistributionChart extends StatelessWidget {
   Widget build(BuildContext context) {
     return LineChart(
       LineChartData(
-        gridData: FlGridData(show: true, drawVerticalLine: false),
+        gridData: const FlGridData(show: true, drawVerticalLine: false),
         titlesData: FlTitlesData(
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               getTitlesWidget: (value, meta) {
-                int index = value.toInt();
-                if (index < 0 || index >= scores.length) return const SizedBox.shrink();
-                return Text(
-                  '#${index + 1}',
-                  style: const TextStyle(fontSize: 10),
-                );
+                final idx = value.toInt();
+                if (idx < 0 || idx >= scores.length) return const SizedBox.shrink();
+                return Text('#${idx + 1}', style: const TextStyle(fontSize: 10));
               },
             ),
           ),
@@ -440,16 +606,11 @@ class _GradeDistributionChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 30,
-              getTitlesWidget: (value, meta) {
-                return Text(
-                  '${value.toInt()}',
-                  style: const TextStyle(fontSize: 10),
-                );
-              },
+              getTitlesWidget: (value, meta) => Text('${value.toInt()}', style: const TextStyle(fontSize: 10)),
             ),
           ),
-          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
         ),
         borderData: FlBorderData(show: false),
         minY: 0,
@@ -461,11 +622,8 @@ class _GradeDistributionChart extends StatelessWidget {
             color: AppColors.primary,
             barWidth: 3,
             isStrokeCapRound: true,
-            dotData: FlDotData(show: true),
-            belowBarData: BarAreaData(
-              show: true,
-              color: AppColors.primary.withAlpha(30),
-            ),
+            dotData: const FlDotData(show: true),
+            belowBarData: BarAreaData(show: true, color: AppColors.primary.withAlpha(30)),
           ),
         ],
       ),

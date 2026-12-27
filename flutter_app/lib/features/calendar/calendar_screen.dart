@@ -1,53 +1,69 @@
-/// Calendar Screen - View attendance calendar and events
+/// Calendar Screen - real attendance calendar synced with Web API for all roles
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:table_calendar/table_calendar.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:table_calendar/table_calendar.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../attendance/attendance_screen.dart';
-import '../classes/class_detail_screen.dart';
+import '../finance/finance_screen.dart';
 
 /// Selected day provider
 final selectedDayProvider = StateProvider<DateTime>((ref) => DateTime.now());
 
-/// Calendar events provider (attendance records)
+/// Calendar events provider (real attendance records via Web API)
 final calendarEventsProvider = FutureProvider<Map<DateTime, List<CalendarEvent>>>((ref) async {
-  final authState = ref.watch(authNotifierProvider);
-  final studentId = authState.value?.id;
-  
-  if (studentId == null) return {};
+  final profile = ref.watch(authNotifierProvider).value;
+  if (profile == null) return {};
 
   final repo = ref.watch(attendanceRepositoryProvider);
-  final records = await repo.getStudentAttendance(studentId: studentId);
-  
+  String? studentId;
+
+  if (profile.isStudent) {
+    studentId = profile.id;
+  } else if (profile.isParent) {
+    final children = await ref.watch(parentChildrenProvider.future);
+    if (children.isEmpty) return {};
+    final selectedId = ref.watch(selectedChildIdProvider);
+    studentId = children.any((c) => c.studentId == selectedId)
+        ? selectedId!
+        : children.first.studentId;
+  }
+
+  final result = await repo.getAttendanceRecords(
+    studentId: studentId,
+    limit: 200,
+  );
+
   final Map<DateTime, List<CalendarEvent>> events = {};
-  
-  for (final record in records) {
+  for (final record in result.records) {
     try {
       final date = DateTime.parse(record.date);
       final normalizedDate = DateTime(date.year, date.month, date.day);
-      
+
+      final isStaffView = !profile.isStudent && !profile.isParent;
+      final label = isStaffView
+          ? '${record.studentName ?? 'Học sinh'} — ${record.status.labelVi}'
+          : record.status.labelVi;
+
       final event = CalendarEvent(
         type: _mapStatusToEventType(record.status),
-        label: record.status.labelVi,
-        description: record.className ?? 'Điểm danh',
+        label: label,
+        description: [
+          if (record.className != null) record.className!,
+          if (record.notes != null && record.notes!.isNotEmpty) record.notes!,
+        ].join(' • '),
         classId: record.classId,
       );
-      
-      if (events.containsKey(normalizedDate)) {
-        events[normalizedDate]!.add(event);
-      } else {
-        events[normalizedDate] = [event];
-      }
-    } catch (_) {
-      // Ignore invalid dates
-    }
+
+      events.putIfAbsent(normalizedDate, () => []).add(event);
+    } catch (_) {}
   }
-  
+
   return events;
 });
 
@@ -90,9 +106,9 @@ class CalendarEvent {
       case EventType.excused:
         return AppColors.excused;
       case EventType.holiday:
-        return Colors.purple;
+        return AppColors.info;
       case EventType.exam:
-        return Colors.red;
+        return AppColors.error;
     }
   }
 
@@ -119,42 +135,57 @@ class CalendarScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(authNotifierProvider).value;
     final selectedDay = ref.watch(selectedDayProvider);
     final eventsAsync = ref.watch(calendarEventsProvider);
 
     return Scaffold(
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: const Text('Lịch'),
+        title: const Text('Lịch chuyên cần'),
         actions: [
           IconButton(
             icon: const Icon(Icons.today),
+            tooltip: 'Hôm nay',
             onPressed: () {
               ref.read(selectedDayProvider.notifier).state = DateTime.now();
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Tải lại',
+            onPressed: () => ref.invalidate(calendarEventsProvider),
           ),
         ],
       ),
       body: Column(
         children: [
-          // Calendar
+          if (profile?.isParent == true) const _ParentCalendarChildSelector(),
           eventsAsync.when(
             data: (events) => _CalendarWidget(
               selectedDay: selectedDay,
               events: events,
-              onDaySelected: (day) {
-                ref.read(selectedDayProvider.notifier).state = day;
-              },
+              onDaySelected: (day) => ref.read(selectedDayProvider.notifier).state = day,
             ),
             loading: () => const SizedBox(
-              height: 350,
+              height: 320,
               child: Center(child: CircularProgressIndicator()),
             ),
-            error: (e, _) => Center(child: Text('Error: $e')),
+            error: (e, _) => Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Text('Không thể tải dữ liệu lịch: $e', textAlign: TextAlign.center),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => ref.invalidate(calendarEventsProvider),
+                    child: const Text('Thử lại'),
+                  ),
+                ],
+              ),
+            ),
           ),
-
-          const Divider(height: 1),
-
-          // Selected day events
+          Divider(height: 1, color: context.borderSubtle),
           Expanded(
             child: _DayEventsPanel(
               selectedDay: selectedDay,
@@ -162,6 +193,41 @@ class CalendarScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ParentCalendarChildSelector extends ConsumerWidget {
+  const _ParentCalendarChildSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final children = ref.watch(parentChildrenProvider).value ?? const [];
+    final selectedId = ref.watch(selectedChildIdProvider);
+    if (children.length <= 1) return const SizedBox.shrink();
+
+    final activeId = children.any((c) => c.studentId == selectedId)
+        ? selectedId!
+        : children.first.studentId;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Row(
+        children: children.map((child) {
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(child.fullName),
+              selected: child.studentId == activeId,
+              onSelected: (_) {
+                ref.read(selectedChildIdProvider.notifier).state = child.studentId;
+                ref.invalidate(calendarEventsProvider);
+              },
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -180,56 +246,63 @@ class _CalendarWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TableCalendar(
-      firstDay: DateTime.now().subtract(const Duration(days: 365)),
-      lastDay: DateTime.now().add(const Duration(days: 365)),
-      focusedDay: selectedDay,
-      selectedDayPredicate: (day) => isSameDay(day, selectedDay),
-      onDaySelected: (selected, focused) => onDaySelected(selected),
-      calendarFormat: CalendarFormat.month,
-      startingDayOfWeek: StartingDayOfWeek.monday,
-      headerStyle: HeaderStyle(
-        formatButtonVisible: false,
-        titleCentered: true,
-        titleTextStyle: const TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 16,
+    return Container(
+      color: context.surfaceCard,
+      child: TableCalendar(
+        locale: 'vi',
+        firstDay: DateTime.now().subtract(const Duration(days: 365)),
+        lastDay: DateTime.now().add(const Duration(days: 365)),
+        focusedDay: selectedDay,
+        selectedDayPredicate: (day) => isSameDay(day, selectedDay),
+        onDaySelected: (selected, focused) => onDaySelected(selected),
+        calendarFormat: CalendarFormat.month,
+        startingDayOfWeek: StartingDayOfWeek.monday,
+        headerStyle: const HeaderStyle(
+          formatButtonVisible: false,
+          titleCentered: true,
+          titleTextStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
-      ),
-      calendarStyle: CalendarStyle(
-        todayDecoration: BoxDecoration(
-          color: AppColors.primary.withAlpha(50),
-          shape: BoxShape.circle,
+        calendarStyle: CalendarStyle(
+          todayDecoration: BoxDecoration(
+            color: AppColors.primary.withAlpha(50),
+            shape: BoxShape.circle,
+          ),
+          selectedDecoration: const BoxDecoration(
+            color: AppColors.primary,
+            shape: BoxShape.circle,
+          ),
+          markerDecoration: const BoxDecoration(
+            color: AppColors.success,
+            shape: BoxShape.circle,
+          ),
         ),
-        selectedDecoration: BoxDecoration(
-          color: AppColors.primary,
-          shape: BoxShape.circle,
-        ),
-        markerDecoration: BoxDecoration(
-          color: AppColors.success,
-          shape: BoxShape.circle,
-        ),
-      ),
-      eventLoader: (day) {
-        final normalizedDay = DateTime(day.year, day.month, day.day);
-        return events[normalizedDay] ?? [];
-      },
-      calendarBuilders: CalendarBuilders(
-        markerBuilder: (context, date, eventsList) {
-          if (eventsList.isEmpty) return null;
-          final event = eventsList.first as CalendarEvent;
-          return Positioned(
-            bottom: 1,
-            child: Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: event.color,
-                shape: BoxShape.circle,
-              ),
-            ),
-          );
+        eventLoader: (day) {
+          final normalizedDay = DateTime(day.year, day.month, day.day);
+          return events[normalizedDay] ?? [];
         },
+        calendarBuilders: CalendarBuilders(
+          markerBuilder: (context, date, eventsList) {
+            if (eventsList.isEmpty) return null;
+            return Positioned(
+              bottom: 2,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: eventsList.take(3).map((e) {
+                  final ev = e as CalendarEvent;
+                  return Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 1),
+                    decoration: BoxDecoration(
+                      color: ev.color,
+                      shape: BoxShape.circle,
+                    ),
+                  );
+                }).toList(),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -256,22 +329,23 @@ class _DayEventsPanel extends StatelessWidget {
         children: [
           Text(
             DateFormat('EEEE, d MMMM y', 'vi').format(selectedDay),
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 16,
+              color: context.textPrimary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           if (dayEvents.isEmpty)
             Expanded(
               child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.event_available, size: 48, color: AppColors.textMuted),
+                    const Icon(Icons.event_available, size: 48, color: AppColors.textMuted),
                     const SizedBox(height: 8),
                     Text(
-                      'Không có sự kiện',
+                      'Không có dữ liệu điểm danh trong ngày này',
                       style: TextStyle(color: context.textSecondary),
                     ),
                   ],
@@ -285,6 +359,8 @@ class _DayEventsPanel extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final event = dayEvents[index];
                   return Card(
+                    color: context.surfaceCard,
+                    margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       leading: Container(
                         width: 40,
@@ -295,16 +371,16 @@ class _DayEventsPanel extends StatelessWidget {
                         ),
                         child: Icon(event.icon, color: event.color),
                       ),
-                      title: Text(event.label),
-                      subtitle: event.description != null ? Text(event.description!) : null,
+                      title: Text(
+                        event.label,
+                        style: TextStyle(fontWeight: FontWeight.w600, color: context.textPrimary),
+                      ),
+                      subtitle: event.description != null && event.description!.isNotEmpty
+                          ? Text(event.description!, style: TextStyle(color: context.textSecondary, fontSize: 12))
+                          : null,
                       trailing: event.classId != null ? const Icon(Icons.chevron_right, size: 20) : null,
                       onTap: event.classId != null
-                          ? () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ClassDetailScreen(classId: event.classId!),
-                                ),
-                              )
+                          ? () => context.push('/classes/${event.classId!}')
                           : null,
                     ),
                   );

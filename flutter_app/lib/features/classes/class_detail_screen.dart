@@ -21,26 +21,10 @@ class ClassDetailScreen extends ConsumerWidget {
   const ClassDetailScreen({super.key, required this.classId});
 
   String _dayLabel(dynamic dayOfWeek) {
-    final day = (dayOfWeek as num?)?.toInt() ?? 1;
-    switch (day) {
-      case 0:
-      case 7:
-        return 'Chủ nhật';
-      case 1:
-        return 'Thứ 2';
-      case 2:
-        return 'Thứ 3';
-      case 3:
-        return 'Thứ 4';
-      case 4:
-        return 'Thứ 5';
-      case 5:
-        return 'Thứ 6';
-      case 6:
-        return 'Thứ 7';
-      default:
-        return 'Thứ $day';
-    }
+    final day = (dayOfWeek as num?)?.toInt() ?? 0;
+    const names = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+    if (day >= 0 && day < names.length) return names[day];
+    return 'Thứ ${day + 2}';
   }
 
   Future<void> _showEditClassDialog(BuildContext context, WidgetRef ref, ClassModel cls) async {
