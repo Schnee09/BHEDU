@@ -40,7 +40,7 @@ dependencies:
   
   # QR Code (for attendance)
   qr_flutter: ^4.1.0
-  mobile_scanner: ^5.2.3
+  mobile_scanner: ^7.0.0
   
   # Time formatting
   timeago: ^3.7.0
