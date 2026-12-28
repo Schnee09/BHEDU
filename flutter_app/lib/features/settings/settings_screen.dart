@@ -273,21 +273,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // Notifications section
           _SectionHeader(title: 'Thông báo'),
-          _SettingsTile(
-            icon: Icons.notifications_active_outlined,
-            title: 'Nhận thông báo trong ứng dụng',
-            subtitle: ref.watch(pushRegistrationProvider).enabled
-                ? 'Đang bật • Sẵn sàng kích hoạt Firebase Push'
-                : 'Đã tắt thông báo trong ứng dụng',
-            trailing: Switch(
-              value: ref.watch(pushRegistrationProvider).enabled,
-              activeThumbColor: palette.primary,
-              onChanged: (value) async {
-                await ref
-                    .read(pushRegistrationProvider.notifier)
-                    .setEnabled(value);
-              },
-            ),
+          Builder(
+            builder: (context) {
+              final pushState = ref.watch(pushRegistrationProvider);
+              final subtitle = !pushState.enabled
+                  ? 'Đã tắt thông báo'
+                  : pushState.fcmReady
+                  ? (pushState.lastSyncStatus == 'registered'
+                        ? 'Đang bật • Firebase Push đã kết nối'
+                        : pushState.lastSyncStatus == 'permission_denied'
+                        ? 'Đang bật trong app • Chưa cấp quyền thông báo máy'
+                        : 'Đang bật • Firebase Push sẵn sàng đồng bộ')
+                  : 'Đang bật thông báo trong ứng dụng';
+              return _SettingsTile(
+                icon: Icons.notifications_active_outlined,
+                title: 'Nhận thông báo đẩy & trong ứng dụng',
+                subtitle: subtitle,
+                trailing: Switch(
+                  value: pushState.enabled,
+                  activeThumbColor: palette.primary,
+                  onChanged: (value) async {
+                    await ref
+                        .read(pushRegistrationProvider.notifier)
+                        .setEnabled(value);
+                  },
+                ),
+              );
+            },
           ),
 
           // Security section

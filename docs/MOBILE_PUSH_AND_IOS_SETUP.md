@@ -1,51 +1,49 @@
 # Hướng dẫn kích hoạt Firebase Push & iOS TestFlight cho BH-EDU
 
-Hệ thống thông báo đẩy (Push Notification) và quy trình build iOS đã được chuẩn bị sẵn theo dạng **cắm-và-chạy (plug-and-play)**. Khi chưa cấu hình Firebase hoặc Apple Developer, ứng dụng vẫn hoạt động bình thường với thông báo trong ứng dụng, chấm đỏ đếm chưa đọc và build iOS không ký trên GitHub Actions.
+Project Firebase **`bh-edu-mobile`** (`com.bhedu.bh_edu` / `com.bhedu.bhEdu`) cùng toàn bộ mã nguồn **Firebase Cloud Messaging (FCM)** trên Flutter và Backend đã được tích hợp sẵn theo dạng an toàn (không commit file cấu hình lên repo public).
 
 ---
 
-## 1. Kích hoạt Firebase Cloud Messaging (FCM Push)
+## 1. Hoàn tất 3 thao tác bảo mật cuối để bật Push thật
 
-### Bước 1: Áp dụng migration Supabase
-Chạy file migration sau trên Supabase project `bh-edu` (SQL Editor hoặc Supabase CLI):
+### Bước 1: Tạo bảng `user_device_tokens` trên Supabase
+Mở **Supabase Dashboard → SQL Editor → New query**, dán và chạy file:
 
 - [20261228100000_user_device_tokens.sql](../supabase/migrations/20261228100000_user_device_tokens.sql)
 
-*(API `POST/DELETE /api/notifications/device-token` tự động bỏ qua an toàn nếu bảng chưa được tạo.)*
+### Bước 2: Thêm `FIREBASE_SERVICE_ACCOUNT_JSON` lên Vercel
+1. Vào Firebase Console → project **`bh-edu-mobile`** → **Project settings → Service accounts → Generate new private key**.
+2. Vào **Vercel Dashboard → Settings → Environment Variables**, thêm biến:
+   - **Key**: `FIREBASE_SERVICE_ACCOUNT_JSON`
+   - **Value**: dán toàn bộ nội dung file JSON tải về (hoặc chuỗi base64) cho **Production** (và **Preview** nếu cần).
+3. Bấm **Redeploy** bản mới nhất trên Vercel.
 
-### Bước 2: Tạo project Firebase
-1. Mở https://console.firebase.google.com và tạo project mới (vd: `bh-edu-mobile`).
-2. Thêm ứng dụng **Android** với package name: `com.bhedu.bh_edu` (hoặc kiểm tra `applicationId` trong `flutter_app/android/app/build.gradle.kts`). Tải `google-services.json` đặt vào `flutter_app/android/app/google-services.json`.
-3. Thêm ứng dụng **iOS** với Bundle ID: `com.bhedu.bhEdu`. Tải `GoogleService-Info.plist` đặt vào `flutter_app/ios/Runner/GoogleService-Info.plist`.
-4. Vào **Project Settings → Service accounts → Generate new private key**, tải file JSON service account (tuyệt đối không commit file này lên Git).
-
-### Bước 3: Thêm biến môi trường lên Vercel
-Trên Vercel (Production & Preview), thêm biến secret:
-
-- `FIREBASE_SERVICE_ACCOUNT_JSON`: dán toàn bộ nội dung file JSON service account (hoặc chuỗi base64 của file đó).
-
-Backend `web/lib/notifications/fcm.ts` sẽ tự động kích hoạt gửi FCM HTTP v1 cho:
+Backend [fcm.ts](../web/lib/notifications/fcm.ts) sẽ tự kích hoạt gửi FCM HTTP v1 cho:
 - Nhắc học phí (`POST /api/admin/finance/reminders`)
 - Kết quả duyệt/từ chối đơn của học sinh (`PATCH /api/requests/[id]`)
 
-### Bước 4: Gắn plugin vào Flutter
-Thêm `firebase_core` và `firebase_messaging` vào `flutter_app/pubspec.yaml`, khởi tạo trong `main.dart`, và chuyển token từ `FirebaseMessaging.instance.getToken()` vào:
+### Bước 3: Thêm 2 file config Firebase vào GitHub Secrets
+Do repo đang public, `google-services.json` và `GoogleService-Info.plist` được đưa vào `.gitignore` và giải mã tự động khi GitHub Actions build release.
 
-```dart
-ref.read(pushRegistrationProvider.notifier).registerDeviceToken(token: token);
-```
+File chứa sẵn 2 chuỗi base64 trên máy cục bộ: `C:\bh-edu-backups\github-secrets-firebase-config.txt`
+
+Thêm tại **GitHub → Settings → Secrets and variables → Actions**:
+- `GOOGLE_SERVICES_JSON_BASE64`
+- `GOOGLE_SERVICE_INFO_PLIST_BASE64`
+
+*(Sau khi xong 3 bước trên, chỉ cần gắn tag `app-v1.3.5` để GitHub Actions tự phát hành bản APK đã tích hợp FCM.)*
 
 ---
 
 ## 2. Kích hoạt iOS ký số & tải lên TestFlight
 
-Workflow [.github/workflows/flutter-ios.yml](../.github/workflows/flutter-ios.yml) hiện tự động chạy trên `macos-latest` mỗi khi phát hành tag `app-v*` hoặc chạy thủ công qua **workflow_dispatch** (tránh chiếm hàng đợi macOS trùng lặp khi push `main`, vì `ci.yml` đã kiểm tra Flutter trên Linux):
+Workflow [.github/workflows/flutter-ios.yml](../.github/workflows/flutter-ios.yml) chạy trên `macos-latest` mỗi khi phát hành tag `app-v*` hoặc chạy thủ công qua **workflow_dispatch**:
 - `flutter analyze --no-fatal-infos`
 - `flutter test`
 - `flutter build ios --release --no-codesign`
 - Đóng gói artifact `bh-edu-ios-unsigned.zip` (lưu 14 ngày)
 
-Khi đã có tài khoản **Apple Developer Program** (99 USD/năm), thêm 6 GitHub Secrets sau tại **Settings → Secrets and variables → Actions**:
+Khi có tài khoản **Apple Developer Program** (99 USD/năm), thêm 6 GitHub Secrets sau:
 
 | Secret | Mô tả |
 |---|---|

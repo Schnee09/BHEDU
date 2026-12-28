@@ -1,4 +1,5 @@
 import 'package:bh_edu/core/services/notification_service.dart';
+import 'package:bh_edu/core/services/push_registration_service.dart';
 import 'package:bh_edu/data/models/notification_model.dart';
 import 'package:bh_edu/data/repositories/notification_repository.dart';
 import 'package:bh_edu/features/notifications/notifications_screen.dart';
@@ -157,4 +158,24 @@ void main() {
       ]);
     },
   );
+
+  test('resolvePushMessageRoute maps FCM data maps cleanly', () {
+    expect(
+      resolvePushMessageRoute({
+        'link': '/dashboard/parent/finance?child_id=123',
+        'category': 'finance',
+      }),
+      '/finance',
+    );
+    expect(resolvePushMessageRoute({'category': 'academic'}), '/requests');
+    expect(resolvePushMessageRoute({}), isNull);
+  });
+
+  test('PushRegistrationState defaults are safe when FCM is inactive', () {
+    const state = PushRegistrationState();
+    expect(state.enabled, isTrue);
+    expect(state.fcmReady, isFalse);
+    expect(state.permissionGranted, isFalse);
+    expect(state.currentToken, isNull);
+  });
 }

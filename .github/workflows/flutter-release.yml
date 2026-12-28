@@ -67,6 +67,17 @@ jobs:
             echo "No release keystore secrets found; falling back to debug signing."
           fi
 
+      - name: Configure Firebase Android config (optional)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+            echo "Configured google-services.json for FCM push."
+          else
+            echo "No GOOGLE_SERVICES_JSON_BASE64 secret found; building without FCM config."
+          fi
+
       - name: Build Android Release APK
         run: flutter build apk --release
 

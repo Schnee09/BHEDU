@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'config/supabase_config.dart';
 import 'core/services/cache_service.dart';
+import 'core/services/push_registration_service.dart';
 import 'app/app.dart';
 
 void main() async {
@@ -39,7 +40,10 @@ void main() async {
   
   // Initialize Supabase
   await initSupabase();
-  
+
+  // Initialize Firebase Cloud Messaging if native config files are present
+  await initFirebaseIfAvailable();
+
   // Run app with Riverpod
   runApp(
     const ProviderScope(

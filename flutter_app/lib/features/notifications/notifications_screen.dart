@@ -12,62 +12,10 @@ import '../../data/models/notification_model.dart';
 
 /// Maps web links and notification categories to valid Flutter app routes.
 String? resolveNotificationRoute(NotificationModel notification) {
-  final rawLink = notification.link?.trim();
-  if (rawLink != null && rawLink.isNotEmpty) {
-    final uri = Uri.tryParse(rawLink);
-    final path = uri?.path ?? rawLink;
-
-    const webToAppRoutes = <String, String>{
-      '/dashboard/parent/finance': '/finance',
-      '/dashboard/finance': '/finance',
-      '/dashboard/attendance': '/attendance',
-      '/dashboard/grades': '/grades',
-      '/dashboard/requests': '/requests',
-      '/dashboard/classes': '/classes',
-      '/dashboard/students': '/students',
-      '/dashboard/timetable': '/timetable',
-      '/dashboard/announcements': '/announcements',
-      '/dashboard/notifications': '/notifications',
-      '/dashboard/settings': '/settings',
-    };
-
-    final mapped = webToAppRoutes[path];
-    if (mapped != null) return mapped;
-
-    const validAppPrefixes = <String>[
-      '/attendance',
-      '/grades',
-      '/finance',
-      '/requests',
-      '/classes',
-      '/students',
-      '/settings',
-      '/timetable',
-      '/announcements',
-      '/notifications',
-      '/calendar',
-      '/reports',
-    ];
-    if (validAppPrefixes.any((p) => path == p || path.startsWith('$p/'))) {
-      return path;
-    }
-  }
-
-  switch (notification.category) {
-    case 'attendance':
-      return '/attendance';
-    case 'grade':
-      return '/grades';
-    case 'finance':
-      return '/finance';
-    case 'request':
-    case 'academic':
-      return '/requests';
-    case 'system':
-      return '/settings';
-    default:
-      return null;
-  }
+  return resolveNotificationRouteFromFields(
+    link: notification.link,
+    category: notification.category,
+  );
 }
 
 class NotificationsScreen extends ConsumerStatefulWidget {
