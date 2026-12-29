@@ -109,7 +109,7 @@ describe('canAccessStudent', () => {
   });
 
   it('allows a tutor assigned via an active 1-on-1 timetable slot', async () => {
-    const enrollmentQuery: Record<string, jest.Mock> = {
+    const enrollmentQuery: any = {
       select: jest.fn(),
       eq: jest.fn(),
       limit: jest.fn(),
@@ -119,7 +119,7 @@ describe('canAccessStudent', () => {
     enrollmentQuery.eq.mockReturnValue(enrollmentQuery);
     enrollmentQuery.limit.mockReturnValue(enrollmentQuery);
 
-    const slotQuery: Record<string, jest.Mock> = {
+    const slotQuery: any = {
       select: jest.fn(),
       eq: jest.fn(),
       is: jest.fn(),
