@@ -92,7 +92,7 @@ function TuitionMatrixContent() {
     '/api/admin/academic-years'
   );
   const { data: classesRes } = useFetch<{ success: boolean; data: ClassOption[] }>(
-    '/api/admin/classes?limit=100'
+    '/api/classes?limit=100'
   );
 
   const years = useMemo(() => yearsRes?.data || [], [yearsRes]);

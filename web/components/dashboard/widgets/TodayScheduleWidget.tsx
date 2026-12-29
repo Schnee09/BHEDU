@@ -52,23 +52,22 @@ const TodayScheduleWidget = memo(function TodayScheduleWidget({
   const { profile } = useProfile();
 
   // Fetch slots from my timetable only when profile is authenticated
+  const timetableUrl =
+    profile && role === 'parent' && studentId
+      ? `/api/timetable/my?student_id=${encodeURIComponent(studentId)}`
+      : profile
+        ? '/api/timetable/my'
+        : null;
   const { data, loading } = useFetch<{
     slots: TimetableSlot[];
     classes: any[];
-  }>(profile ? '/api/timetable/my' : null);
+  }>(timetableUrl);
 
   const jsDay = new Date().getDay();
   const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
 
-  // Filter slots for today
-  let todaySlots = (data?.slots || []).filter((slot) => slot.day_of_week === dayIndex);
-
-  // If a parent is viewing for a specific student, filter slots accordingly
-  if (role === 'parent' && studentId) {
-    todaySlots = todaySlots.filter(
-      (slot) => slot.student_id === studentId || slot.class_id === studentId
-    );
-  }
+  // Filter slots for today (server already scopes by studentId when role === 'parent')
+  const todaySlots = (data?.slots || []).filter((slot) => slot.day_of_week === dayIndex);
 
   // Sort slots by start time
   todaySlots.sort((a, b) => a.start_time.localeCompare(b.start_time));

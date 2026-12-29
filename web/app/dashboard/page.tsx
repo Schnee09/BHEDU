@@ -82,6 +82,6 @@ export default function DashboardPage() {
     case 'staff':
       return <StaffDashboard />;
     default:
-      return <DashboardSkeleton />;
+      return <StaffDashboard />;
   }
 }

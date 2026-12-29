@@ -354,7 +354,7 @@ function UserFormModalContent({
 }: UserFormModalProps) {
   const toast = useToast();
   const isEdit = !!user;
-  const { role: currentUserRole } = usePermissions();
+  const { role: currentUserRole, can } = usePermissions();
 
   // Wizard Step State (1: Role & Basic, 2: Academic/Role Info, 3: Account & Credentials)
   const [currentStep, setCurrentStep] = useState<number>(1);
@@ -690,7 +690,18 @@ function UserFormModalContent({
     setFormError(null);
 
     try {
-      const url = isEdit ? `/api/admin/users/${user.id}` : '/api/admin/users';
+      const useStudentEndpoint =
+        formData.role === 'student' &&
+        (isEdit
+          ? !can('users.edit') && can('students.edit')
+          : !can('users.create') && can('students.create'));
+      const url = useStudentEndpoint
+        ? isEdit
+          ? `/api/admin/students/${user.id}`
+          : '/api/admin/students'
+        : isEdit
+          ? `/api/admin/users/${user.id}`
+          : '/api/admin/users';
       const method = isEdit ? 'PUT' : 'POST';
 
       if (!formData.full_name.trim()) {

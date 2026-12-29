@@ -54,13 +54,13 @@ function SearchContent() {
           },
           {
             name: 'Học phí & Tài chính',
-            href: '/dashboard/finance',
+            href: '/dashboard/admin/finance',
             keywords: ['finance', 'hoc phi', 'tien hoc'],
           },
           { name: 'Học sinh', href: '/dashboard/students', keywords: ['students', 'hoc sinh'] },
           { name: 'Lớp học', href: '/dashboard/classes', keywords: ['classes', 'lop hoc'] },
           {
-            name: 'HềEsơ của tôi',
+            name: 'Hồ sơ của tôi',
             href: '/dashboard/profile',
             keywords: ['profile', 'ca nhan', 'ho so'],
           },
@@ -237,7 +237,7 @@ function SearchContent() {
                     Không tìm thấy kết quả
                   </p>
                   <p className="text-[10px] font-black text-stone-400 uppercase tracking-widest">
-                    Vui lòng thử từ khóa khác đềEcó kết quả tốt hơn
+                    Vui lòng thử từ khóa khác để có kết quả tốt hơn
                   </p>
                 </div>
               </div>
@@ -245,7 +245,7 @@ function SearchContent() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between px-2">
                   <p className="text-[10px] font-black text-stone-400 uppercase tracking-widest pl-3 border-l-4 border-emerald-500">
-                    PHÁT HIềE {results.length} KẾT QUẢ ĐỐI CHIẾU
+                    PHÁT HIỆN {results.length} KẾT QUẢ ĐỐI CHIẾU
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-3">

@@ -142,7 +142,13 @@ function GradeEntryPageContent() {
         const classList = (classesRes.data || []) as ClassOption[];
         setClasses(classList);
         if (classList.length > 0) {
-          setSelectedClassId(classList[0]?.id ?? '');
+          const urlParams =
+            typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+          const requestedClassId = urlParams?.get('class') || urlParams?.get('classId');
+          const matchedClass = requestedClassId
+            ? classList.find((c) => c.id === requestedClassId)
+            : null;
+          setSelectedClassId(matchedClass?.id ?? classList[0]?.id ?? '');
         }
 
         const semesterList = semestersRes.data || semestersRes.semesters || [];

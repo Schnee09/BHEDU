@@ -412,7 +412,7 @@ export class TimetableRepository extends BaseRepository<
   /**
    * Get slots for a specific user based on role
    */
-  async getMySlots(userId: string, role: string, weekStartDate?: string) {
+  async getMySlots(userId: string, role: string, weekStartDate?: string, studentIdFilter?: string) {
     let slots = [];
     let classes: any[] = [];
 
@@ -423,15 +423,42 @@ export class TimetableRepository extends BaseRepository<
       .eq('is_active', true)
       .maybeSingle();
 
-    if (role === 'student') {
+    if (role === 'student' || role === 'parent') {
+      let targetStudentIds: string[] = [userId];
+
+      if (role === 'parent') {
+        const { data: links, error: linksError } = await this.supabase
+          .from('parent_student_links')
+          .select('student_id')
+          .eq('parent_id', userId)
+          .eq('status', 'approved');
+
+        if (linksError) throw linksError;
+
+        const linkedIds = Array.from(
+          new Set((links || []).map((l: any) => l.student_id).filter(Boolean))
+        ) as string[];
+        if (linkedIds.length === 0) {
+          return { slots: [], classes: [] };
+        }
+        if (studentIdFilter) {
+          targetStudentIds = linkedIds.includes(studentIdFilter) ? [studentIdFilter] : [];
+          if (targetStudentIds.length === 0) {
+            return { slots: [], classes: [] };
+          }
+        } else {
+          targetStudentIds = linkedIds;
+        }
+      }
+
       const today = getCurrentDateOnly();
       const schedulePeriod = getWeekPeriodContaining(weekStartDate || today);
 
       // 1. Get Enrolled/Active Classes
       const { data: enrollments, error: enrollmentsError } = await this.supabase
         .from('enrollments')
-        .select('class_id, enrollment_date, end_date, classes(id, name)')
-        .eq('student_id', userId)
+        .select('student_id, class_id, enrollment_date, end_date, classes(id, name)')
+        .in('student_id', targetStudentIds)
         .lte('enrollment_date', schedulePeriod.end)
         .or(`end_date.is.null,end_date.gte.${schedulePeriod.start}`)
         .is('deleted_at', null);
@@ -472,14 +499,16 @@ export class TimetableRepository extends BaseRepository<
 
       query = query.is('deleted_at', null);
 
+      const studentIdList = targetStudentIds.join(',');
       if (classIds.length > 0) {
-        query = query.or(`class_id.in.(${classIds.join(',')}),student_id.eq.${userId}`);
+        query = query.or(`class_id.in.(${classIds.join(',')}),student_id.in.(${studentIdList})`);
       } else {
-        query = query.eq('student_id', userId);
+        query = query.in('student_id', targetStudentIds);
       }
 
       const { data, error } = await query;
       if (error) throw error;
+      const targetStudentSet = new Set(targetStudentIds);
       const enrollmentPeriodsByClass = new Map<string, any[]>();
       (enrollments || []).forEach((enrollment: any) => {
         const periods = enrollmentPeriodsByClass.get(enrollment.class_id) || [];
@@ -488,7 +517,9 @@ export class TimetableRepository extends BaseRepository<
       });
 
       slots = (data || []).filter((slot: any) => {
-        if (slot.student_id === userId || !slot.class_id) return true;
+        if ((slot.student_id && targetStudentSet.has(slot.student_id)) || !slot.class_id) {
+          return true;
+        }
         const slotDate = addDaysToDateOnly(schedulePeriod.start, slot.day_of_week);
         return (enrollmentPeriodsByClass.get(slot.class_id) || []).some((enrollment) =>
           isEnrollmentEffectiveOn(enrollment, slotDate)

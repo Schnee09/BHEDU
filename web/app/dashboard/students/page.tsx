@@ -129,6 +129,14 @@ function StudentsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'add') {
+      setShowAddModal(true);
+    }
+  }, []);
+
   // Pagination
   const pagination = usePagination({ initialPage: 1, initialLimit: 50 });
 

@@ -68,9 +68,10 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
     if (isOwner) return { main: 'Cổng quản lý', sub: 'CHỦ TRUNG TÂM' };
     if (isStaff) return { main: 'Cổng nội bộ', sub: 'NHÂN SỰ' };
     if (isTeacher) return { main: 'Cổng công cụ', sub: 'GIÁO VIÊN' };
+    if (profile?.role === 'tutor') return { main: 'Cổng Gia sư', sub: 'HỌC KÈM' };
     if (isParent) return { main: 'Cổng kết nối', sub: 'PHỤ HUYNH' };
     return { main: 'Cổng học tập', sub: 'HỌC SINH' };
-  }, [isAdmin, isOwner, isStaff, isTeacher, isParent]);
+  }, [isAdmin, isOwner, isStaff, isTeacher, isParent, profile?.role]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -163,7 +164,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
           sub: 'Đặt lịch và theo dõi kèm 1-1',
           category: 'Tương tác & Lịch dạy',
           icon: BookOpenIcon,
-          href: '/dashboard/tutoring/schedule',
+          href: '/dashboard/tutoring',
           show: can('tutoring.sessions.view'),
         },
 

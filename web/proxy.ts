@@ -37,8 +37,8 @@ const ROUTE_PERMISSIONS: { prefix: string; permission: PermissionCode }[] = [
   { prefix: '/dashboard/settings', permission: 'system.settings' },
   { prefix: '/dashboard/reports', permission: 'reports.view' },
 
-  // ── Master Timetable (Admin/Owner only) ──
-  { prefix: '/dashboard/timetable', permission: 'classes.manage' },
+  // ── Master Timetable (Admin/Owner/Staff) ──
+  { prefix: '/dashboard/timetable', permission: 'timetable.view_all' },
 
   // ── Users, Teachers & Tutors Management ──
   { prefix: '/dashboard/users', permission: 'users.view' },

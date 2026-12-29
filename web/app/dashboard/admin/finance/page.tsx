@@ -109,7 +109,7 @@ function FinanceDashboardContent() {
     '/api/admin/academic-years'
   );
   const { data: classesRes } = useFetch<{ success: boolean; data: ClassOption[] }>(
-    '/api/admin/classes?limit=100'
+    '/api/classes?limit=100'
   );
   const { data: paymentMethodsRes } = useFetch<{
     success: boolean;

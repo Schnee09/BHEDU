@@ -64,7 +64,21 @@ export async function canAccessStudent(
     .limit(1)
     .maybeSingle();
 
-  return !error && Boolean(data);
+  if (!error && Boolean(data)) {
+    return true;
+  }
+
+  // Also allow tutors/teachers assigned directly via active 1-on-1 timetable_slots
+  const { data: tutoringSlot, error: tutoringError } = await supabase
+    .from('timetable_slots')
+    .select('id')
+    .eq('student_id', studentId)
+    .eq('teacher_id', user.id)
+    .is('deleted_at', null)
+    .limit(1)
+    .maybeSingle();
+
+  return !tutoringError && Boolean(tutoringSlot);
 }
 
 export async function canAccessTimetableSlot(

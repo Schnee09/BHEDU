@@ -9,6 +9,7 @@ function createSupabaseResult(data: unknown, error: unknown = null) {
   const query: Record<string, jest.Mock> = {};
   query.select = jest.fn(() => query);
   query.eq = jest.fn(() => query);
+  query.is = jest.fn(() => query);
   query.limit = jest.fn(() => query);
   query.maybeSingle = jest.fn().mockResolvedValue({ data, error });
 
@@ -105,6 +106,41 @@ describe('canAccessStudent', () => {
     await expect(
       canAccessStudent(client, { id: 'teacher-2', role: 'teacher' }, 'student-1')
     ).resolves.toBe(false);
+  });
+
+  it('allows a tutor assigned via an active 1-on-1 timetable slot', async () => {
+    const enrollmentQuery: Record<string, jest.Mock> = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      limit: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    enrollmentQuery.select.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.eq.mockReturnValue(enrollmentQuery);
+    enrollmentQuery.limit.mockReturnValue(enrollmentQuery);
+
+    const slotQuery: Record<string, jest.Mock> = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      is: jest.fn(),
+      limit: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: { id: 'slot-1' }, error: null }),
+    };
+    slotQuery.select.mockReturnValue(slotQuery);
+    slotQuery.eq.mockReturnValue(slotQuery);
+    slotQuery.is.mockReturnValue(slotQuery);
+    slotQuery.limit.mockReturnValue(slotQuery);
+
+    const client = {
+      from: jest.fn((table: string) => (table === 'timetable_slots' ? slotQuery : enrollmentQuery)),
+    } as any;
+
+    await expect(
+      canAccessStudent(client, { id: 'tutor-1', role: 'tutor' }, 'student-9')
+    ).resolves.toBe(true);
+    expect(slotQuery.eq).toHaveBeenNthCalledWith(1, 'student_id', 'student-9');
+    expect(slotQuery.eq).toHaveBeenNthCalledWith(2, 'teacher_id', 'tutor-1');
+    expect(slotQuery.is).toHaveBeenCalledWith('deleted_at', null);
   });
 
   it('allows an assigned custom operational role to access a student', async () => {

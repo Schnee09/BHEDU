@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useFetch } from '@/hooks/useFetch';
 import ChildSwitcher from '@/components/dashboard/widgets/ChildSwitcher';
 import { StatCard } from '@/components/ui/Card';
@@ -19,8 +20,15 @@ export default function ParentAttendancePage() {
 
   const links = getApprovedParentLinks(linksData);
 
+  const searchParams = useSearchParams();
+  const requestedChildId = searchParams.get('child_id') || '';
   const [selectedChildId, setSelectedChildId] = useState<string>('');
-  const activeChildId = selectedChildId || links[0]?.student_id || '';
+  const preferredChildId =
+    selectedChildId ||
+    (requestedChildId && links.some((l) => l.student_id === requestedChildId)
+      ? requestedChildId
+      : '');
+  const activeChildId = preferredChildId || links[0]?.student_id || '';
 
   // Fetch full attendance history
   const { data: attendanceData, loading: attendanceLoading } = useFetch<any>(

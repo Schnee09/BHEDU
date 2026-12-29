@@ -128,17 +128,26 @@ export async function PATCH(request: Request) {
     const { full_name, first_name, last_name, phone, address, date_of_birth, personal_email } =
       parsed.data;
 
-    // 3. Build safe payload — never touch id, role, email, user_id directly
+    // 3. Build safe partial payload — only update explicitly provided fields
+    const rawBody = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
     const updatePayload: Record<string, unknown> = {
       full_name,
-      first_name: first_name || null,
-      last_name: last_name || null,
-      phone: phone || null,
-      address: address || null,
-      date_of_birth: date_of_birth || null,
-      personal_email: personal_email || null,
       updated_at: new Date().toISOString(),
     };
+
+    const optionalFields: Array<[string, string | null | undefined]> = [
+      ['first_name', first_name],
+      ['last_name', last_name],
+      ['phone', phone],
+      ['address', address],
+      ['date_of_birth', date_of_birth],
+      ['personal_email', personal_email],
+    ];
+    for (const [key, value] of optionalFields) {
+      if (Object.prototype.hasOwnProperty.call(rawBody, key)) {
+        updatePayload[key] = value || null;
+      }
+    }
 
     // 4. Use service client to bypass RLS for the write
     const serviceSupabase = createServiceClient();

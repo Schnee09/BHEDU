@@ -123,10 +123,10 @@ export default function MobileBottomNav() {
           name: 'Hồ sơ con',
           href: '/dashboard/parent',
           icon: GraduationCap,
-          badge: badgeCounts.pendingParentLinks || 0,
+          badge: 0,
         },
         { name: 'Lịch học', href: '/dashboard/calendar', icon: CalendarCheck, badge: 0 },
-        { name: 'Điểm số', href: '/dashboard/grades', icon: ClipboardList, badge: 0 }
+        { name: 'Điểm số', href: '/dashboard/parent/grades', icon: ClipboardList, badge: 0 }
       );
     } else if (role === 'student') {
       items.push(
@@ -221,7 +221,7 @@ export default function MobileBottomNav() {
         icon: UserPlus,
         desc: 'Tra cứu nhanh hồ sơ & học phí',
         badge: 0,
-        permission: 'students.view',
+        permission: 'finance.view',
       },
       {
         name: 'Đăng ký lớp',
@@ -229,7 +229,7 @@ export default function MobileBottomNav() {
         icon: ClipboardList,
         desc: 'Xếp lớp, chuyển lớp, nghỉ học',
         badge: 0,
-        permission: 'classes.manage',
+        permission: 'enrollments.view',
       },
       ...(role === 'teacher' || role === 'tutor'
         ? [
@@ -255,7 +255,7 @@ export default function MobileBottomNav() {
         icon: CalendarCheck,
         desc: 'Xem lịch tuần & phòng học',
         badge: 0,
-        permission: 'timetable.view',
+        permission: 'timetable.view_all',
       },
       {
         name: 'Báo cáo & Điểm',

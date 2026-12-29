@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { usePermissions } from '@/hooks/usePermissions';
+import type { PermissionCode } from '@/lib/auth/core';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import {
@@ -32,6 +34,7 @@ interface SearchItem {
   sub?: string;
   href: string;
   icon?: any;
+  permission?: PermissionCode;
 }
 
 export function SearchModal({ isOpen, onClose }: SearchModalProps) {
@@ -43,6 +46,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 function SearchModalContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  const { can } = usePermissions();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [dbSearchState, setDbSearchState] = useState<{ query: string; items: SearchItem[] }>({
@@ -56,8 +60,8 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
   const selectedRef = useRef<HTMLButtonElement>(null);
 
   // Full Feature Directory (20+ features mapped to routes)
-  const appFeatures: SearchItem[] = useMemo(
-    () => [
+  const appFeatures: SearchItem[] = useMemo(() => {
+    const items: SearchItem[] = [
       // Học vụ & Đào tạo
       {
         type: 'feature',
@@ -66,6 +70,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Quản lý danh sách lớp, phòng học & môn',
         href: routes.classes.list(),
         icon: AcademicCapIcon,
+        permission: 'classes.view',
       },
       {
         type: 'feature',
@@ -74,6 +79,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Danh sách hồ sơ và mã học sinh',
         href: routes.students.list(),
         icon: UserGroupIcon,
+        permission: 'students.view',
       },
       {
         type: 'feature',
@@ -82,14 +88,16 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Lịch học theo tuần và phòng học',
         href: routes.timetable.manage(),
         icon: ClockIcon,
+        permission: 'timetable.view_all',
       },
       {
         type: 'feature',
         category: 'Học vụ & Đào tạo',
         name: 'Lịch học kèm',
         sub: 'Quản lý buổi học kèm và gia sư',
-        href: '/dashboard/tutoring/schedule',
+        href: '/dashboard/tutoring',
         icon: BookOpenIcon,
+        permission: 'tutoring.sessions.view',
       },
       {
         type: 'feature',
@@ -98,6 +106,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Tải dữ liệu học sinh từ Excel',
         href: routes.students.import(),
         icon: UserGroupIcon,
+        permission: 'students.import',
       },
 
       // Điểm danh & Điểm số
@@ -108,6 +117,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Nhật ký chuyên cần hàng ngày',
         href: routes.attendance.list(),
         icon: ClipboardDocumentCheckIcon,
+        permission: 'attendance.view',
       },
       {
         type: 'feature',
@@ -116,6 +126,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Sổ điểm, điểm thi và kiểm tra',
         href: routes.grades.entry(),
         icon: AcademicCapIcon,
+        permission: 'grades.entry',
       },
       {
         type: 'feature',
@@ -124,6 +135,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Thống kê kết quả và học lực',
         href: routes.grades.analytics(),
         icon: SparklesIcon,
+        permission: 'grades.analytics',
       },
 
       // Tài chính
@@ -132,8 +144,9 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         category: 'Tài chính',
         name: 'Thu học phí',
         sub: 'Hóa đơn, thanh toán và công nợ',
-        href: '/dashboard/finance',
+        href: '/dashboard/admin/finance',
         icon: BanknotesIcon,
+        permission: 'finance.view',
       },
 
       // Nhân sự & Người dùng
@@ -142,8 +155,9 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         category: 'Nhân sự',
         name: 'Quản lý Giáo viên & Gia sư',
         sub: 'Danh sách đội ngũ nhân sự',
-        href: '/dashboard/admin/teachers',
+        href: '/dashboard/teachers',
         icon: UserGroupIcon,
+        permission: 'users.view',
       },
       {
         type: 'feature',
@@ -152,6 +166,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Tạo mã mời phụ huynh và giáo viên',
         href: '/dashboard/admin/invitations',
         icon: UserGroupIcon,
+        permission: 'users.invite',
       },
 
       // Cấu hình Học vụ
@@ -162,6 +177,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Thiết lập niên khóa và giai đoạn',
         href: '/dashboard/admin/academic-years',
         icon: AcademicCapIcon,
+        permission: 'classes.manage',
       },
       {
         type: 'feature',
@@ -170,6 +186,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Quy chuẩn tính điểm trung bình và xếp loại',
         href: '/dashboard/admin/grading-scales',
         icon: SparklesIcon,
+        permission: 'classes.manage',
       },
       {
         type: 'feature',
@@ -178,6 +195,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Đăng tin tức và thông báo',
         href: '/dashboard/admin/announcements',
         icon: SparklesIcon,
+        permission: 'announcements.manage',
       },
 
       // Quản trị Hệ thống
@@ -188,6 +206,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Thông tin trung tâm, logo, quy định',
         href: '/dashboard/settings',
         icon: Cog6ToothIcon,
+        permission: 'system.settings',
       },
       {
         type: 'feature',
@@ -196,6 +215,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Ma trận quyền và Custom Roles',
         href: '/dashboard/admin/permissions',
         icon: ShieldCheckIcon,
+        permission: 'permissions.manage',
       },
       {
         type: 'feature',
@@ -204,6 +224,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Tình trạng kết nối DB và RAM',
         href: '/dashboard/admin/health',
         icon: SparklesIcon,
+        permission: 'system.settings',
       },
       {
         type: 'feature',
@@ -212,6 +233,7 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         sub: 'Tải bản backup và xuất phân hệ',
         href: '/dashboard/admin/backup',
         icon: ShieldCheckIcon,
+        permission: 'system.settings',
       },
       {
         type: 'feature',
@@ -221,9 +243,9 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
         href: routes.profile(),
         icon: UserGroupIcon,
       },
-    ],
-    []
-  );
+    ];
+    return items.filter((item) => !item.permission || can(item.permission));
+  }, [can]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -291,8 +313,8 @@ function SearchModalContent({ onClose }: { onClose: () => void }) {
             p.role === 'student'
               ? `/dashboard/students/${p.id}`
               : p.role === 'teacher' || p.role === 'tutor'
-                ? `/dashboard/admin/teachers`
-                : `/dashboard/admin/users`;
+                ? `/dashboard/teachers`
+                : `/dashboard/users`;
 
           dbResults.push({
             type: p.role === 'student' ? 'student' : 'teacher',
