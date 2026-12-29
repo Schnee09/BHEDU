@@ -6,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/services/web_api_client.dart';
 import '../../data/models/class_model.dart';
 import '../../data/repositories/classes_repository.dart';
+import '../../shared/providers/auth_provider.dart';
 import '../attendance/attendance_screen.dart';
 import '../grades/grades_screen.dart';
 
@@ -86,7 +87,23 @@ final staffWeeklyAttendanceProvider = FutureProvider<List<WeeklyAttendancePoint>
 /// Center/Teacher attendance aggregates via GET /api/reports/attendance
 final staffAttendanceSummaryProvider = FutureProvider<Map<String, int>>((ref) async {
   final repo = ref.watch(attendanceRepositoryProvider);
-  final json = await repo.getAttendanceReport();
+  final profile = ref.watch(authNotifierProvider).value;
+  final role = profile?.role;
+  final isCenterWide = role == UserRole.superAdmin ||
+      role == UserRole.owner ||
+      role == UserRole.admin;
+
+  String? classId;
+  if (!isCenterWide) {
+    final selected = ref.watch(selectedReportClassIdProvider);
+    final classes = await ref.watch(reportClassesProvider.future);
+    classId = selected ?? (classes.isNotEmpty ? classes.first.id : null);
+    if (classId == null) {
+      return {'present': 0, 'absent': 0, 'late': 0, 'excused': 0};
+    }
+  }
+
+  final json = await repo.getAttendanceReport(classId: classId);
   final agg = json['aggregates'] is Map
       ? json['aggregates'] as Map
       : (json['data'] is Map && (json['data'] as Map)['aggregates'] is Map

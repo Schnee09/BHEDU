@@ -1,4 +1,4 @@
-/// Activity Log Model for audit_log table
+/// Activity Log Model for audit_log table & Web /api/admin/audit-logs
 library;
 
 import 'package:equatable/equatable.dart';
@@ -6,10 +6,11 @@ import 'package:equatable/equatable.dart';
 /// Represents an activity/audit log entry
 class ActivityModel extends Equatable {
   final String id;
-  final String action;        // create, update, delete
-  final String resourceType;  // student, class, grade, attendance
+  final String action; // create, update, delete, info, warning, error
+  final String resourceType; // student, class, grade, attendance
   final String? resourceId;
   final String? userEmail;
+  final String? message;
   final Map<String, dynamic>? newData;
   final DateTime createdAt;
 
@@ -19,20 +20,28 @@ class ActivityModel extends Equatable {
     required this.resourceType,
     this.resourceId,
     this.userEmail,
+    this.message,
     this.newData,
     required this.createdAt,
   });
 
-  /// Create from Supabase JSON
+  /// Safely parses both Web /api/admin/audit-logs ({id, type, message, user, timestamp})
+  /// and raw DB rows ({id, action, resource_type, user_email, created_at}).
   factory ActivityModel.fromJson(Map<String, dynamic> json) {
+    final rawTime =
+        (json['created_at'] ?? json['timestamp'] ?? '').toString().trim();
     return ActivityModel(
-      id: json['id'] as String,
-      action: json['action'] as String? ?? 'unknown',
-      resourceType: json['resource_type'] as String? ?? 'unknown',
+      id: (json['id'] ?? '').toString(),
+      action: (json['action'] ?? json['type'] ?? 'update').toString(),
+      resourceType: (json['resource_type'] ?? json['category'] ?? 'system')
+          .toString(),
       resourceId: json['resource_id'] as String?,
-      userEmail: json['user_email'] as String?,
-      newData: json['new_data'] as Map<String, dynamic>?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      userEmail: (json['user_email'] ?? json['user']) as String?,
+      message: json['message'] as String?,
+      newData: json['new_data'] is Map<String, dynamic>
+          ? json['new_data'] as Map<String, dynamic>
+          : null,
+      createdAt: DateTime.tryParse(rawTime) ?? DateTime.now(),
     );
   }
 
@@ -71,5 +80,13 @@ class ActivityModel extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, action, resourceType, resourceId, userEmail, createdAt];
+  List<Object?> get props => [
+    id,
+    action,
+    resourceType,
+    resourceId,
+    userEmail,
+    message,
+    createdAt,
+  ];
 }

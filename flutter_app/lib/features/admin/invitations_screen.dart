@@ -259,7 +259,7 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
                                               ? null
                                               : () {
                                                   Clipboard.setData(
-                                                    ClipboardData(text: 'https://bhedu.vercel.app/register?token=$token'),
+                                                    ClipboardData(text: 'https://bhedu.vercel.app/signup?token=$token'),
                                                   );
                                                   ScaffoldMessenger.of(context).showSnackBar(
                                                     const SnackBar(content: Text('Đã sao chép đường dẫn lời mời!')),

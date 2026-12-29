@@ -85,10 +85,20 @@ class CacheService {
     return _prefs!.remove(key);
   }
 
-  /// Clear all cache
+  /// Clear only app cache keys (preserves Supabase session & user preferences)
   static Future<bool> clearAll() async {
     if (_prefs == null) return false;
-    return _prefs!.clear();
+    final keysToRemove = _prefs!
+        .getKeys()
+        .where((key) => key.startsWith('cache_'))
+        .toList();
+    var ok = true;
+    for (final key in keysToRemove) {
+      final removed = await _prefs!.remove(key);
+      if (!removed) ok = false;
+    }
+    _lastFetchWasOffline = false;
+    return ok;
   }
 
   /// Get last sync time

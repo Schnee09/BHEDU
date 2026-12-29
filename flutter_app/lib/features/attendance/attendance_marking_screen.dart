@@ -166,7 +166,7 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
             (e) => {
               'student_id': e.student.id,
               'status': e.status.value,
-              if (e.notes.trim().isNotEmpty) 'remarks': e.notes.trim(),
+              if (e.notes.trim().isNotEmpty) 'notes': e.notes.trim(),
             },
           )
           .toList();

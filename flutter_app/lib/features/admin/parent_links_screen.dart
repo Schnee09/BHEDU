@@ -50,20 +50,73 @@ class _ParentLinksScreenState extends ConsumerState<ParentLinksScreen> {
   }
 
   Future<void> _updateLink(String id, String status) async {
+    String? notes;
+    if (status == 'rejected') {
+      final reasonCtrl = TextEditingController();
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Lý do từ chối'),
+          content: TextField(
+            controller: reasonCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Nhập lý do từ chối (tối thiểu 3 ký tự)',
+              hintText: 'VD: Sai số điện thoại xác minh',
+            ),
+            maxLines: 2,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Từ chối'),
+            ),
+          ],
+        ),
+      );
+      final trimmed = reasonCtrl.text.trim();
+      reasonCtrl.dispose();
+      if (confirmed != true) return;
+      if (trimmed.length < 3) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Vui lòng nhập lý do từ chối tối thiểu 3 ký tự'),
+            ),
+          );
+        }
+        return;
+      }
+      notes = trimmed;
+    }
+
     try {
       await ref.read(webApiClientProvider).patchJson(
-        '/api/admin/parent-links/$id',
-        body: {'status': status},
+        '/api/admin/parent-links',
+        body: {
+          'id': id,
+          'status': status,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(status == 'approved' ? 'Đã duyệt kết nối!' : 'Đã từ chối kết nối')),
+          SnackBar(
+            content: Text(
+              status == 'approved' ? 'Đã duyệt kết nối!' : 'Đã từ chối kết nối',
+            ),
+          ),
         );
         await _loadLinks();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
       }
     }
   }

@@ -322,48 +322,7 @@ class _ProfileActionsCard extends ConsumerWidget {
   }
 
   Future<void> _showSupportDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final type = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hỗ trợ & Góp ý'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Vui lòng mô tả vấn đề hoặc góp ý của bạn:'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'Nhập nội dung tại đây...',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Gửi'),
-          ),
-        ],
-      ),
-    );
-
-    if (type != null && type.trim().isNotEmpty) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Cảm ơn bạn đã đóng góp! Yêu cầu của bạn đã được gửi đến quản trị viên.'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      }
-    }
+    context.push('/help');
   }
 
   Future<void> _showEditProfileDialog(BuildContext context, WidgetRef ref) async {

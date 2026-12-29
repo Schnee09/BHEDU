@@ -7,6 +7,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../../data/models/class_model.dart';
+import '../../data/repositories/classes_repository.dart';
+import '../../data/repositories/students_repository.dart';
 import '../../shared/providers/auth_provider.dart';
 import 'attendance_screen.dart';
 
@@ -26,6 +29,53 @@ class _QRScannerScreenState extends ConsumerState<QRScannerScreen> {
   String? _resultMessage;
   bool? _isSuccess;
 
+  String? _selectedClassId;
+  List<ClassModel> _classes = const [];
+  bool _loadingClasses = false;
+  final Map<String, String> _studentNameCache = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedClassId = widget.classId;
+    if (_selectedClassId == null || _selectedClassId!.isEmpty) {
+      _loadClasses();
+    } else {
+      _preloadStudentNames(_selectedClassId!);
+    }
+  }
+
+  Future<void> _loadClasses() async {
+    setState(() => _loadingClasses = true);
+    try {
+      final list = await ClassesRepository().getClasses();
+      if (!mounted) return;
+      setState(() {
+        _classes = list;
+        _selectedClassId = list.isNotEmpty ? list.first.id : null;
+        _loadingClasses = false;
+      });
+      if (_selectedClassId != null) {
+        await _preloadStudentNames(_selectedClassId!);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingClasses = false);
+    }
+  }
+
+  Future<void> _preloadStudentNames(String classId) async {
+    try {
+      final students = await StudentsRepository().getStudentsInClass(classId);
+      if (!mounted) return;
+      for (final s in students) {
+        _studentNameCache[s.id] = s.fullName;
+        if (s.studentCode != null && s.studentCode!.isNotEmpty) {
+          _studentNameCache[s.studentCode!] = s.fullName;
+        }
+      }
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -43,30 +93,33 @@ class _QRScannerScreenState extends ConsumerState<QRScannerScreen> {
     try {
       final repo = ref.read(attendanceRepositoryProvider);
       final profile = ref.read(authNotifierProvider).value;
-      
-      if (widget.classId == null) {
+      final activeClassId = _selectedClassId;
+
+      if (activeClassId == null || activeClassId.isEmpty) {
         throw 'Vui lòng chọn lớp học trước khi quét QR';
       }
 
       // code is expected to be student_id
       await repo.markAttendance(
         studentId: code,
-        classId: widget.classId!,
+        classId: activeClassId,
         date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
         status: AttendanceStatus.present.value, // Default to present for QR scan
         isQrCheckIn: true,
         markedBy: profile?.id,
       );
 
+      final displayName = _studentNameCache[code] ?? code;
+
       setState(() {
-        _resultMessage = 'Điểm danh thành công học sinh: $code';
+        _resultMessage = 'Điểm danh thành công: $displayName';
         _isSuccess = true;
       });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Đã điểm danh: $code'),
+            content: Text('Đã điểm danh: $displayName'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -129,6 +182,35 @@ class _QRScannerScreenState extends ConsumerState<QRScannerScreen> {
       ),
       body: Column(
         children: [
+          if (widget.classId == null || widget.classId!.isEmpty)
+            Container(
+              color: context.surfaceCard,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: _loadingClasses
+                  ? const LinearProgressIndicator()
+                  : DropdownButtonFormField<String>(
+                      initialValue: _selectedClassId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Chọn lớp điểm danh QR',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _classes
+                          .map(
+                            (c) => DropdownMenuItem<String>(
+                              value: c.id,
+                              child: Text(c.name, overflow: TextOverflow.ellipsis),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val == null) return;
+                        setState(() => _selectedClassId = val);
+                        _preloadStudentNames(val);
+                      },
+                    ),
+            ),
           // Scanner view
           Expanded(
             flex: 3,

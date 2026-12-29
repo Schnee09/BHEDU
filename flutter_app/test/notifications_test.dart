@@ -1,10 +1,13 @@
 import 'package:bh_edu/core/services/app_update_service.dart';
+import 'package:bh_edu/core/services/cache_service.dart';
 import 'package:bh_edu/core/services/notification_service.dart';
 import 'package:bh_edu/core/services/push_registration_service.dart';
+import 'package:bh_edu/data/models/activity_model.dart';
 import 'package:bh_edu/data/models/notification_model.dart';
 import 'package:bh_edu/data/repositories/notification_repository.dart';
 import 'package:bh_edu/features/notifications/notifications_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeNotificationRepository extends NotificationRepository {
   List<NotificationModel> items;
@@ -197,5 +200,36 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('ActivityModel.fromJson parses Web /api/admin/audit-logs format safely', () {
+    final model = ActivityModel.fromJson({
+      'id': 'act-1',
+      'type': 'info',
+      'message': 'Đã tạo lớp Toán 9A',
+      'user': 'Admin',
+      'timestamp': '2026-12-29T10:00:00Z',
+    });
+
+    expect(model.id, 'act-1');
+    expect(model.action, 'info');
+    expect(model.message, 'Đã tạo lớp Toán 9A');
+    expect(model.userEmail, 'Admin');
+  });
+
+  test('CacheService.clearAll removes cache_ keys without wiping session prefs', () async {
+    SharedPreferences.setMockInitialValues({
+      'cache_classes': '[]',
+      'cache_user_profile': '{}',
+      'supabase_persist_session_key': 'keep-me',
+      'push_notifications_enabled': true,
+    });
+    await CacheService.init();
+    await CacheService.clearAll();
+
+    expect(CacheService.prefs.getString('cache_classes'), isNull);
+    expect(CacheService.prefs.getString('cache_user_profile'), isNull);
+    expect(CacheService.prefs.getString('supabase_persist_session_key'), 'keep-me');
+    expect(CacheService.prefs.getBool('push_notifications_enabled'), isTrue);
   });
 }

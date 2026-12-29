@@ -87,11 +87,12 @@ class _UsersManagementScreenState extends ConsumerState<UsersManagementScreen> {
       ),
     );
 
-    if (confirmed != true || !mounted) return;
     final newPwd = pwdCtrl.text.trim();
-    if (newPwd.length < 6) {
+    pwdCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+    if (newPwd.length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mật khẩu tạm phải có ít nhất 6 ký tự')),
+        const SnackBar(content: Text('Mật khẩu tạm phải có ít nhất 8 ký tự')),
       );
       return;
     }
@@ -99,7 +100,7 @@ class _UsersManagementScreenState extends ConsumerState<UsersManagementScreen> {
     try {
       await ref.read(webApiClientProvider).postJson(
         '/api/admin/users/$userId/reset-password',
-        body: {'password': newPwd, 'sendEmail': false},
+        body: {'new_password': newPwd, 'send_email': false},
       );
       if (mounted) {
         Clipboard.setData(ClipboardData(text: newPwd));

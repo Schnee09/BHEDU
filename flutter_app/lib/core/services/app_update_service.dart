@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String kCurrentAppVersion = '1.4.0';
+const String kCurrentAppVersion = '1.4.1';
 const String kGithubReleasesApiUrl =
     'https://api.github.com/repos/Schnee09/BHEDU/releases/latest';
 const String kLatestApkDownloadUrl =

@@ -131,6 +131,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<ProfileModel?>> {
     } catch (_) {
       // Force logout on UI even if api fails
     } finally {
+      await CacheService.clearAll();
       await _clearCachedProfile();
       state = const AsyncValue.data(null);
     }

@@ -172,28 +172,36 @@ class _ActivityItem extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                RichText(
-                  text: TextSpan(
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: context.textPrimary,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: activity.userEmail ?? 'Hệ thống',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                (activity.message != null && activity.message!.trim().isNotEmpty)
+                    ? Text(
+                        activity.message!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.textPrimary,
+                        ),
+                      )
+                    : RichText(
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: context.textPrimary,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: activity.userEmail ?? 'Hệ thống',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            TextSpan(
+                              text: ' ${activity.actionLabel} ',
+                              style: TextStyle(color: context.textSecondary),
+                            ),
+                            TextSpan(
+                              text: activity.resourceLabel,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
                       ),
-                      TextSpan(
-                        text: ' ${activity.actionLabel} ',
-                        style: TextStyle(color: context.textSecondary),
-                      ),
-                      TextSpan(
-                        text: activity.resourceLabel,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 4),
                 Row(
                   children: [

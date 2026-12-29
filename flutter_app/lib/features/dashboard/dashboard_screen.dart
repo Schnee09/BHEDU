@@ -25,7 +25,8 @@ import 'widgets/activity_feed.dart';
 final dashboardRepoProvider = Provider((ref) => DashboardRepository());
 final dashboardStatsProvider = FutureProvider((ref) async {
   final repo = ref.watch(dashboardRepoProvider);
-  return repo.getStats();
+  final role = ref.watch(authNotifierProvider).value?.role;
+  return repo.getStats(role: role);
 });
 
 class DashboardScreen extends ConsumerWidget {
@@ -136,23 +137,22 @@ class DashboardScreen extends ConsumerWidget {
                     
                     const SizedBox(height: 24),
 
-                    // Summary Section
-                    SectionHeader(
-                      title: 'Tổng quan',
-                    ).animate().fadeIn(delay: 200.ms),
-                    _SummaryCards(role: profile?.role ?? UserRole.student),
-                    
-                    const SizedBox(height: 24),
+                    // Summary Section (Parents already see dedicated "Con của tôi" hub)
+                    if (profile?.isParent != true) ...[
+                      SectionHeader(
+                        title: 'Tổng quan',
+                      ).animate().fadeIn(delay: 200.ms),
+                      _SummaryCards(role: profile?.role ?? UserRole.student),
+                    ],
 
-                    // Activity Feed Section
-                    SectionHeader(
-                      title: 'Hoạt động gần đây',
-                    ).animate().fadeIn(delay: 300.ms),
-                    const SizedBox(height: 8),
-                    const ActivityFeed()
-                        .animate(delay: 350.ms)
-                        .fadeIn()
-                        .slideY(begin: 0.1, end: 0),
+                    // Activity Feed Section (Management only — /api/admin/audit-logs)
+                    if (profile?.isManagement == true) ...[
+                      const SizedBox(height: 24),
+                      const ActivityFeed()
+                          .animate(delay: 350.ms)
+                          .fadeIn()
+                          .slideY(begin: 0.1, end: 0),
+                    ],
                   ],
                 ),
               ),
@@ -530,7 +530,7 @@ class _SummaryCards extends ConsumerWidget {
                 child: _StatCard(
                   title: 'Hôm nay',
                   value: '${stats.todayLessons}',
-                  subtitle: 'Tiết học',
+                  subtitle: role.isManagement ? 'Điểm danh' : 'Ca học',
                   icon: Icons.school,
                   color: AppColors.info,
                   delay: 200,

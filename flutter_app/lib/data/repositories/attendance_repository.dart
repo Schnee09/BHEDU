@@ -127,7 +127,7 @@ class AttendanceRepository {
         {
           'student_id': studentId,
           'status': status,
-          if (notes != null && notes.isNotEmpty) 'remarks': notes,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
         },
       ],
     );

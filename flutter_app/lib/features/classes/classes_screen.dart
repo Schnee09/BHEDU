@@ -119,9 +119,8 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
           ),
         ],
       ),
-      floatingActionButton: isTeacher
-          ? null
-          : FloatingActionButton.extended(
+      floatingActionButton: profile?.isManagement == true
+          ? FloatingActionButton.extended(
               onPressed: () async {
                 final result = await showDialog<bool>(
                   context: context,
@@ -133,7 +132,8 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
               },
               icon: const Icon(Icons.add),
               label: const Text('Tạo lớp'),
-            ),
+            )
+          : null,
     );
   }
 }

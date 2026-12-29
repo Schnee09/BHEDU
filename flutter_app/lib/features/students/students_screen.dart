@@ -10,6 +10,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/services/cache_service.dart';
 import '../../data/models/profile_model.dart';
 import '../../data/repositories/students_repository.dart';
+import '../../shared/providers/auth_provider.dart';
 
 /// Students repository provider
 final studentsRepositoryProvider = Provider<StudentsRepository>((ref) {
@@ -202,11 +203,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddStudentDialog,
-        icon: const Icon(Icons.person_add),
-        label: const Text('Thêm học sinh'),
-      ),
+      floatingActionButton:
+          ref.watch(authNotifierProvider).value?.isManagement == true
+          ? FloatingActionButton.extended(
+              onPressed: _showAddStudentDialog,
+              icon: const Icon(Icons.person_add),
+              label: const Text('Thêm học sinh'),
+            )
+          : null,
     );
   }
 }
@@ -261,7 +265,11 @@ class _AddStudentDialogState extends ConsumerState<_AddStudentDialog> {
       final res = await repo.createStudentViaApi(
         fullName: fullName,
         email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
         phone: _phoneController.text.trim(),
+        dateOfBirth: _dateOfBirth != null
+            ? '${_dateOfBirth!.year.toString().padLeft(4, '0')}-${_dateOfBirth!.month.toString().padLeft(2, '0')}-${_dateOfBirth!.day.toString().padLeft(2, '0')}'
+            : null,
       );
       final data = res['data'] is Map<String, dynamic> ? res['data'] as Map<String, dynamic> : res;
       final code = (data['student_code'] ?? res['student_code']) as String?;

@@ -33,22 +33,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     setState(() => _isLoading = true);
 
-    await ref.read(authNotifierProvider.notifier).login(
-      _emailController.text.trim(),
-      _passwordController.text,
-    );
-
-    if (mounted) {
-      setState(() => _isLoading = false);
-      
-      final authState = ref.read(authNotifierProvider);
-      if (authState.hasError) {
+    try {
+      await ref.read(authNotifierProvider.notifier).login(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
+    } catch (e) {
+      if (mounted) {
+        final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authState.error.toString()),
+            content: Text(msg.isNotEmpty ? msg : 'Đăng nhập thất bại. Vui lòng thử lại.'),
             backgroundColor: AppColors.error,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
     }
   }

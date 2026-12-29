@@ -13,6 +13,8 @@ import '../../data/models/grade_model.dart';
 import '../../data/repositories/students_repository.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/grades_repository.dart';
+import '../../shared/providers/auth_provider.dart';
+import 'students_screen.dart';
 
 /// Repositories providers
 final studentsRepoProvider = Provider((ref) => StudentsRepository());
@@ -207,16 +209,18 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
                   context.push('/students/${student.id}/monthly-report'),
               tooltip: 'Phiếu liên lạc tháng',
             ),
-            IconButton(
-              icon: const Icon(Icons.edit, color: Colors.white),
-              onPressed: () => _showEditDialog(student),
-              tooltip: 'Chỉnh sửa hồ sơ',
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.white),
-              onPressed: () => _deleteStudent(student),
-              tooltip: 'Xóa học sinh',
-            ),
+            if (ref.watch(authNotifierProvider).value?.isManagement == true) ...[
+              IconButton(
+                icon: const Icon(Icons.edit, color: Colors.white),
+                onPressed: () => _showEditDialog(student),
+                tooltip: 'Chỉnh sửa hồ sơ',
+              ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.white),
+                onPressed: () => _deleteStudent(student),
+                tooltip: 'Xóa học sinh',
+              ),
+            ],
           ],
         ),
         SliverPersistentHeader(
@@ -296,7 +300,8 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen>
       try {
         final repo = ref.read(studentsRepoProvider);
         await repo.deleteStudent(student.id);
-        
+        ref.invalidate(filteredStudentsProvider);
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(

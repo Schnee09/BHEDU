@@ -11,15 +11,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../config/theme.dart';
 import '../../core/providers/customization_provider.dart';
 import '../../core/services/app_update_service.dart';
-import '../../core/services/biometric_service.dart';
 import '../../core/services/cache_service.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/services/push_registration_service.dart';
 import '../../core/services/web_api_client.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
-
-/// Language provider
-final languageProvider = StateProvider<String>((ref) => 'vi');
+import '../classes/classes_screen.dart';
+import '../dashboard/dashboard_screen.dart';
+import '../timetable/timetable_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -29,35 +29,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  bool _biometricAvailable = false;
-  bool _biometricEnabled = false;
-  String _biometricName = 'Sinh trắc học';
-
-  @override
-  void initState() {
-    super.initState();
-    _checkBiometric();
-  }
-
-  Future<void> _checkBiometric() async {
-    final service = ref.read(biometricServiceProvider);
-    final available = await service.isBiometricAvailable();
-    final enabled = await service.isBiometricLoginEnabled();
-    final types = await service.getAvailableBiometrics();
-
-    if (mounted) {
-      setState(() {
-        _biometricAvailable = available;
-        _biometricEnabled = enabled;
-        _biometricName = service.getBiometricName(types);
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final customization = ref.watch(customizationProvider);
-    final language = ref.watch(languageProvider);
     final cacheStatus = ref.watch(cacheStatusProvider);
     final palette = customization.palette;
 
@@ -264,15 +238,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
 
-          // Language
-          _SettingsTile(
-            icon: Icons.language,
-            title: 'Ngôn ngữ',
-            subtitle: language == 'vi' ? 'Tiếng Việt' : 'English',
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showLanguageDialog(),
-          ),
-
           // Notifications section
           _SectionHeader(title: 'Thông báo'),
           Builder(
@@ -314,32 +279,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // Security section
           _SectionHeader(title: 'Bảo mật'),
-          if (_biometricAvailable)
-            _SettingsTile(
-              icon: Icons.fingerprint,
-              title: 'Đăng nhập bằng $_biometricName',
-              subtitle: _biometricEnabled ? 'Đã bật' : 'Đã tắt',
-              trailing: Switch(
-                value: _biometricEnabled,
-                onChanged: (value) async {
-                  final service = ref.read(biometricServiceProvider);
-
-                  if (value) {
-                    // Authenticate first before enabling
-                    final authenticated = await service.authenticate(
-                      reason: 'Xác thực để bật đăng nhập sinh trắc học',
-                    );
-                    if (authenticated) {
-                      await service.setBiometricLoginEnabled(true);
-                      setState(() => _biometricEnabled = true);
-                    }
-                  } else {
-                    await service.setBiometricLoginEnabled(false);
-                    setState(() => _biometricEnabled = false);
-                  }
-                },
-              ),
-            ),
           _SettingsTile(
             icon: Icons.lock_outline,
             title: 'Đổi mật khẩu',
@@ -355,10 +294,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: 'Lần cuối: ${cacheStatus.lastSyncText}',
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
+              ref.invalidate(dashboardStatsProvider);
+              ref.invalidate(classesListProvider);
+              ref.invalidate(timetableSlotsProvider);
+              await ref.read(notificationsProvider.notifier).refresh();
               await CacheService.updateLastSync();
+              ref.invalidate(cacheStatusProvider);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Đã đồng bộ dữ liệu')),
+                  const SnackBar(content: Text('Đã đồng bộ lại dữ liệu mới nhất')),
                 );
               }
             },
@@ -437,16 +381,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: 'Link tải cố định từ GitHub Releases',
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _checkAppUpdate(),
-          ),
-          _SettingsTile(
-            icon: Icons.description_outlined,
-            title: 'Điều khoản sử dụng',
-            trailing: const Icon(Icons.chevron_right),
-          ),
-          _SettingsTile(
-            icon: Icons.privacy_tip_outlined,
-            title: 'Chính sách bảo mật',
-            trailing: const Icon(Icons.chevron_right),
           ),
         ],
       ),
@@ -561,47 +495,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         SnackBar(content: Text('Gửi thử thông báo thất bại: $e')),
       );
     }
-  }
-
-  void _showLanguageDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Chọn ngôn ngữ'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Consumer(
-              builder: (context, ref, child) {
-                final currentLang = ref.watch(languageProvider);
-                return RadioGroup<String>(
-                  groupValue: currentLang,
-                  onChanged: (value) {
-                    if (value != null) {
-                      ref.read(languageProvider.notifier).state = value;
-                      Navigator.pop(context);
-                    }
-                  },
-                  child: const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RadioListTile<String>(
-                        title: Text('Tiếng Việt'),
-                        value: 'vi',
-                      ),
-                      RadioListTile<String>(
-                        title: Text('English'),
-                        value: 'en',
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   void _showClearCacheDialog() {

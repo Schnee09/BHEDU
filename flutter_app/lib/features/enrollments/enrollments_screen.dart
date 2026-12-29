@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../core/services/web_api_client.dart';
 import '../../core/ui/ui_components.dart';
@@ -86,12 +87,67 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
 
   Future<void> _updateStatus(Map<String, dynamic> enrollment, String nextStatus) async {
     final id = enrollment['id'] as String?;
+    final studentObj = enrollment['student'] as Map<String, dynamic>? ??
+        enrollment['profiles'] as Map<String, dynamic>?;
+    final studentId = (studentObj?['id'] ?? enrollment['student_id'] ?? '').toString();
     if (id == null) return;
+
     try {
-      await ref.read(webApiClientProvider).patchJson(
-        '/api/admin/enrollments/$id',
-        body: {'status': nextStatus},
-      );
+      if (nextStatus == 'enrolled') {
+        if (_selectedClassId == null || studentId.isEmpty) return;
+        await ClassesRepository().enrollStudent(
+          classId: _selectedClassId!,
+          studentId: studentId,
+        );
+      } else {
+        final reasonCtrl = TextEditingController();
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Xác nhận nghỉ học'),
+            content: TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Lý do nghỉ học (tối thiểu 3 ký tự)',
+                hintText: 'VD: Phụ huynh báo tạm dừng học',
+              ),
+              maxLines: 2,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Hủy'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Xác nhận'),
+              ),
+            ],
+          ),
+        );
+        final reason = reasonCtrl.text.trim();
+        reasonCtrl.dispose();
+        if (confirmed != true) return;
+        if (reason.length < 3) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Vui lòng nhập lý do tối thiểu 3 ký tự'),
+              ),
+            );
+          }
+          return;
+        }
+        await ref.read(webApiClientProvider).patchJson(
+          '/api/admin/enrollments/$id',
+          body: {
+            'action': 'end',
+            'end_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
+            'reason': reason,
+          },
+        );
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -108,7 +164,9 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi cập nhật: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi cập nhật: $e')),
+        );
       }
     }
   }
@@ -129,6 +187,7 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
     final searchCtrl = TextEditingController();
     List<ProfileModel> students = const [];
     bool loading = true;
+    bool didInit = false;
     String? err;
 
     final picked = await showDialog<ProfileModel>(
@@ -157,7 +216,8 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
             }
           }
 
-          if (loading && students.isEmpty && err == null) {
+          if (!didInit) {
+            didInit = true;
             Future.microtask(() => fetch(''));
           }
 
@@ -215,6 +275,7 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
       ),
     );
 
+    searchCtrl.dispose();
     if (picked == null) return;
     try {
       await ClassesRepository().enrollStudent(classId: classId, studentId: picked.id);

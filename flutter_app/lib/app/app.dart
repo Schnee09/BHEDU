@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../core/providers/customization_provider.dart';
@@ -146,6 +147,13 @@ class _BHEduAppState extends ConsumerState<BHEduApp>
       title: 'BH-EDU',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: _messengerKey,
+      locale: const Locale('vi'),
+      supportedLocales: const [Locale('vi'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       theme: dynamicLight,
       darkTheme: dynamicDark,
       themeMode: customization.themeMode,

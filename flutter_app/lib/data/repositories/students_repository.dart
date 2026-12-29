@@ -146,7 +146,9 @@ class StudentsRepository extends BaseRepository {
   Future<Map<String, dynamic>> createStudentViaApi({
     required String fullName,
     String? email,
+    String? password,
     String? phone,
+    String? dateOfBirth,
     String? gradeLevel,
     String? parentName,
     String? parentPhone,
@@ -162,7 +164,10 @@ class StudentsRepository extends BaseRepository {
         'first_name': firstName,
         'last_name': lastName,
         if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (password != null && password.trim().isNotEmpty) 'password': password.trim(),
         if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (dateOfBirth != null && dateOfBirth.trim().isNotEmpty)
+          'date_of_birth': dateOfBirth.trim(),
         if (gradeLevel != null && gradeLevel.trim().isNotEmpty) 'grade_level': gradeLevel.trim(),
         if (parentName != null && parentName.trim().isNotEmpty) 'parent_name': parentName.trim(),
         if (parentPhone != null && parentPhone.trim().isNotEmpty) 'parent_phone': parentPhone.trim(),

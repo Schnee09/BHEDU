@@ -180,11 +180,12 @@ class ClassDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Chi tiết lớp học'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.qr_code_scanner),
-            tooltip: 'Quét QR điểm danh',
-            onPressed: () => context.push('/qr-scanner?classId=$classId'),
-          ),
+          if (isManagement || (ref.watch(authNotifierProvider).value?.role.isTeaching == true))
+            IconButton(
+              icon: const Icon(Icons.qr_code_scanner),
+              tooltip: 'Quét QR điểm danh',
+              onPressed: () => context.push('/qr-scanner?classId=$classId'),
+            ),
           if (isManagement && bundleAsync.value != null)
             IconButton(
               icon: const Icon(Icons.edit_outlined),
@@ -216,30 +217,34 @@ class ClassDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _ClassHeader(classModel: cls, studentCount: students.length),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _QuickActionCard(
-                          icon: Icons.how_to_reg,
-                          label: 'Điểm danh',
-                          color: AppColors.success,
-                          onTap: () => context.push(
-                            '/attendance-marking?classId=${cls.id}&className=${Uri.encodeComponent(cls.name)}',
+                  if (isManagement ||
+                      ref.watch(authNotifierProvider).value?.role.isTeaching ==
+                          true) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _QuickActionCard(
+                            icon: Icons.how_to_reg,
+                            label: 'Điểm danh',
+                            color: AppColors.success,
+                            onTap: () => context.push(
+                              '/attendance-marking?classId=${cls.id}&className=${Uri.encodeComponent(cls.name)}',
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _QuickActionCard(
-                          icon: Icons.grade,
-                          label: 'Nhập điểm',
-                          color: AppColors.primary,
-                          onTap: () => context.push(_gradeEntryRoute(cls)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _QuickActionCard(
+                            icon: Icons.grade,
+                            label: 'Nhập điểm',
+                            color: AppColors.primary,
+                            onTap: () => context.push(_gradeEntryRoute(cls)),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   _InfoSection(classModel: cls),
                   if (slots.isNotEmpty) ...[
