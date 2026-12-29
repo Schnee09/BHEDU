@@ -1,9 +1,14 @@
+import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../config/theme.dart';
 import '../../core/ui/ui_components.dart';
 import '../../core/utils/vietqr.dart';
@@ -248,6 +253,8 @@ class FinanceScreen extends ConsumerWidget {
       amount: invoice.remainingAmount,
       description: memo,
     );
+    final qrBoundaryKey = GlobalKey();
+    var isSharing = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -255,75 +262,184 @@ class FinanceScreen extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade400,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Chuyển khoản VietQR',
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${invoice.invoiceNumber}${invoice.className != null ? ' • Lớp ${invoice.className}' : ''}',
-              style: TextStyle(fontSize: 12, color: context.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            if (payload != null)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade300),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          Future<void> shareQrImage() async {
+            if (isSharing || payload == null) return;
+            setSheetState(() => isSharing = true);
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              final boundary =
+                  qrBoundaryKey.currentContext?.findRenderObject()
+                      as RenderRepaintBoundary?;
+              if (boundary == null) {
+                throw Exception('Không thể chụp ảnh mã QR');
+              }
+              final image = await boundary.toImage(pixelRatio: 3.0);
+              final byteData = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              if (byteData == null) {
+                throw Exception('Không thể xuất ảnh PNG');
+              }
+              final tempDir = await getTemporaryDirectory();
+              final safeInvoice = invoice.invoiceNumber.replaceAll(
+                RegExp(r'[^a-zA-Z0-9_-]'),
+                '_',
+              );
+              final file = File('${tempDir.path}/vietqr_$safeInvoice.png');
+              await file.writeAsBytes(
+                byteData.buffer.asUint8List(),
+                flush: true,
+              );
+              await Share.shareXFiles(
+                [XFile(file.path)],
+                text: 'Mã VietQR đóng học phí BH-EDU ($memo)',
+              );
+            } catch (e) {
+              messenger.showSnackBar(
+                SnackBar(content: Text('Không thể chia sẻ ảnh VietQR: $e')),
+              );
+            } finally {
+              if (ctx.mounted) {
+                setSheetState(() => isSharing = false);
+              }
+            }
+          }
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-                child: QrImageView(
-                  data: payload,
-                  version: QrVersions.auto,
-                  size: 210,
+                const SizedBox(height: 16),
+                Text(
+                  'Chuyển khoản VietQR',
+                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              )
-            else
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Trung tâm chưa cấu hình tài khoản ngân hàng VietQR. Vui lòng liên hệ lễ tân.',
-                  textAlign: TextAlign.center,
+                const SizedBox(height: 4),
+                Text(
+                  '${invoice.invoiceNumber}${invoice.className != null ? ' • Lớp ${invoice.className}' : ''}',
+                  style: TextStyle(fontSize: 12, color: context.textSecondary),
                 ),
-              ),
-            const SizedBox(height: 16),
-            Text(
-              currencyFormat.format(invoice.remainingAmount),
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: AppColors.success,
-              ),
+                const SizedBox(height: 16),
+                if (payload != null)
+                  RepaintBoundary(
+                    key: qrBoundaryKey,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'BH-EDU • VietQR',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFB45309),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          QrImageView(
+                            data: payload,
+                            version: QrVersions.auto,
+                            size: 205,
+                            backgroundColor: Colors.white,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            currencyFormat.format(invoice.remainingAmount),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                          if (bankInfo.isConfigured) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '${bankInfo.bankName} • ${bankInfo.accountNumber}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.black87,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              memo,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.black54,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'Trung tâm chưa cấu hình tài khoản ngân hàng VietQR. Vui lòng liên hệ lễ tân.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                if (payload != null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: isSharing ? null : shareQrImage,
+                      icon: isSharing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.share_outlined, size: 18),
+                      label: Text(
+                        isSharing
+                            ? 'Đang tạo ảnh VietQR...'
+                            : 'Lưu / Chia sẻ ảnh VietQR',
+                      ),
+                    ),
+                  ),
+                if (bankInfo.isConfigured) ...[
+                  const SizedBox(height: 12),
+                  _CopyRow(label: 'Ngân hàng', value: bankInfo.bankName),
+                  _CopyRow(
+                    label: 'Số tài khoản',
+                    value: bankInfo.accountNumber,
+                    canCopy: true,
+                  ),
+                  if (bankInfo.accountHolder.isNotEmpty)
+                    _CopyRow(
+                      label: 'Chủ tài khoản',
+                      value: bankInfo.accountHolder,
+                    ),
+                  _CopyRow(label: 'Nội dung CK', value: memo, canCopy: true),
+                ],
+              ],
             ),
-            if (bankInfo.isConfigured) ...[
-              const SizedBox(height: 12),
-              _CopyRow(label: 'Ngân hàng', value: bankInfo.bankName),
-              _CopyRow(
-                label: 'Số tài khoản',
-                value: bankInfo.accountNumber,
-                canCopy: true,
-              ),
-              if (bankInfo.accountHolder.isNotEmpty)
-                _CopyRow(label: 'Chủ tài khoản', value: bankInfo.accountHolder),
-              _CopyRow(label: 'Nội dung CK', value: memo, canCopy: true),
-            ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }

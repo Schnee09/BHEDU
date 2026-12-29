@@ -3,12 +3,17 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-const String kCurrentAppVersion = '1.3.6';
+const String kCurrentAppVersion = '1.4.0';
 const String kGithubReleasesApiUrl =
     'https://api.github.com/repos/Schnee09/BHEDU/releases/latest';
 const String kLatestApkDownloadUrl =
     'https://github.com/Schnee09/BHEDU/releases/latest/download/bh-edu-android.apk';
+
+const String _kLastUpdateCheckKey = 'last_update_check_ms';
+const String _kDismissedUpdateTagKey = 'dismissed_update_tag';
 
 class AppUpdateInfo {
   final String latestTag;
@@ -49,6 +54,16 @@ bool isNewerVersion(String latestTag, String currentVersion) {
     if (latest[i] < current[i]) return false;
   }
   return false;
+}
+
+/// Returns true if enough time has passed since the last background update check.
+bool shouldCheckForUpdate({
+  int? lastCheckMs,
+  required int nowMs,
+  Duration throttle = const Duration(hours: 12),
+}) {
+  if (lastCheckMs == null || lastCheckMs <= 0) return true;
+  return (nowMs - lastCheckMs) >= throttle.inMilliseconds;
 }
 
 class AppUpdateService {
@@ -98,3 +113,54 @@ class AppUpdateService {
     }
   }
 }
+
+class AutoUpdateNotifier extends StateNotifier<AppUpdateInfo?> {
+  final AppUpdateService _service;
+
+  AutoUpdateNotifier({AppUpdateService service = const AppUpdateService()})
+    : _service = service,
+      super(null) {
+    checkIfNeeded();
+  }
+
+  Future<void> checkIfNeeded({bool force = false}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final lastCheckMs = prefs.getInt(_kLastUpdateCheckKey);
+      if (!force &&
+          !shouldCheckForUpdate(lastCheckMs: lastCheckMs, nowMs: nowMs)) {
+        return;
+      }
+
+      final info = await _service.checkLatestRelease();
+      await prefs.setInt(_kLastUpdateCheckKey, nowMs);
+      if (info == null || !info.hasUpdate) {
+        state = null;
+        return;
+      }
+
+      final dismissedTag = prefs.getString(_kDismissedUpdateTagKey);
+      if (!force && dismissedTag == info.latestTag) {
+        state = null;
+        return;
+      }
+      state = info;
+    } catch (_) {
+      // Ignore offline/pref failures cleanly
+    }
+  }
+
+  Future<void> dismiss(String tag) async {
+    state = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kDismissedUpdateTagKey, tag);
+    } catch (_) {}
+  }
+}
+
+final autoUpdateProvider =
+    StateNotifierProvider<AutoUpdateNotifier, AppUpdateInfo?>((ref) {
+      return AutoUpdateNotifier();
+    });

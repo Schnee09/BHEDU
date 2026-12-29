@@ -1,3 +1,4 @@
+import 'package:bh_edu/core/services/app_update_service.dart';
 import 'package:bh_edu/core/services/notification_service.dart';
 import 'package:bh_edu/core/services/push_registration_service.dart';
 import 'package:bh_edu/data/models/notification_model.dart';
@@ -177,5 +178,24 @@ void main() {
     expect(state.fcmReady, isFalse);
     expect(state.permissionGranted, isFalse);
     expect(state.currentToken, isNull);
+  });
+
+  test('shouldCheckForUpdate throttles background checks to 12 hours', () {
+    const now = 100 * 60 * 60 * 1000; // 100h
+    expect(shouldCheckForUpdate(lastCheckMs: null, nowMs: now), isTrue);
+    expect(
+      shouldCheckForUpdate(
+        lastCheckMs: now - const Duration(hours: 6).inMilliseconds,
+        nowMs: now,
+      ),
+      isFalse,
+    );
+    expect(
+      shouldCheckForUpdate(
+        lastCheckMs: now - const Duration(hours: 12).inMilliseconds,
+        nowMs: now,
+      ),
+      isTrue,
+    );
   });
 }

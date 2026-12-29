@@ -7,12 +7,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../config/theme.dart';
 import '../../core/providers/customization_provider.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/biometric_service.dart';
 import '../../core/services/cache_service.dart';
 import '../../core/services/push_registration_service.dart';
+import '../../core/services/web_api_client.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
 
@@ -301,6 +303,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               );
             },
           ),
+          if (ref.watch(authNotifierProvider).value?.isManagement == true)
+            _SettingsTile(
+              icon: Icons.send_to_mobile_outlined,
+              title: 'Gửi thử thông báo Push (FCM)',
+              subtitle: 'Kiểm tra kết nối thông báo đẩy tới thiết bị này',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _sendTestPush(),
+            ),
 
           // Security section
           _SectionHeader(title: 'Bảo mật'),
@@ -487,7 +497,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Đóng'),
           ),
-          ElevatedButton.icon(
+          TextButton.icon(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: downloadUrl));
               Navigator.of(ctx).pop();
@@ -496,11 +506,61 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               );
             },
             icon: const Icon(Icons.copy, size: 16),
-            label: const Text('Sao chép link'),
+            label: const Text('Sao chép'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final uri = Uri.tryParse(downloadUrl);
+              if (uri != null &&
+                  await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                return;
+              }
+              await Clipboard.setData(ClipboardData(text: downloadUrl));
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text('Đã sao chép link tải APK (mở bằng trình duyệt)'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.download_outlined, size: 16),
+            label: const Text('Tải ngay'),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _sendTestPush() async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Đang gửi thử thông báo Push...'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    try {
+      final res = await ref
+          .read(webApiClientProvider)
+          .postJson('/api/notifications/test-push');
+      final push = res['push'];
+      String message = 'Đã tạo thông báo thử thành công.';
+      if (push is Map<String, dynamic>) {
+        final sent = push['sent'] ?? 0;
+        final attempted = push['attempted'] ?? 0;
+        final skipped = push['skippedReason'];
+        if (skipped != null) {
+          message = 'Đã lưu chuông trong app (FCM: $skipped).';
+        } else {
+          message = 'Đã gửi thử FCM: $sent/$attempted thiết bị thành công.';
+        }
+      }
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gửi thử thông báo thất bại: $e')),
+      );
+    }
   }
 
   void _showLanguageDialog() {

@@ -3,12 +3,15 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/providers/customization_provider.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/ui/ui_components.dart';
 import '../../data/models/profile_model.dart';
@@ -115,6 +118,7 @@ class DashboardScreen extends ConsumerWidget {
                         .animate()
                         .fadeIn(duration: 400.ms)
                         .slideY(begin: 0.2, end: 0, curve: Curves.easeOutBack),
+                    const _AppUpdateBanner(),
                     const SizedBox(height: 20),
 
                     // Parent dedicated "Con của tôi" hub
@@ -660,5 +664,93 @@ class _StatCard extends ConsumerWidget {
         ],
       ),
     ).animate(delay: delay.ms).fadeIn().slideX(begin: 0.1, end: 0);
+  }
+}
+
+class _AppUpdateBanner extends ConsumerWidget {
+  const _AppUpdateBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final updateInfo = ref.watch(autoUpdateProvider);
+    if (updateInfo == null || !updateInfo.hasUpdate) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.warning.withAlpha(24),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.warning.withAlpha(90)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.system_update_outlined,
+              color: AppColors.warning,
+              size: 24,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Có phiên bản mới ${updateInfo.latestTag}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Tải và cài đè để nhận cải tiến mới nhất.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                final uri = Uri.tryParse(updateInfo.downloadUrl);
+                if (uri != null &&
+                    await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    )) {
+                  return;
+                }
+                await Clipboard.setData(
+                  ClipboardData(text: updateInfo.downloadUrl),
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Đã sao chép link tải bản mới nhất'),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Tải ngay'),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 18),
+              tooltip: 'Ẩn thông báo',
+              onPressed: () {
+                ref
+                    .read(autoUpdateProvider.notifier)
+                    .dismiss(updateInfo.latestTag);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
