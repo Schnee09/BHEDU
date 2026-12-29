@@ -14,6 +14,7 @@ import { validateQuery } from '@/lib/api/validation';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { getGradeSemesterAliases, normalizeGradeSemester } from '@/lib/grades/semester';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+import { notifyGradeUpdates } from '@/lib/notifications/academicAlerts';
 
 // GET /api/grades
 export const GET = createGetHandler({ permission: 'grades.view' }, async ({ request, user }) => {
@@ -381,6 +382,17 @@ export const POST = createApiHandler({ permission: 'grades.entry' }, async ({ re
         throw new Error(`Failed to create grades: ${error.message}`);
       }
 
+      await notifyGradeUpdates({
+        classId: targetClassId,
+        subjectId: targetSubjectId,
+        semester: validatedData.semester ?? null,
+        entries: assignmentRows.map((row) => ({
+          student_id: row.student_id,
+          component_type: row.component_type,
+          score: row.score,
+        })),
+      });
+
       return apiSuccess(insertedData, { _status: 201 });
     }
 
@@ -393,6 +405,17 @@ export const POST = createApiHandler({ permission: 'grades.entry' }, async ({ re
       logger.error('Bulk grade insert failed:', error);
       throw new Error(`Failed to create grades: ${error.message}`);
     }
+
+    await notifyGradeUpdates({
+      classId: targetClassId,
+      subjectId: targetSubjectId,
+      semester: validatedData.semester ?? null,
+      entries: gradeRows.map((row) => ({
+        student_id: row.student_id,
+        component_type: row.component_type,
+        score: row.score,
+      })),
+    });
 
     return apiSuccess(insertedData, { _status: 201 });
   } else {
@@ -425,6 +448,19 @@ export const POST = createApiHandler({ permission: 'grades.entry' }, async ({ re
         throw new Error(`Failed to create grade: ${error.message}`);
       }
 
+      await notifyGradeUpdates({
+        classId: targetClassId,
+        subjectId: targetSubjectId,
+        semester: validatedData.semester ?? null,
+        entries: [
+          {
+            student_id: assignmentGradeRow.student_id,
+            component_type: assignmentGradeRow.component_type,
+            score: assignmentGradeRow.score,
+          },
+        ],
+      });
+
       return apiSuccess(insertedData, { _status: 201 });
     }
 
@@ -438,6 +474,19 @@ export const POST = createApiHandler({ permission: 'grades.entry' }, async ({ re
       logger.error('Grade insert failed:', error);
       throw new Error(`Failed to create grade: ${error.message}`);
     }
+
+    await notifyGradeUpdates({
+      classId: targetClassId,
+      subjectId: targetSubjectId,
+      semester: validatedData.semester ?? null,
+      entries: [
+        {
+          student_id: gradeRow.student_id,
+          component_type: gradeRow.component_type,
+          score: gradeRow.score,
+        },
+      ],
+    });
 
     return apiSuccess(insertedData, { _status: 201 });
   }

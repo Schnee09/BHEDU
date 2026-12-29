@@ -4,6 +4,7 @@ import { getAuthContext } from '@/lib/auth/guard';
 import { logger } from '@/lib/logger';
 import { createServiceClient } from '@/lib/supabase/server';
 import { normalizeGradeSemester } from '@/lib/grades/semester';
+import { notifyGradeUpdates } from '@/lib/notifications/academicAlerts';
 
 interface GradeInput {
   student_id: string;
@@ -133,6 +134,16 @@ export async function POST(request: NextRequest) {
         );
       }
       results.imported = gradesToUpsert.length;
+      await notifyGradeUpdates({
+        classId: class_id,
+        subjectId: subject_id,
+        semester: normalizedSemester,
+        entries: gradesToUpsert.map((row) => ({
+          student_id: row.student_id,
+          component_type: row.component_type,
+          score: row.score,
+        })),
+      });
     }
 
     logger.info('Bulk grade import completed', {

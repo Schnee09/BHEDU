@@ -13,6 +13,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { attendanceQuerySchema, createAttendanceSchema } from '@/lib/schemas';
 import { logger } from '@/lib/logger';
+import { notifyAttendanceAlerts } from '@/lib/notifications/academicAlerts';
 
 // GET /api/attendance
 export const GET = createGetHandler(
@@ -172,6 +173,14 @@ export const POST = createApiHandler(
       ...body,
       marked_by: user.id,
     });
+
+    if (body.status === 'absent' || body.status === 'late') {
+      await notifyAttendanceAlerts({
+        classId: body.class_id,
+        date: body.date,
+        records: [{ student_id: body.student_id, status: body.status, notes: body.notes }],
+      });
+    }
 
     return apiSuccess(record, { _status: 201 });
   }

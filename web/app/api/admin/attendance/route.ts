@@ -11,6 +11,7 @@ import { handleApiError, ValidationError } from '@/lib/api/errors';
 import { logger } from '@/lib/logger';
 import { createAttendanceSchema } from '@/lib/schemas';
 import { canAccessClass } from '@/lib/auth/classAccess';
+import { notifyAttendanceAlerts } from '@/lib/notifications/academicAlerts';
 
 export async function GET(request: NextRequest) {
   try {
@@ -188,6 +189,13 @@ export async function POST(request: NextRequest) {
         logger.error('Update attendance error:', { error });
         throw new Error(`Database error: ${error.message}`);
       }
+      if (status === 'absent' || status === 'late') {
+        await notifyAttendanceAlerts({
+          classId: class_id,
+          date,
+          records: [{ student_id, status, notes }],
+        });
+      }
       return NextResponse.json({ success: true, data });
     } else {
       // Create new record
@@ -205,6 +213,13 @@ export async function POST(request: NextRequest) {
       if (error) {
         logger.error('Create attendance error:', { error });
         throw new Error(`Database error: ${error.message}`);
+      }
+      if (status === 'absent' || status === 'late') {
+        await notifyAttendanceAlerts({
+          classId: class_id,
+          date,
+          records: [{ student_id, status, notes }],
+        });
       }
       return NextResponse.json({ success: true, data });
     }

@@ -18,6 +18,7 @@ import { getAuthContext } from '@/lib/auth/guard';
 import { getGradeSemesterAliases, normalizeGradeSemester } from '@/lib/grades/semester';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { parseBoundedInteger } from '@/lib/api/queryParams';
+import { notifyGradeUpdates } from '@/lib/notifications/academicAlerts';
 
 const VALID_COMPONENT_TYPES = ['oral', 'fifteen_min', 'one_period', 'midterm', 'final'];
 const VALID_SEMESTERS = ['1', '2'];
@@ -235,6 +236,13 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) throw error;
+
+    await notifyGradeUpdates({
+      classId: class_id,
+      subjectId: subject_id,
+      semester: normalizedSemester,
+      entries: [{ student_id, component_type, score: Number(score) }],
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (error: any) {

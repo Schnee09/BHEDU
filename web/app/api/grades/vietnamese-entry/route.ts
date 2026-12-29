@@ -8,6 +8,7 @@ import { canAccessClass } from '@/lib/auth/classAccess';
 import { AuthorizationError } from '@/lib/api/errors';
 import { normalizeGradeSemester } from '@/lib/grades/semester';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+import { notifyGradeUpdates } from '@/lib/notifications/academicAlerts';
 import { z } from 'zod';
 
 const gradeValueSchema = z.number().min(0).max(10).nullable().optional();
@@ -139,6 +140,25 @@ export const POST = createApiHandler(
       classId: class_id,
       subjectCode: targetSubjectCode,
       count: result.count,
+    });
+
+    const gradeEntries = students.flatMap((s) => [
+      {
+        student_id: s.student_id,
+        component_type: EvaluationType.MIDTERM,
+        score: s.grades?.[EvaluationType.MIDTERM] ?? null,
+      },
+      {
+        student_id: s.student_id,
+        component_type: EvaluationType.FINAL,
+        score: s.grades?.[EvaluationType.FINAL] ?? null,
+      },
+    ]);
+    await notifyGradeUpdates({
+      classId: class_id,
+      subjectCode: targetSubjectCode,
+      semester: normalizedSemester,
+      entries: gradeEntries,
     });
 
     return apiSuccess({

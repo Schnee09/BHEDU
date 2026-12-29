@@ -13,6 +13,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { canAccessClass } from '@/lib/auth/classAccess';
 import { type BulkAttendanceInput, bulkAttendanceSchema } from '@/lib/schemas';
 import { logger } from '@/lib/logger';
+import { notifyAttendanceAlerts } from '@/lib/notifications/academicAlerts';
 
 // POST /api/attendance/bulk
 export const POST = createApiHandler(
@@ -79,6 +80,12 @@ export const POST = createApiHandler(
       ...body,
       marked_by: user.id,
     } as BulkAttendanceInput);
+
+    await notifyAttendanceAlerts({
+      classId: body.class_id,
+      date: body.date,
+      records: body.records,
+    });
 
     return apiSuccess(result, { _status: 201 });
   }
