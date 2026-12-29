@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { z } from 'zod';
 import { parseBoundedInteger } from '@/lib/api/queryParams';
 import { invalidateCache } from '@/lib/cache';
+import { notifyAnnouncementPublished } from '@/lib/notifications/academicAlerts';
 
 const announcementSchema = z.object({
   title: z.string().min(1, 'Title is required').max(100),
@@ -81,6 +82,14 @@ export async function POST(request: Request) {
     }
 
     await invalidateCache('announcements:');
+    if (validatedData.is_published) {
+      await notifyAnnouncementPublished({
+        title: validatedData.title,
+        content: validatedData.content,
+        type: validatedData.type,
+        excludeUserId: auth.profile?.id ?? null,
+      });
+    }
     return NextResponse.json({ data });
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {

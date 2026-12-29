@@ -1,6 +1,7 @@
 import { apiPaginated, apiSuccess, createApiHandler, createGetHandler } from '@/lib/api/apiHandler';
 import { linkService } from '@/lib/services/linkService';
 import { updateLinkStatusSchema } from '@/lib/schemas';
+import { notifyParentLinkDecision } from '@/lib/notifications/academicAlerts';
 
 export const GET = createGetHandler(
   { permission: 'parent_links.view' },
@@ -32,6 +33,13 @@ export const PATCH = createApiHandler(
   },
   async ({ body, user }) => {
     const link = await linkService.updateLinkStatus(body, user.id);
+    const studentObj = Array.isArray(link?.student) ? link.student[0] : link?.student;
+    await notifyParentLinkDecision({
+      parentId: link?.parent_id,
+      studentName: studentObj?.full_name ?? null,
+      status: body.status,
+      notes: body.notes ?? null,
+    });
     return apiSuccess(link, {
       message: 'Đã cập nhật trạng thái liên kết',
     });

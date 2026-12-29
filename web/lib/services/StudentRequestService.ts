@@ -6,6 +6,7 @@ import { createLazyService } from './lazyService';
  */
 
 import { createServiceClient } from '@/lib/supabase/server';
+import { sendPushToUsers } from '@/lib/notifications/fcm';
 import {
   studentRequestRepository,
   StudentRequest,
@@ -49,16 +50,26 @@ export class StudentRequestService {
 
           const studentName = request.student?.full_name || 'Học sinh';
 
+          const notifTitle = `${typeLabel} mới từ ${studentName}`;
+          const notifMessage = `${studentName} (Lớp ${cls.name}) vừa gửi ${typeLabel.toLowerCase()}${
+            input.request_date ? ` cho ngày ${input.request_date}` : ''
+          }. Lý do: ${input.reason}`;
+
           await this.supabase.from('notifications').insert({
             user_id: cls.teacher_id,
-            title: `${typeLabel} mới từ ${studentName}`,
-            message: `${studentName} (Lớp ${cls.name}) vừa gửi ${typeLabel.toLowerCase()}${
-              input.request_date ? ` cho ngày ${input.request_date}` : ''
-            }. Lý do: ${input.reason}`,
+            title: notifTitle,
+            message: notifMessage,
             type: 'info',
             category: 'academic',
             link: '/dashboard/requests',
             is_read: false,
+          });
+
+          await sendPushToUsers([cls.teacher_id], {
+            title: notifTitle,
+            body: notifMessage,
+            category: 'academic',
+            link: '/dashboard/requests',
           });
         }
       }

@@ -1,6 +1,8 @@
 import {
+  buildAnnouncementNotificationPayloads,
   buildAttendanceAlertPayloads,
   buildGradeUpdatePayloads,
+  buildParentLinkNotificationPayload,
   formatVietnameseDate,
   notifyAttendanceAlerts,
   notifyGradeUpdates,
@@ -115,5 +117,47 @@ describe('academic alert notification builders', () => {
     expect(attResult).toEqual({ inserted: 0, pushed: 0 });
     expect(gradeResult).toEqual({ inserted: 0, pushed: 0 });
     expect(createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('builds parent-link decision notifications for approved and rejected states', () => {
+    const approved = buildParentLinkNotificationPayload({
+      parentId: 'ph-1',
+      studentName: 'Phạm Bảo An',
+      status: 'approved',
+    });
+    expect(approved?.type).toBe('success');
+    expect(approved?.link).toBe('/dashboard/parent/finance');
+    expect(approved?.message).toContain('Phạm Bảo An');
+
+    const rejected = buildParentLinkNotificationPayload({
+      parentId: 'ph-1',
+      studentName: 'Phạm Bảo An',
+      status: 'rejected',
+      notes: 'Sai số điện thoại xác minh',
+    });
+    expect(rejected?.type).toBe('warning');
+    expect(rejected?.message).toContain('Sai số điện thoại xác minh');
+
+    expect(
+      buildParentLinkNotificationPayload({
+        parentId: 'ph-1',
+        status: 'pending',
+      })
+    ).toBeNull();
+  });
+
+  it('builds announcement payloads with urgent prefix and deduplicated recipients', () => {
+    const built = buildAnnouncementNotificationPayloads({
+      recipientIds: ['u-1', 'u-1', 'u-2'],
+      title: 'Nghỉ lễ Tết Dương lịch',
+      content: 'Trung tâm nghỉ học từ ngày 01/01.',
+      type: 'urgent',
+    });
+
+    expect(built.rows).toHaveLength(2);
+    expect(built.pushGroup?.userIds).toEqual(['u-1', 'u-2']);
+    expect(built.rows[0]?.title).toBe('[Khẩn] Nghỉ lễ Tết Dương lịch');
+    expect(built.rows[0]?.type).toBe('warning');
+    expect(built.rows[0]?.link).toBe('/dashboard/announcements');
   });
 });

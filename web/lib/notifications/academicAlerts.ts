@@ -387,3 +387,179 @@ export async function notifyGradeUpdates({
     return { inserted: 0, pushed: 0 };
   }
 }
+
+export function buildParentLinkNotificationPayload({
+  parentId,
+  studentName,
+  status,
+  notes,
+}: {
+  parentId: string;
+  studentName?: string | null;
+  status: string;
+  notes?: string | null;
+}): NotificationInsertRow | null {
+  if (!parentId) return null;
+  const label = studentName?.trim() || 'học sinh';
+  const noteSuffix = notes?.trim() ? ` Ghi chú: ${notes.trim()}` : '';
+
+  if (status === 'approved') {
+    return {
+      user_id: parentId,
+      title: 'Đã duyệt kết nối phụ huynh',
+      message: `Yêu cầu kết nối với học sinh ${label} đã được trung tâm phê duyệt. Bạn có thể theo dõi điểm danh, điểm số và học phí ngay trong ứng dụng.`,
+      type: 'success',
+      category: 'system',
+      link: '/dashboard/parent/finance',
+      is_read: false,
+    };
+  }
+
+  if (status === 'rejected') {
+    return {
+      user_id: parentId,
+      title: 'Yêu cầu kết nối phụ huynh bị từ chối',
+      message: `Yêu cầu kết nối với học sinh ${label} chưa được phê duyệt.${noteSuffix}`,
+      type: 'warning',
+      category: 'system',
+      link: '/dashboard',
+      is_read: false,
+    };
+  }
+
+  return null;
+}
+
+export async function notifyParentLinkDecision({
+  parentId,
+  studentName,
+  status,
+  notes,
+}: {
+  parentId: string;
+  studentName?: string | null;
+  status: string;
+  notes?: string | null;
+}): Promise<AcademicAlertDispatchResult> {
+  const row = buildParentLinkNotificationPayload({ parentId, studentName, status, notes });
+  if (!row) {
+    return { inserted: 0, pushed: 0 };
+  }
+
+  try {
+    return await insertAndDispatch(
+      [row],
+      [
+        {
+          userIds: [row.user_id],
+          title: row.title,
+          body: row.message,
+          category: row.category,
+          link: row.link,
+        },
+      ]
+    );
+  } catch (err) {
+    console.warn('Parent link notification skipped:', err);
+    return { inserted: 0, pushed: 0 };
+  }
+}
+
+export function buildAnnouncementNotificationPayloads({
+  recipientIds,
+  title,
+  content,
+  type,
+}: {
+  recipientIds: string[];
+  title: string;
+  content?: string | null;
+  type?: string | null;
+}): { rows: NotificationInsertRow[]; pushGroup: AcademicPushGroup | null } {
+  const uniqueRecipients = Array.from(
+    new Set(recipientIds.filter((id) => Boolean(id && id.trim())))
+  );
+  if (uniqueRecipients.length === 0) {
+    return { rows: [], pushGroup: null };
+  }
+
+  const isUrgent = type === 'urgent';
+  const rawTitle = title.trim();
+  const finalTitle = isUrgent && !rawTitle.startsWith('[Khẩn]') ? `[Khẩn] ${rawTitle}` : rawTitle;
+  const rawBody = (content ?? '').trim() || rawTitle;
+  const finalBody = rawBody.length > 240 ? `${rawBody.slice(0, 237)}...` : rawBody;
+  const notifType: NotificationInsertRow['type'] = isUrgent ? 'warning' : 'info';
+
+  const rows: NotificationInsertRow[] = uniqueRecipients.map((userId) => ({
+    user_id: userId,
+    title: finalTitle,
+    message: finalBody,
+    type: notifType,
+    category: 'system',
+    link: '/dashboard/announcements',
+    is_read: false,
+  }));
+
+  return {
+    rows,
+    pushGroup: {
+      userIds: uniqueRecipients,
+      title: finalTitle,
+      body: finalBody,
+      category: 'system',
+      link: '/dashboard/announcements',
+    },
+  };
+}
+
+export async function notifyAnnouncementPublished({
+  title,
+  content,
+  type,
+  excludeUserId,
+}: {
+  title: string;
+  content?: string | null;
+  type?: string | null;
+  excludeUserId?: string | null;
+}): Promise<AcademicAlertDispatchResult> {
+  try {
+    const supabase = createServiceClient();
+    const recipientIds: string[] = [];
+    const pageSize = 500;
+    let from = 0;
+
+    while (true) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('is_active', true)
+        .range(from, from + pageSize - 1);
+
+      if (error || !data || data.length === 0) break;
+      for (const row of data) {
+        if (row.id && row.id !== excludeUserId) {
+          recipientIds.push(row.id);
+        }
+      }
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+
+    const built = buildAnnouncementNotificationPayloads({
+      recipientIds,
+      title,
+      content,
+      type,
+    });
+
+    if (!built.pushGroup) {
+      return { inserted: 0, pushed: 0 };
+    }
+
+    return await insertAndDispatch(built.rows, [built.pushGroup]);
+  } catch (err) {
+    console.warn('Announcement push notification skipped:', err);
+    return { inserted: 0, pushed: 0 };
+  }
+}
