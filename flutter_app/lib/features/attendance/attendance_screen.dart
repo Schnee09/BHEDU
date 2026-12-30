@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/web_api_client.dart';
+import '../../core/utils/attendance_score.dart';
 import '../../data/models/attendance_model.dart';
 import '../../data/models/class_model.dart';
 import '../../data/repositories/attendance_repository.dart';
@@ -14,6 +16,7 @@ import '../../data/repositories/classes_repository.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../finance/finance_screen.dart';
 import 'attendance_marking_screen.dart';
+import 'attendance_reports_screen.dart';
 import 'qr_scanner_screen.dart';
 
 /// Attendance repository provider
@@ -55,6 +58,13 @@ final attendanceClassesProvider = FutureProvider<List<ClassModel>>((ref) async {
   return repo.getClasses();
 });
 
+/// Today's attendance progress overview provider (for staff/admin/teacher)
+final todayAttendanceOverviewProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final api = ref.read(webApiClientProvider);
+  final res = await api.getJson('/api/attendance/today-overview');
+  return (res['data'] as Map<String, dynamic>?) ?? const {};
+});
+
 /// Teacher classes alias kept for any legacy callers
 final teacherClassesProvider = FutureProvider.family<List<ClassModel>, String>((ref, teacherId) async {
   final repo = ClassesRepository();
@@ -70,6 +80,42 @@ class AttendanceScreen extends ConsumerWidget {
     final role = profile?.role ?? UserRole.student;
     final isStudent = role == UserRole.student;
     final isParent = role == UserRole.parent;
+    final isTutor = role == UserRole.tutor;
+
+    if (isTutor) {
+      return Scaffold(
+        backgroundColor: context.scaffoldBg,
+        appBar: AppBar(title: const Text('Điểm danh học kèm')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.menu_book_rounded, size: 64, color: AppColors.primary),
+                const SizedBox(height: 16),
+                Text(
+                  'Điểm danh buổi học kèm',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Với vai trò Gia sư, việc ghi nhận học sinh có mặt, vắng hoặc dời lịch được thực hiện trực tiếp trong mục Học kèm.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: () => context.push('/tutoring'),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text('Mở mục Học kèm'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     if (isStudent || isParent) {
       return Scaffold(
@@ -117,6 +163,18 @@ class AttendanceScreen extends ConsumerWidget {
         appBar: AppBar(
           title: const Text('Điểm danh'),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.analytics_outlined),
+              tooltip: 'Báo cáo chuyên cần',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AttendanceReportsScreen(),
+                  ),
+                );
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.qr_code_scanner),
               tooltip: 'Quét QR nhanh',
@@ -406,6 +464,7 @@ class _StaffClassesAttendanceTabState extends ConsumerState<_StaffClassesAttenda
 
     return Column(
       children: [
+        const _TodayOverviewBar(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
@@ -740,6 +799,80 @@ class _StaffAttendanceHistoryTabState extends ConsumerState<_StaffAttendanceHist
   }
 }
 
+class _TodayOverviewBar extends ConsumerWidget {
+  const _TodayOverviewBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final overviewAsync = ref.watch(todayAttendanceOverviewProvider);
+    final data = overviewAsync.valueOrNull;
+    if (data == null || data.isEmpty) return const SizedBox.shrink();
+
+    final scheduled = (data['scheduled_today_count'] as num?)?.toInt() ?? 0;
+    final marked = (data['marked_today_count'] as num?)?.toInt() ?? 0;
+    final unmarked = (data['unmarked_today_count'] as num?)?.toInt() ?? 0;
+    final absentToday = (data['absent_today'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.today, size: 18, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Hôm nay: $marked/$scheduled ca đã điểm danh',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+              ),
+              if (unmarked > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$unmarked chưa xong',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (absentToday.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Vắng / muộn hôm nay (${absentToday.length}): ${absentToday.take(3).map((e) {
+                final name = e['student_name']?.toString() ?? 'HS';
+                final phone = e['parent_phone']?.toString();
+                return phone != null && phone.isNotEmpty ? '$name ($phone)' : name;
+              }).join(', ')}',
+              style: TextStyle(fontSize: 11, color: context.textSecondary),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _AttendanceSummaryCards extends StatelessWidget {
   final Map<String, int> summary;
 
@@ -747,10 +880,24 @@ class _AttendanceSummaryCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = summary.values.fold(0, (a, b) => a + b);
-    final presentPercent = total > 0
-        ? (((summary['present'] ?? 0) + (summary['late'] ?? 0)) / total * 100).toStringAsFixed(1)
-        : '0.0';
+    final present = summary['present'] ?? 0;
+    final absent = summary['absent'] ?? 0;
+    final late = summary['late'] ?? 0;
+    final excused = summary['excused'] ?? 0;
+    final conduct = calculateConductFromCounts(
+      present: present,
+      late: late,
+      excused: excused,
+      absent: absent,
+    );
+
+    final heroColor = conduct.isEmpty
+        ? Colors.blueGrey
+        : (conduct.score! >= 8.0
+            ? AppColors.success
+            : conduct.score! >= 6.5
+                ? AppColors.warning
+                : AppColors.error);
 
     return Column(
       children: [
@@ -759,7 +906,7 @@ class _AttendanceSummaryCards extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [AppColors.success, AppColors.success.withAlpha(180)],
+              colors: [heroColor, heroColor.withAlpha(190)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -768,27 +915,58 @@ class _AttendanceSummaryCards extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                '$presentPercent%',
-                style: const TextStyle(
-                  fontSize: 44,
+                conduct.isEmpty ? 'Chưa có dữ liệu' : '${conduct.score!.toStringAsFixed(1)} / 10',
+                style: TextStyle(
+                  fontSize: conduct.isEmpty ? 22 : 36,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
               ),
-              const Text(
-                'Tỷ lệ chuyên cần',
-                style: TextStyle(color: Colors.white70, fontSize: 15),
+              const SizedBox(height: 4),
+              Text(
+                conduct.isEmpty
+                    ? 'Điểm chuyên cần sẽ hiển thị sau buổi điểm danh đầu tiên'
+                    : 'Điểm chuyên cần • ${conduct.rate}% • ${conduct.labelVi}',
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white.withValues(alpha: 0.16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                ),
+                onPressed: () => context.push('/requests'),
+                icon: const Icon(Icons.note_add_outlined, size: 16),
+                label: const Text('Gửi đơn xin nghỉ phép', style: TextStyle(fontSize: 12)),
               ),
             ],
           ),
         ),
+        if (!conduct.isEmpty && (absent > 0 || conduct.score! < 6.5)) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+            ),
+            child: Text(
+              'Lưu ý: Hiện ghi nhận $absent buổi vắng không phép. Nếu nghỉ có lý do, vui lòng gửi đơn xin nghỉ phép để trung tâm cập nhật sang Có phép.',
+              style: TextStyle(fontSize: 12, color: context.textPrimary),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Row(
           children: [
-            _StatusChip(label: 'Có mặt', count: summary['present'] ?? 0, color: AppColors.present),
-            _StatusChip(label: 'Vắng', count: summary['absent'] ?? 0, color: AppColors.absent),
-            _StatusChip(label: 'Đi muộn', count: summary['late'] ?? 0, color: AppColors.late),
-            _StatusChip(label: 'Có phép', count: summary['excused'] ?? 0, color: AppColors.excused),
+            _StatusChip(label: 'Có mặt', count: present, color: AppColors.present),
+            _StatusChip(label: 'Đi muộn', count: late, color: AppColors.late),
+            _StatusChip(label: 'Có phép', count: excused, color: AppColors.excused),
+            _StatusChip(label: 'Vắng', count: absent, color: AppColors.absent),
           ],
         ),
       ],

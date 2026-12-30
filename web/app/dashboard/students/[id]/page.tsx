@@ -20,7 +20,7 @@ import StudentPhotoUpload from '@/components/StudentPhotoUpload';
 import { ZaloCopyButton } from '@/components/ui/ZaloCopyButton';
 import { generateAttendanceZaloMessage } from '@/lib/utils/zaloTemplates';
 import { cn } from '@/lib/utils';
-import { calculateAttendanceRate } from '@/lib/attendance/rate';
+import { calculateConductFromCounts } from '@/lib/attendance/rate';
 import { resolveStudentDetailAccess } from '@/lib/auth/studentDetailAccess';
 import type { UserRole } from '@/lib/auth/core';
 
@@ -296,9 +296,11 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
     total: attendance.length,
     present: attendance.filter((a: any) => a.status === 'present').length,
     late: attendance.filter((a: any) => a.status === 'late').length,
+    excused: attendance.filter((a: any) => a.status === 'excused').length,
     absent: attendance.filter((a: any) => a.status === 'absent').length,
   };
-  const attendanceRate = calculateAttendanceRate(attendance.map((record: any) => record.status));
+  const conduct = calculateConductFromCounts(attendanceStats);
+  const attendanceRate = conduct.rate;
 
   const gradeScores = grades
     .map((g: any) => Number(g.score ?? g.points_earned))
@@ -528,19 +530,19 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                 <span
                   className={cn(
                     'font-black leading-none text-stone-900 dark:text-white',
-                    attendanceRate === null ? 'text-sm' : 'text-2xl'
+                    conduct.score === null ? 'text-sm' : 'text-2xl'
                   )}
                 >
-                  {attendanceRate === null ? 'Chưa có' : `${attendanceRate}%`}
+                  {conduct.score === null ? 'Chưa có' : `${conduct.score.toFixed(1)}`}
                 </span>
                 <span className="mt-1 text-[9px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                  {attendanceRate === null ? 'dữ liệu' : 'chuyên cần'}
+                  {conduct.score === null ? 'dữ liệu' : `${attendanceRate}% • ${conduct.labelVi}`}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-stone-100 dark:border-white/5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center pt-2 border-t border-stone-100 dark:border-white/5 text-xs">
             <div className="p-2 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20">
               <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
                 Có mặt
@@ -555,6 +557,14 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               </span>
               <span className="font-black text-sm text-stone-900 dark:text-white">
                 {attendanceStats.late}
+              </span>
+            </div>
+            <div className="p-2 rounded-xl bg-sky-50/50 dark:bg-sky-950/20">
+              <span className="text-[10px] font-bold text-sky-600 dark:text-sky-400 block">
+                Có phép
+              </span>
+              <span className="font-black text-sm text-stone-900 dark:text-white">
+                {attendanceStats.excused}
               </span>
             </div>
             <div className="p-2 rounded-xl bg-rose-50/50 dark:bg-rose-950/20">

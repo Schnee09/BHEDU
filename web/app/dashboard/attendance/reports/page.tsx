@@ -29,6 +29,7 @@ import { DetailedAttendanceTable } from '@/components/attendance/reports/Detaile
 import { AttendanceFilters } from '@/components/attendance/reports/AttendanceFilters';
 import { getAttendanceStatusLabel } from '@/lib/attendance/statusPresentation';
 import { calculateAttendanceRate } from '@/lib/attendance/metrics';
+import { calculateConductFromCounts } from '@/lib/attendance/rate';
 import {
   addDaysToDateOnly,
   addMonthsToDateOnly,
@@ -62,14 +63,33 @@ interface Analytics {
   totalLate: number;
   totalExcused: number;
   attendanceRate: number;
+  conductScore: number | null;
+  conductLabel: string;
   byStatus: Record<string, number>;
   byClass: Record<
     string,
-    { name: string; count: number; present: number; late: number; rate: number }
+    {
+      name: string;
+      count: number;
+      present: number;
+      late: number;
+      excused: number;
+      rate: number;
+      score: number | null;
+    }
   >;
   byStudent: Record<
     string,
-    { name: string; studentId: string; count: number; present: number; late: number; rate: number }
+    {
+      name: string;
+      studentId: string;
+      count: number;
+      present: number;
+      late: number;
+      excused: number;
+      rate: number;
+      score: number | null;
+    }
   >;
 }
 
@@ -173,7 +193,18 @@ function AttendanceReportsContent() {
     const totalAbsent = data.filter((r) => r.status === 'absent').length;
     const totalLate = data.filter((r) => r.status === 'late').length;
     const totalExcused = data.filter((r) => r.status === 'excused').length;
-    const attendanceRate = calculateAttendanceRate(totalPresent, totalLate, totalRecords);
+    const attendanceRate = calculateAttendanceRate(
+      totalPresent,
+      totalLate,
+      totalRecords,
+      totalExcused
+    );
+    const overallConduct = calculateConductFromCounts({
+      present: totalPresent,
+      late: totalLate,
+      excused: totalExcused,
+      absent: totalAbsent,
+    });
     const byStatus: Record<string, number> = {};
     const byClass: Record<string, any> = {};
     const byStudent: Record<string, any> = {};
@@ -187,11 +218,16 @@ function AttendanceReportsContent() {
           count: 0,
           present: 0,
           late: 0,
+          excused: 0,
+          absent: 0,
           rate: 0,
+          score: null,
         };
       byClass[clsId].count++;
       if (r.status === 'present') byClass[clsId].present++;
       if (r.status === 'late') byClass[clsId].late++;
+      if (r.status === 'excused') byClass[clsId].excused++;
+      if (r.status === 'absent') byClass[clsId].absent++;
 
       const stuId = r.student_id;
       if (!byStudent[stuId])
@@ -201,19 +237,28 @@ function AttendanceReportsContent() {
           count: 0,
           present: 0,
           late: 0,
+          excused: 0,
+          absent: 0,
           rate: 0,
+          score: null,
         };
       byStudent[stuId].count++;
       if (r.status === 'present') byStudent[stuId].present++;
       if (r.status === 'late') byStudent[stuId].late++;
+      if (r.status === 'excused') byStudent[stuId].excused++;
+      if (r.status === 'absent') byStudent[stuId].absent++;
     });
 
-    Object.values(byClass).forEach(
-      (item) => (item.rate = calculateAttendanceRate(item.present, item.late, item.count))
-    );
-    Object.values(byStudent).forEach(
-      (item) => (item.rate = calculateAttendanceRate(item.present, item.late, item.count))
-    );
+    Object.values(byClass).forEach((item) => {
+      const c = calculateConductFromCounts(item);
+      item.rate = c.rate ?? 0;
+      item.score = c.score;
+    });
+    Object.values(byStudent).forEach((item) => {
+      const c = calculateConductFromCounts(item);
+      item.rate = c.rate ?? 0;
+      item.score = c.score;
+    });
     setAnalytics({
       totalRecords,
       totalPresent,
@@ -221,6 +266,8 @@ function AttendanceReportsContent() {
       totalLate,
       totalExcused,
       attendanceRate,
+      conductScore: overallConduct.score,
+      conductLabel: overallConduct.labelVi,
       byStatus,
       byClass,
       byStudent,
@@ -354,6 +401,8 @@ function AttendanceReportsContent() {
                 <AttendanceStatCards
                   totalRecords={analytics.totalRecords}
                   attendanceRate={analytics.attendanceRate}
+                  conductScore={analytics.conductScore}
+                  conductLabel={analytics.conductLabel}
                   totalPresent={analytics.totalPresent}
                   totalAbsent={analytics.totalAbsent}
                   totalLate={analytics.totalLate}

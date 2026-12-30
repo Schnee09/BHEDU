@@ -990,7 +990,7 @@ const ROLE_NAV_PRESETS: Partial<Record<UserRole, NavSection[]>> = {
         },
         {
           href: '/dashboard/parent/attendance',
-          label: 'Điểm danh của con',
+          label: 'Chuyên cần của con',
           icon: CheckCircle,
           permissions: ['attendance.view'],
         },
@@ -1041,8 +1041,8 @@ const ROLE_NAV_PRESETS: Partial<Record<UserRole, NavSection[]>> = {
           permissions: ['grades.view'],
         },
         {
-          href: '/dashboard/attendance/history',
-          label: 'Điểm danh của tôi',
+          href: '/dashboard/attendance',
+          label: 'Chuyên cần của tôi',
           icon: CheckCircle,
           permissions: ['attendance.view'],
         },

@@ -9,9 +9,18 @@ import { SkeletonStatCard } from '@/components/ui/skeleton';
 import Badge from '@/components/ui/badge';
 import Empty from '@/components/ui/empty';
 import { Card } from '@/components/ui';
-import { Loader2, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import Link from 'next/link';
+import {
+  Loader2,
+  CheckCircle,
+  Clock,
+  AlertCircle,
+  FileText,
+  AlertTriangle,
+  CalendarCheck,
+} from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
-import { calculateAttendanceRate } from '@/lib/attendance/rate';
+import { calculateConductFromCounts } from '@/lib/attendance/rate';
 import { getApprovedParentLinks } from '@/lib/parents/links';
 
 export default function ParentAttendancePage() {
@@ -23,6 +32,7 @@ export default function ParentAttendancePage() {
   const searchParams = useSearchParams();
   const requestedChildId = searchParams.get('child_id') || '';
   const [selectedChildId, setSelectedChildId] = useState<string>('');
+  const [selectedClassFilter, setSelectedClassFilter] = useState<string>('all');
   const preferredChildId =
     selectedChildId ||
     (requestedChildId && links.some((l) => l.student_id === requestedChildId)
@@ -36,7 +46,22 @@ export default function ParentAttendancePage() {
   );
 
   const activeChild = links.find((l) => l.student_id === activeChildId)?.student;
-  const attendance = useMemo(() => attendanceData?.data || [], [attendanceData]);
+  const rawAttendance = useMemo(() => attendanceData?.data || [], [attendanceData]);
+
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of rawAttendance) {
+      const id = a.class_id || a.class?.id;
+      const name = a.class?.name || id;
+      if (id && name) map.set(id, name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [rawAttendance]);
+
+  const attendance = useMemo(() => {
+    if (selectedClassFilter === 'all') return rawAttendance;
+    return rawAttendance.filter((a: any) => (a.class_id || a.class?.id) === selectedClassFilter);
+  }, [rawAttendance, selectedClassFilter]);
 
   // Calculate detailed counts from attendance history
   const attendanceStats = useMemo(() => {
@@ -48,10 +73,7 @@ export default function ParentAttendancePage() {
     return { total, present, late, absent, excused };
   }, [attendance]);
 
-  const calculatedRate = useMemo(
-    () => calculateAttendanceRate(attendance.map((record: any) => record.status)),
-    [attendance]
-  );
+  const conduct = useMemo(() => calculateConductFromCounts(attendanceStats), [attendanceStats]);
 
   if (linksLoading) {
     return (
@@ -89,50 +111,107 @@ export default function ParentAttendancePage() {
         <div>
           <h1 className="text-3xl font-black text-stone-900 dark:text-white uppercase tracking-tight flex items-center gap-3">
             <CheckCircle className="w-8 h-8 text-amber-500" />
-            Điểm danh của con
+            Chuyên cần của con
           </h1>
           <p className="text-stone-500 dark:text-stone-400 text-sm mt-1">
-            Theo dõi chuyên cần, nghỉ học và đi muộn hàng ngày của các con
+            Theo dõi điểm chuyên cần, nghỉ học và đi muộn hàng ngày của các con
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {activeChildId && (
+            <Link
+              href={`/dashboard/students/${activeChildId}/monthly-report`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-stone-200 dark:border-white/10 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-amber-500"
+            >
+              <FileText className="w-4 h-4" />
+              Phiếu báo tháng
+            </Link>
+          )}
+          <Link
+            href="/dashboard/requests"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            Xin nghỉ phép cho con
+          </Link>
         </div>
       </div>
 
       {/* Switcher */}
-      <ChildSwitcher
-        childrenList={childrenList}
-        selectedChildId={activeChildId}
-        onSelectChild={setSelectedChildId}
-      />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <ChildSwitcher
+          childrenList={childrenList}
+          selectedChildId={activeChildId}
+          onSelectChild={(id) => {
+            setSelectedChildId(id);
+            setSelectedClassFilter('all');
+          }}
+        />
+        {classOptions.length > 1 && (
+          <select
+            aria-label="Lọc theo lớp học"
+            value={selectedClassFilter}
+            onChange={(e) => setSelectedClassFilter(e.target.value)}
+            className="px-3.5 py-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-stone-900 text-xs font-bold"
+          >
+            <option value="all">Tất cả lớp của con</option>
+            {classOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {activeChildId &&
+        !attendanceLoading &&
+        (attendanceStats.absent > 0 || (conduct.score !== null && conduct.score < 6.5)) && (
+          <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/30 p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+            <div className="space-y-0.5">
+              <p className="font-bold">Lưu ý chuyên cần của {activeChild?.full_name}</p>
+              <p>
+                Hiện ghi nhận <strong>{attendanceStats.absent} buổi vắng không phép</strong>
+                {conduct.score !== null
+                  ? ` (điểm chuyên cần ${conduct.score}/10 — ${conduct.labelVi})`
+                  : ''}
+                . Nếu con nghỉ có lý do, phụ huynh vui lòng gửi đơn xin nghỉ phép để trung tâm cập
+                nhật sang Có phép.
+              </p>
+            </div>
+          </div>
+        )}
 
       {activeChildId && (
         <>
           {/* Summary Stats */}
           {attendanceLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <SkeletonStatCard />
               <SkeletonStatCard />
               <SkeletonStatCard />
               <SkeletonStatCard />
               <SkeletonStatCard />
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <StatCard
-                label="Tỷ lệ chuyên cần"
-                value={calculatedRate === null ? 'Chưa có dữ liệu' : `${calculatedRate}%`}
+                label="Điểm chuyên cần"
+                value={conduct.score === null ? '—' : `${conduct.score}/10`}
                 color={
-                  calculatedRate === null
+                  conduct.score === null
                     ? 'slate'
-                    : calculatedRate >= 90
+                    : conduct.score >= 8
                       ? 'emerald'
-                      : calculatedRate >= 75
+                      : conduct.score >= 6.5
                         ? 'orange'
                         : 'slate'
                 }
                 icon={<CheckCircle className="w-5 h-5" />}
                 subtitle={
-                  calculatedRate === null
-                    ? 'Chưa ghi nhận buổi điểm danh'
-                    : `Tính trên ${attendanceStats.total} buổi học`
+                  conduct.rate === null
+                    ? 'Chưa có dữ liệu điểm danh'
+                    : `${conduct.rate}% • ${conduct.labelVi}`
                 }
               />
               <StatCard
@@ -140,21 +219,28 @@ export default function ParentAttendancePage() {
                 value={attendanceStats.present}
                 color="emerald"
                 icon={<CheckCircle className="w-5 h-5 text-emerald-500" />}
-                subtitle="Số buổi tham gia đầy đủ"
+                subtitle="Đúng giờ (100%)"
               />
               <StatCard
                 label="Đi muộn"
                 value={attendanceStats.late}
                 color="orange"
                 icon={<Clock className="w-5 h-5 text-amber-500" />}
-                subtitle="Số buổi đi học muộn"
+                subtitle="Tính 75%"
               />
               <StatCard
-                label="Vắng mặt"
+                label="Có phép"
+                value={attendanceStats.excused}
+                color="slate"
+                icon={<CalendarCheck className="w-5 h-5 text-sky-500" />}
+                subtitle="Tính 50%"
+              />
+              <StatCard
+                label="Vắng không phép"
                 value={attendanceStats.absent}
                 color="slate"
                 icon={<AlertCircle className="w-5 h-5 text-rose-500" />}
-                subtitle={`${attendanceStats.excused} buổi nghỉ có phép`}
+                subtitle="Tính 0%"
               />
             </div>
           )}

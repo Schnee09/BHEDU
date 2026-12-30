@@ -24,7 +24,9 @@ describe('monthlyProgressSlip', () => {
       late: 1,
       excused: 0,
       absent: 1,
-      rate: 75,
+      rate: 68.8,
+      score: 6.9,
+      standingLabel: 'Khá',
     });
     expect(summary.grades).toEqual({ count: 2, average: 9 });
     expect(summary.finance).toEqual({

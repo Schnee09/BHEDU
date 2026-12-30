@@ -14,6 +14,7 @@ import { canAccessClass } from '@/lib/auth/classAccess';
 import { attendanceQuerySchema, createAttendanceSchema } from '@/lib/schemas';
 import { logger } from '@/lib/logger';
 import { notifyAttendanceAlerts } from '@/lib/notifications/academicAlerts';
+import { summarizeAttendanceStatuses } from '@/lib/attendance/metrics';
 
 // GET /api/attendance
 export const GET = createGetHandler(
@@ -42,8 +43,16 @@ export const GET = createGetHandler(
       return apiPaginated(data, pagination, { summary });
     };
 
-    if (['admin', 'super_admin', 'owner'].includes(user.role)) {
+    if (['admin', 'super_admin', 'owner', 'staff'].includes(user.role)) {
       return respondWithAttendance(validatedQuery);
+    }
+
+    if (user.role === 'tutor') {
+      return apiPaginated(
+        [],
+        { page: 1, pageSize: validatedQuery.limit || 50, total: 0 },
+        { summary: summarizeAttendanceStatuses([]) }
+      );
     }
 
     if (!['student', 'parent'].includes(user.role)) {

@@ -148,7 +148,7 @@ describe('aggregate report scopes', () => {
     expect(getAttendanceData).not.toHaveBeenCalled();
   });
 
-  it.each(['teacher', 'tutor', 'staff', 'student', 'parent'])(
+  it.each(['teacher', 'tutor', 'student', 'parent'])(
     'rejects %s from an inaccessible class report',
     async (role) => {
       authenticate(role);
@@ -169,6 +169,22 @@ describe('aggregate report scopes', () => {
       expect(classService.getClassById).not.toHaveBeenCalled();
     }
   );
+
+  it('allows staff to access center-wide attendance reports while still scoping grades', async () => {
+    authenticate('staff');
+    (canAccessClass as jest.Mock).mockResolvedValue(false);
+
+    const attendanceResponse = await getAttendanceReport(
+      request(`/api/reports/attendance?class_id=${CLASS_ID}`),
+      { params: Promise.resolve({}) } as any
+    );
+    const gradeResponse = await getGradeReport(request(`/api/reports/grades?classId=${CLASS_ID}`), {
+      params: Promise.resolve({}),
+    } as any);
+
+    expect(attendanceResponse.status).toBe(200);
+    expect(gradeResponse.status).toBe(403);
+  });
 
   it('allows an assigned tutor to load class-scoped attendance and grade reports', async () => {
     authenticate('tutor');

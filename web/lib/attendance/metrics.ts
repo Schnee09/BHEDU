@@ -1,4 +1,5 @@
 import { AttendanceStatus } from './types';
+import { ATTENDANCE_WEIGHTS, calculateConductFromCounts } from './rate';
 
 export interface AttendanceSummary {
   present: number;
@@ -7,38 +8,64 @@ export interface AttendanceSummary {
   excused: number;
   total: number;
   attendanceRate: number;
+  attendanceRateNullable: number | null;
+  conductScore: number | null;
+  conductLabel: string;
 }
 
-export function calculateAttendanceRate(present: number, late: number, total: number): number {
-  return total > 0 ? Math.round(((present + late) / total) * 100) : 0;
+export function calculateAttendanceRate(
+  present: number,
+  late: number,
+  total: number,
+  excused = 0
+): number {
+  if (total <= 0) return 0;
+  const weighted =
+    present * ATTENDANCE_WEIGHTS.present +
+    late * ATTENDANCE_WEIGHTS.late +
+    excused * ATTENDANCE_WEIGHTS.excused;
+  return Math.round((weighted / total) * 100);
 }
 
 export function summarizeAttendanceStatuses(
   records: ReadonlyArray<{ status: string }>
 ): AttendanceSummary {
-  const summary = records.reduce(
-    (counts, record) => {
+  const counts = records.reduce(
+    (acc, record) => {
       switch (record.status) {
         case AttendanceStatus.PRESENT:
-          counts.present += 1;
+          acc.present += 1;
           break;
         case AttendanceStatus.ABSENT:
-          counts.absent += 1;
+          acc.absent += 1;
           break;
         case AttendanceStatus.LATE:
-          counts.late += 1;
+          acc.late += 1;
           break;
         case AttendanceStatus.EXCUSED:
-          counts.excused += 1;
+          acc.excused += 1;
           break;
       }
-      return counts;
+      return acc;
     },
     { present: 0, absent: 0, late: 0, excused: 0 }
   );
 
   const total = records.length;
-  const attendanceRate = calculateAttendanceRate(summary.present, summary.late, total);
+  const conduct = calculateConductFromCounts(counts);
+  const attendanceRate = calculateAttendanceRate(
+    counts.present,
+    counts.late,
+    total,
+    counts.excused
+  );
 
-  return { ...summary, total, attendanceRate };
+  return {
+    ...counts,
+    total,
+    attendanceRate,
+    attendanceRateNullable: conduct.rate,
+    conductScore: conduct.score,
+    conductLabel: conduct.labelVi,
+  };
 }

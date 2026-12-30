@@ -1,302 +1,442 @@
-/// Attendance Reports Screen - View attendance summaries and statistics
+/// Attendance Reports Screen — Real data from /api/reports/attendance
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:intl/intl.dart';
 import '../../config/theme.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/attendance_score.dart';
+import '../../data/models/class_model.dart';
+import '../../data/repositories/attendance_repository.dart';
+import '../../data/repositories/classes_repository.dart';
+import '../../shared/providers/auth_provider.dart';
 
-class AttendanceReportsScreen extends ConsumerWidget {
+class AttendanceReportsScreen extends ConsumerStatefulWidget {
   const AttendanceReportsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AttendanceReportsScreen> createState() =>
+      _AttendanceReportsScreenState();
+}
+
+class _AttendanceReportsScreenState
+    extends ConsumerState<AttendanceReportsScreen> {
+  int _rangeDays = 30;
+  String? _selectedClassId;
+  List<ClassModel> _classes = [];
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic> _aggregates = const {};
+
+  bool get _isManagement {
+    final role = ref.read(authNotifierProvider).value?.role;
+    return role == UserRole.superAdmin ||
+        role == UserRole.owner ||
+        role == UserRole.admin ||
+        role == UserRole.staff;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _initAndLoad();
+  }
+
+  Future<void> _initAndLoad() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final classes = await ClassesRepository().getClasses();
+      if (!mounted) return;
+      String? classId = _selectedClassId;
+      if (!_isManagement && (classId == null || classId.isEmpty) && classes.isNotEmpty) {
+        classId = classes.first.id;
+      }
+      setState(() {
+        _classes = classes;
+        _selectedClassId = classId;
+      });
+      await _loadReport();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Không thể tải danh sách lớp: $e';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadReport() async {
+    if (!_isManagement && (_selectedClassId == null || _selectedClassId!.isEmpty)) {
+      setState(() {
+        _aggregates = const {};
+        _loading = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final now = DateTime.now();
+      final from = now.subtract(Duration(days: _rangeDays));
+      final fmt = DateFormat('yyyy-MM-dd');
+      final res = await AttendanceRepository().getAttendanceReport(
+        classId: _selectedClassId,
+        dateFrom: fmt.format(from),
+        dateTo: fmt.format(now),
+      );
+      if (!mounted) return;
+      setState(() {
+        _aggregates = (res['aggregates'] as Map<String, dynamic>?) ?? const {};
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Không thể tải báo cáo chuyên cần: $e';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMgmt = _isManagement;
+    final present = (_aggregates['present'] as num?)?.toInt() ?? 0;
+    final late = (_aggregates['late'] as num?)?.toInt() ?? 0;
+    final excused = (_aggregates['excused'] as num?)?.toInt() ?? 0;
+    final absent = (_aggregates['absent'] as num?)?.toInt() ?? 0;
+    final total = (_aggregates['total'] as num?)?.toInt() ?? (present + late + excused + absent);
+
+    final conduct = calculateConductFromCounts(
+      present: present,
+      late: late,
+      excused: excused,
+      absent: absent,
+    );
+
+    final byClass = (_aggregates['by_class'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final atRisk = (_aggregates['at_risk_students'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Báo cáo điểm danh'), elevation: 0),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Overall Stats
-            const _OverallStatsSection()
-                .animate()
-                .fadeIn(duration: 400.ms)
-                .slideY(begin: 0.1, end: 0),
-            const SizedBox(height: 24),
-
-            // Weekly Chart
-            const _WeeklyChartSection()
-                .animate(delay: 200.ms)
-                .fadeIn()
-                .slideY(begin: 0.1, end: 0),
-            const SizedBox(height: 24),
-
-            // Status Breakdown
-            const _StatusBreakdownSection()
-                .animate(delay: 300.ms)
-                .fadeIn()
-                .slideY(begin: 0.1, end: 0),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Overall Stats Cards
-class _OverallStatsSection extends StatelessWidget {
-  const _OverallStatsSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Tổng quan tháng này',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: context.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                icon: Icons.check_circle,
-                label: 'Có mặt',
-                value: '95%',
-                color: AppColors.success,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatCard(
-                icon: Icons.cancel,
-                label: 'Vắng',
-                value: '3%',
-                color: AppColors.error,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                icon: Icons.schedule,
-                label: 'Đi muộn',
-                value: '2%',
-                color: AppColors.warning,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatCard(
-                icon: Icons.event_note,
-                label: 'Tổng buổi',
-                value: '45',
-                color: AppColors.info,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Stat Card Widget
-class _StatCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  const _StatCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withAlpha(20),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withAlpha(40)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withAlpha(30),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 24),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-              Text(
-                label,
-                style: TextStyle(fontSize: 12, color: color.withAlpha(180)),
-              ),
-            ],
+      appBar: AppBar(
+        title: const Text('Báo cáo chuyên cần'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Làm mới',
+            onPressed: _loadReport,
           ),
         ],
       ),
-    );
-  }
-}
+      body: RefreshIndicator(
+        onRefresh: _loadReport,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // Timeframe chips
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final days in const [7, 30, 90])
+                  ChoiceChip(
+                    label: Text('$days ngày'),
+                    selected: _rangeDays == days,
+                    onSelected: (_) {
+                      setState(() => _rangeDays = days);
+                      _loadReport();
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
 
-/// Weekly Chart Section
-class _WeeklyChartSection extends StatelessWidget {
-  const _WeeklyChartSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withAlpha(20),
-                  borderRadius: BorderRadius.circular(8),
+            if (_classes.isNotEmpty)
+              DropdownButtonFormField<String?>(
+                initialValue: _selectedClassId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Phạm vi lớp học',
+                  isDense: true,
                 ),
-                child: const Icon(
-                  Icons.bar_chart,
-                  size: 18,
-                  color: AppColors.primary,
+                items: [
+                  if (isMgmt)
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Toàn trung tâm'),
+                    ),
+                  ..._classes.map(
+                    (c) => DropdownMenuItem<String?>(
+                      value: c.id,
+                      child: Text(c.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
+                onChanged: (val) {
+                  setState(() => _selectedClassId = val);
+                  _loadReport();
+                },
+              ),
+            const SizedBox(height: 16),
+
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_error != null)
+              Card(
+                color: AppColors.error.withValues(alpha: 0.1),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(_error!, style: const TextStyle(color: AppColors.error)),
+                ),
+              )
+            else if (total == 0)
+              const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(
+                  child: Text(
+                    'Chưa có dữ liệu điểm danh trong khoảng thời gian đã chọn.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              )
+            else ...[
+              // Overall Conduct Score Banner
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      conduct.score! >= 8.0
+                          ? AppColors.success
+                          : conduct.score! >= 6.5
+                              ? AppColors.warning
+                              : AppColors.error,
+                      AppColors.primaryDark,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      '${conduct.score!.toStringAsFixed(1)} / 10',
+                      style: const TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Điểm chuyên cần trung bình • ${conduct.rate}% • ${conduct.labelVi} ($total lượt)',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(height: 12),
+
+              // 4-status cards
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Có mặt',
+                      value: '$present',
+                      color: AppColors.present,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Đi muộn',
+                      value: '$late',
+                      color: AppColors.late,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Có phép',
+                      value: '$excused',
+                      color: AppColors.excused,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Vắng',
+                      value: '$absent',
+                      color: AppColors.absent,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Real Bar Chart by Status
               Text(
-                'Điểm danh theo tuần',
+                'Phân bổ trạng thái điểm danh',
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
                   color: context.textPrimary,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            height: 200,
-            child: BarChart(
-              BarChartData(
-                alignment: BarChartAlignment.spaceAround,
-                maxY: 100,
-                barTouchData: BarTouchData(enabled: false),
-                titlesData: FlTitlesData(
-                  show: true,
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (value, meta) {
-                        const days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-                        if (value.toInt() < days.length) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              days[value.toInt()],
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 12,
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 200,
+                child: BarChart(
+                  BarChartData(
+                    barGroups: [
+                      _makeBar(0, present.toDouble(), AppColors.present),
+                      _makeBar(1, late.toDouble(), AppColors.late),
+                      _makeBar(2, excused.toDouble(), AppColors.excused),
+                      _makeBar(3, absent.toDouble(), AppColors.absent),
+                    ],
+                    titlesData: FlTitlesData(
+                      topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          getTitlesWidget: (val, _) {
+                            const labels = ['Có mặt', 'Đi muộn', 'Có phép', 'Vắng'];
+                            final idx = val.toInt();
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                idx >= 0 && idx < labels.length ? labels[idx] : '',
+                                style: const TextStyle(fontSize: 11),
                               ),
-                            ),
-                          );
-                        }
-                        return const Text('');
-                      },
-                      reservedSize: 30,
+                            );
+                          },
+                        ),
+                      ),
                     ),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 35,
-                      getTitlesWidget: (value, meta) {
-                        return Text(
-                          '${value.toInt()}%',
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 10,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
+                    borderData: FlBorderData(show: false),
+                    gridData: const FlGridData(show: true),
                   ),
                 ),
-                borderData: FlBorderData(show: false),
-                gridData: FlGridData(
-                  show: true,
-                  drawVerticalLine: false,
-                  getDrawingHorizontalLine: (value) =>
-                      FlLine(color: context.borderSubtle, strokeWidth: 1),
-                ),
-                barGroups: [
-                  _makeBarGroup(0, 95),
-                  _makeBarGroup(1, 92),
-                  _makeBarGroup(2, 98),
-                  _makeBarGroup(3, 88),
-                  _makeBarGroup(4, 96),
-                  _makeBarGroup(5, 0),
-                  _makeBarGroup(6, 0),
-                ],
               ),
-            ),
-          ),
-        ],
+
+              if (byClass.isNotEmpty && _selectedClassId == null) ...[
+                const SizedBox(height: 24),
+                Text(
+                  'Theo từng lớp học',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: context.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...byClass.map((cls) {
+                  final score = (cls['conduct_score'] as num?)?.toDouble();
+                  return Card(
+                    color: context.surfaceCard,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      title: Text(
+                        cls['class_name']?.toString() ?? 'Lớp học',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        '${cls['present']} có mặt • ${cls['late']} muộn • ${cls['excused']} phép • ${cls['absent']} vắng',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            score != null ? '${score.toStringAsFixed(1)}/10' : '—',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                          Text(
+                            '${cls['attendance_rate'] ?? 0}%',
+                            style: TextStyle(fontSize: 11, color: context.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+
+              if (atRisk.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                Text(
+                  'Học sinh cần chú ý chuyên cần',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.error,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...atRisk.map((stu) {
+                  final score = (stu['conduct_score'] as num?)?.toDouble();
+                  return Card(
+                    color: context.surfaceCard,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: const Icon(Icons.warning_amber_rounded, color: AppColors.error),
+                      title: Text(
+                        stu['student_name']?.toString() ?? 'Học sinh',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        '${stu['class_name'] ?? ''} • Vắng ${stu['absent']} buổi • Đi muộn ${stu['late']} buổi',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: Text(
+                        score != null ? '${score.toStringAsFixed(1)}/10' : '—',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  BarChartGroupData _makeBarGroup(int x, double y) {
+  BarChartGroupData _makeBar(int x, double y, Color color) {
     return BarChartGroupData(
       x: x,
       barRods: [
         BarChartRodData(
           toY: y,
-          color: y >= 90
-              ? AppColors.success
-              : (y >= 80 ? AppColors.warning : AppColors.error),
-          width: 20,
+          color: color,
+          width: 28,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
         ),
       ],
@@ -304,148 +444,38 @@ class _WeeklyChartSection extends StatelessWidget {
   }
 }
 
-/// Status Breakdown Section
-class _StatusBreakdownSection extends StatelessWidget {
-  const _StatusBreakdownSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.info.withAlpha(20),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.pie_chart,
-                  size: 18,
-                  color: AppColors.info,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Phân bố trạng thái',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: context.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _StatusRow(
-            label: 'Có mặt',
-            count: 428,
-            percentage: 95,
-            color: AppColors.success,
-          ),
-          const SizedBox(height: 12),
-          _StatusRow(
-            label: 'Vắng không phép',
-            count: 12,
-            percentage: 3,
-            color: AppColors.error,
-          ),
-          const SizedBox(height: 12),
-          _StatusRow(
-            label: 'Đi muộn',
-            count: 8,
-            percentage: 2,
-            color: AppColors.warning,
-          ),
-          const SizedBox(height: 12),
-          _StatusRow(
-            label: 'Vắng có phép',
-            count: 2,
-            percentage: 0,
-            color: AppColors.info,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Status Row Widget
-class _StatusRow extends StatelessWidget {
+class _StatCard extends StatelessWidget {
   final String label;
-  final int count;
-  final int percentage;
+  final String value;
   final Color color;
 
-  const _StatusRow({
+  const _StatCard({
     required this.label,
-    required this.count,
-    required this.percentage,
+    required this.value,
     required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(color: context.textSecondary),
-          ),
-        ),
-        Text('$count', style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(width: 12),
-        Container(
-          width: 60,
-          height: 6,
-          decoration: BoxDecoration(
-            color: context.surfaceMuted,
-            borderRadius: BorderRadius.circular(3),
-          ),
-          child: FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: percentage / 100,
-            child: Container(
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(3),
-              ),
+    return Card(
+      color: context.surfaceCard,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: color),
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 40,
-          child: Text(
-            '$percentage%',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, color: context.textSecondary, fontWeight: FontWeight.w600),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

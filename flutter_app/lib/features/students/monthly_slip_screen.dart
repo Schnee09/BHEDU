@@ -87,7 +87,7 @@ class _MonthlySlipScreenState extends ConsumerState<MonthlySlipScreen> {
       'Kính gửi Quý Phụ huynh học sinh ${student['full_name'] ?? ''}${student['student_code'] != null ? ' (${student['student_code']})' : ''},',
       if (classes.isNotEmpty) '- Lớp đang học: ${classes.join(', ')}',
       if ((att['total'] as num? ?? 0) > 0 && att['rate'] != null)
-        '- Chuyên cần: Có mặt ${att['present'] ?? 0}/${att['total'] ?? 0} buổi (Đi muộn: ${att['late'] ?? 0}, Vắng: ${att['absent'] ?? 0} • Tỷ lệ: ${att['rate']}%).'
+        '- Chuyên cần: Có mặt ${att['present'] ?? 0}/${att['total'] ?? 0} buổi (Đi muộn: ${att['late'] ?? 0}, Có phép: ${att['excused'] ?? 0}, Vắng: ${att['absent'] ?? 0} • Tỷ lệ: ${att['rate']}%${att['score'] != null ? ' • Điểm CC: ${att['score']}/10' : ''}).'
       else
         '- Chuyên cần: Chưa có dữ liệu điểm danh.',
       if ((grades['count'] as num? ?? 0) > 0)
@@ -209,9 +209,9 @@ class _MonthlySlipScreenState extends ConsumerState<MonthlySlipScreen> {
               children: [
                 _MiniStat(label: 'Có mặt', value: '${att['present'] ?? 0}/${att['total'] ?? 0}', color: AppColors.success),
                 _MiniStat(
-                  label: 'Tỷ lệ',
-                  value: (att['total'] as num? ?? 0) > 0 && att['rate'] != null
-                      ? '${att['rate']}%'
+                  label: 'Điểm CC',
+                  value: (att['total'] as num? ?? 0) > 0 && att['score'] != null
+                      ? '${att['score']}/10 (${att['rate']}%)'
                       : '—',
                   color: AppColors.info,
                 ),

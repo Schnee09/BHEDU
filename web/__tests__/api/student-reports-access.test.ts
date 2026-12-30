@@ -163,7 +163,7 @@ describe('student report access', () => {
     expect(body.attendanceSummary).toMatchObject({
       totalDays: 3,
       presentDays: 2,
-      attendanceRate: 66.7,
+      attendanceRate: 58.3,
     });
   });
 

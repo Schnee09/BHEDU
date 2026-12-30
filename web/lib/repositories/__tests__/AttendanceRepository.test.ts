@@ -117,6 +117,6 @@ describe('AttendanceRepository write mapping', () => {
     expect(query.eq).toHaveBeenCalledWith('student_id', storedRecord.student_id);
     expect(query.gte).toHaveBeenCalledWith('date', '2026-10-01');
     expect(query.lte).toHaveBeenCalledWith('date', '2026-10-31');
-    expect(summary).toMatchObject({ total: 3, present: 1, late: 1, attendanceRate: 67 });
+    expect(summary).toMatchObject({ total: 3, present: 1, late: 1, attendanceRate: 58 });
   });
 });

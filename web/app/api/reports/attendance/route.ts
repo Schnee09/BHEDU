@@ -7,6 +7,7 @@ import { ValidationError } from '@/lib/api/errors';
 import { parseBoundedInteger } from '@/lib/api/queryParams';
 import { encodeCsvRow } from '@/lib/export/csv';
 import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
+import { calculateConductFromCounts } from '@/lib/attendance/rate';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export const GET = createGetHandler(
 
     const supabase = createServiceClient();
 
-    const isManagement = ['super_admin', 'owner', 'admin'].includes(user.role);
+    const isManagement = ['super_admin', 'owner', 'admin', 'staff'].includes(user.role);
     if (!isManagement) {
       if (!classId) {
         throw new ValidationError('class_id is required for class-scoped attendance reports');
@@ -73,8 +74,112 @@ export const GET = createGetHandler(
     const absent = processed.filter((p: any) => p.status === 'absent').length;
     const late = processed.filter((p: any) => p.status === 'late').length;
     const excused = processed.filter((p: any) => p.status === 'excused').length;
+    const overallConduct = calculateConductFromCounts({ present, late, excused, absent });
 
-    const aggregates = { total, present, absent, late, excused };
+    const classAccumulator = new Map<
+      string,
+      {
+        class_id: string;
+        class_name: string;
+        present: number;
+        late: number;
+        excused: number;
+        absent: number;
+      }
+    >();
+    const studentAccumulator = new Map<
+      string,
+      {
+        student_id: string;
+        student_name: string;
+        class_name: string;
+        present: number;
+        late: number;
+        excused: number;
+        absent: number;
+      }
+    >();
+
+    for (const row of processed) {
+      if (row.class_id) {
+        const cls = classAccumulator.get(row.class_id) || {
+          class_id: row.class_id,
+          class_name: row.class_name || 'Lớp học',
+          present: 0,
+          late: 0,
+          excused: 0,
+          absent: 0,
+        };
+        if (row.status === 'present') cls.present += 1;
+        else if (row.status === 'late') cls.late += 1;
+        else if (row.status === 'excused') cls.excused += 1;
+        else if (row.status === 'absent') cls.absent += 1;
+        classAccumulator.set(row.class_id, cls);
+      }
+
+      if (row.student_id) {
+        const stu = studentAccumulator.get(row.student_id) || {
+          student_id: row.student_id,
+          student_name: row.student_name || 'Học sinh',
+          class_name: row.class_name || '',
+          present: 0,
+          late: 0,
+          excused: 0,
+          absent: 0,
+        };
+        if (row.status === 'present') stu.present += 1;
+        else if (row.status === 'late') stu.late += 1;
+        else if (row.status === 'excused') stu.excused += 1;
+        else if (row.status === 'absent') stu.absent += 1;
+        studentAccumulator.set(row.student_id, stu);
+      }
+    }
+
+    const by_class = Array.from(classAccumulator.values())
+      .map((item) => {
+        const totalCls = item.present + item.late + item.excused + item.absent;
+        const conduct = calculateConductFromCounts(item);
+        return {
+          ...item,
+          total: totalCls,
+          attendance_rate: conduct.rate,
+          conduct_score: conduct.score,
+          conduct_label: conduct.labelVi,
+        };
+      })
+      .sort((a, b) => (a.conduct_score ?? 99) - (b.conduct_score ?? 99));
+
+    const at_risk_students = Array.from(studentAccumulator.values())
+      .map((item) => {
+        const totalStu = item.present + item.late + item.excused + item.absent;
+        const conduct = calculateConductFromCounts(item);
+        return {
+          ...item,
+          total: totalStu,
+          attendance_rate: conduct.rate,
+          conduct_score: conduct.score,
+          conduct_label: conduct.labelVi,
+        };
+      })
+      .filter(
+        (item) => (item.conduct_score !== null && item.conduct_score < 6.5) || item.absent >= 2
+      )
+      .sort((a, b) => (a.conduct_score ?? 99) - (b.conduct_score ?? 99))
+      .slice(0, 20);
+
+    const aggregates = {
+      total,
+      present,
+      absent,
+      late,
+      excused,
+      attendance_rate: overallConduct.rate,
+      conduct_score: overallConduct.score,
+      conduct_label: overallConduct.labelVi,
+      conduct_standing: overallConduct.standing,
+      by_class,
+      at_risk_students,
+    };
 
     if (format === 'csv') {
       const headers = [
@@ -91,7 +196,6 @@ export const GET = createGetHandler(
 
       if (processed.length > STREAM_THRESHOLD) {
         try {
-          // Enqueue Export Job
           const jobParams = {
             filters: { dateFrom, dateTo, academicYearId, classId, courseId },
             headers,
@@ -99,9 +203,6 @@ export const GET = createGetHandler(
             rowCount: processed.length,
           };
 
-          // We need admin client for this insert usually if RLS protects it?
-          // createServiceClient uses cookies, so it is the user.
-          // If user is Admin, it works.
           const { data: job } = await supabase
             .from('report_exports')
             .insert({

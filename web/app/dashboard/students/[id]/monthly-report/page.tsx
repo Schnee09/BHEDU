@@ -186,7 +186,7 @@ export default function StudentMonthlyReportPage() {
               <h2>1. Chuyên cần tháng {monthLabel}</h2>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-center">
               <div className="rounded-2xl bg-stone-50 dark:bg-stone-900 p-3 border border-stone-200/70 dark:border-stone-800">
                 <p className="text-[10px] font-bold uppercase text-stone-500">Tổng buổi</p>
                 <p className="text-lg font-black text-stone-900 dark:text-white">
@@ -209,6 +209,14 @@ export default function StudentMonthlyReportPage() {
                   {slip.summary.attendance.late}
                 </p>
               </div>
+              <div className="rounded-2xl bg-sky-50 dark:bg-sky-950/30 p-3 border border-sky-200/70 dark:border-sky-900">
+                <p className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-300">
+                  Có phép
+                </p>
+                <p className="text-lg font-black text-sky-700 dark:text-sky-300">
+                  {slip.summary.attendance.excused}
+                </p>
+              </div>
               <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/30 p-3 border border-rose-200/70 dark:border-rose-900">
                 <p className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
                   Vắng
@@ -217,12 +225,19 @@ export default function StudentMonthlyReportPage() {
                   {slip.summary.attendance.absent}
                 </p>
               </div>
-              <div className="col-span-2 sm:col-span-1 rounded-2xl bg-blue-50 dark:bg-blue-950/30 p-3 border border-blue-200/70 dark:border-blue-900">
+              <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/30 p-3 border border-blue-200/70 dark:border-blue-900">
                 <p className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">
-                  Tỷ lệ
+                  Điểm chuyên cần
                 </p>
                 <p className="text-lg font-black text-blue-700 dark:text-blue-300">
-                  {slip.summary.attendance.rate !== null ? `${slip.summary.attendance.rate}%` : '—'}
+                  {slip.summary.attendance.score !== null
+                    ? `${slip.summary.attendance.score}/10`
+                    : '—'}
+                </p>
+                <p className="text-[10px] font-semibold text-blue-600/80 dark:text-blue-300/80">
+                  {slip.summary.attendance.rate !== null
+                    ? `${slip.summary.attendance.rate}% • ${slip.summary.attendance.standingLabel}`
+                    : 'Chưa có dữ liệu'}
                 </p>
               </div>
             </div>

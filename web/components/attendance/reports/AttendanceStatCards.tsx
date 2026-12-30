@@ -6,6 +6,8 @@ import { ChartBarIcon, ArrowTrendingUpIcon } from '@heroicons/react/24/outline';
 interface AttendanceStatCardsProps {
   totalRecords: number;
   attendanceRate: number;
+  conductScore?: number | null;
+  conductLabel?: string;
   totalPresent: number;
   totalAbsent: number;
   totalLate: number;
@@ -17,6 +19,8 @@ interface AttendanceStatCardsProps {
 export function AttendanceStatCards({
   totalRecords,
   attendanceRate,
+  conductScore = null,
+  conductLabel = '',
   totalPresent,
   totalAbsent,
   totalLate,
@@ -50,8 +54,14 @@ export function AttendanceStatCards({
                 {t('attendance.report.attendanceRate')}
               </p>
               <p className={`text-4xl font-black tracking-tighter ${getRateColor(attendanceRate)}`}>
-                {attendanceRate}%
+                {totalRecords > 0 ? `${attendanceRate}%` : 'Chưa có dữ liệu'}
               </p>
+              {totalRecords > 0 && conductScore !== null && (
+                <p className="text-xs font-bold text-stone-500 mt-1">
+                  Điểm chuyên cần: {conductScore.toFixed(1)}/10
+                  {conductLabel ? ` • ${conductLabel}` : ''}
+                </p>
+              )}
             </div>
             <div className="p-3 bg-emerald-500/10 rounded-2xl">
               <ArrowTrendingUpIcon className="w-8 h-8 text-emerald-500" />

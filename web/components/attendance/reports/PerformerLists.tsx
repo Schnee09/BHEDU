@@ -6,6 +6,7 @@ interface Performer {
   name: string;
   studentId: string;
   rate: number;
+  score?: number | null;
 }
 
 interface PerformerListsProps {
@@ -29,13 +30,31 @@ export function PerformerLists({
         </h2>
         <div className="space-y-4">
           {topPerformers.map((student, index) => (
-            <div key={`top-${student.studentId || index}`} className="flex items-center gap-4 p-4 bg-white/60 rounded-2xl border border-white shadow-sm border-emerald-500/10">
+            <div
+              key={`top-${student.studentId || index}`}
+              className="flex items-center gap-4 p-4 bg-white/60 rounded-2xl border border-white shadow-sm border-emerald-500/10"
+            >
               <span className="text-sm font-black text-stone-300">#0{index + 1}</span>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-extrabold text-stone-900 truncate tracking-tight">{student.name}</p>
-                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">{student.studentId}</p>
+                <p className="text-sm font-extrabold text-stone-900 truncate tracking-tight">
+                  {student.name}
+                </p>
+                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">
+                  {student.studentId}
+                </p>
               </div>
-              <span className={`text-base font-black tracking-tighter ${getRateColor(student.rate)}`}>{student.rate}%</span>
+              <div className="text-right shrink-0">
+                <span
+                  className={`text-base font-black tracking-tighter block ${getRateColor(student.rate)}`}
+                >
+                  {student.rate}%
+                </span>
+                {student.score !== undefined && student.score !== null && (
+                  <span className="text-[10px] font-bold text-stone-400">
+                    {student.score.toFixed(1)}/10
+                  </span>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -47,12 +66,30 @@ export function PerformerLists({
         </h2>
         <div className="space-y-4">
           {bottomPerformers.map((student, index) => (
-            <div key={`bottom-${student.studentId || index}`} className="flex items-center gap-4 p-4 bg-white/60 rounded-2xl border border-white shadow-sm border-red-500/10">
+            <div
+              key={`bottom-${student.studentId || index}`}
+              className="flex items-center gap-4 p-4 bg-white/60 rounded-2xl border border-white shadow-sm border-red-500/10"
+            >
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-extrabold text-stone-900 truncate tracking-tight">{student.name}</p>
-                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">{student.studentId}</p>
+                <p className="text-sm font-extrabold text-stone-900 truncate tracking-tight">
+                  {student.name}
+                </p>
+                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">
+                  {student.studentId}
+                </p>
               </div>
-              <span className={`text-base font-black tracking-tighter ${getRateColor(student.rate)}`}>{student.rate}%</span>
+              <div className="text-right shrink-0">
+                <span
+                  className={`text-base font-black tracking-tighter block ${getRateColor(student.rate)}`}
+                >
+                  {student.rate}%
+                </span>
+                {student.score !== undefined && student.score !== null && (
+                  <span className="text-[10px] font-bold text-stone-400">
+                    {student.score.toFixed(1)}/10
+                  </span>
+                )}
+              </div>
             </div>
           ))}
         </div>

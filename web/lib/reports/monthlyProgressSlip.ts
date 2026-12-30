@@ -1,3 +1,5 @@
+import { calculateConductFromCounts } from '@/lib/attendance/rate';
+
 export interface SlipAttendanceRow {
   status: string;
 }
@@ -21,6 +23,8 @@ export interface MonthlySlipSummary {
     excused: number;
     absent: number;
     rate: number | null;
+    score: number | null;
+    standingLabel: string;
   };
   grades: {
     count: number;
@@ -59,8 +63,7 @@ export function summarizeMonthlySlip({
   }
 
   const total = present + late + excused + absent;
-  const attended = present + late;
-  const rate = total > 0 ? Math.round((attended / total) * 1000) / 10 : null;
+  const conduct = calculateConductFromCounts({ present, late, excused, absent });
 
   const numericScores: number[] = [];
   for (const g of grades) {
@@ -99,7 +102,16 @@ export function summarizeMonthlySlip({
   }
 
   return {
-    attendance: { total, present, late, excused, absent, rate },
+    attendance: {
+      total,
+      present,
+      late,
+      excused,
+      absent,
+      rate: conduct.rate,
+      score: conduct.score,
+      standingLabel: conduct.labelVi,
+    },
     grades: { count: numericScores.length, average },
     finance,
   };
@@ -131,8 +143,12 @@ export function buildMonthlySlipZaloText({
   }
 
   if (summary.attendance.total > 0 && summary.attendance.rate !== null) {
+    const scorePart =
+      summary.attendance.score !== null
+        ? ` • Điểm chuyên cần: ${summary.attendance.score}/10 (${summary.attendance.standingLabel})`
+        : '';
     lines.push(
-      `- Chuyên cần tháng ${monthLabel}: Có mặt ${summary.attendance.present}/${summary.attendance.total} buổi (Đi muộn: ${summary.attendance.late}, Có phép: ${summary.attendance.excused}, Vắng: ${summary.attendance.absent} • Tỷ lệ: ${summary.attendance.rate}%).`
+      `- Chuyên cần tháng ${monthLabel}: Có mặt ${summary.attendance.present}/${summary.attendance.total} buổi (Đi muộn: ${summary.attendance.late}, Có phép: ${summary.attendance.excused}, Vắng: ${summary.attendance.absent} • Tỷ lệ: ${summary.attendance.rate}%${scorePart}).`
     );
   } else {
     lines.push(`- Chuyên cần tháng ${monthLabel}: Chưa có dữ liệu điểm danh.`);

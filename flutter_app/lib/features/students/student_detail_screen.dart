@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../data/models/profile_model.dart';
+import '../../core/utils/attendance_score.dart';
 import '../../data/models/attendance_model.dart';
 import '../../data/models/grade_model.dart';
 import '../../data/repositories/students_repository.dart';
@@ -531,11 +532,14 @@ class _OverviewTab extends ConsumerWidget {
     String attendanceLabel = '—';
     final attendanceList = attendanceAsync.valueOrNull;
     if (attendanceList != null && attendanceList.isNotEmpty) {
-      final attended = attendanceList
-          .where((a) => a.status == AttendanceStatus.present || a.status == AttendanceStatus.late)
-          .length;
-      final rate = (attended / attendanceList.length) * 100;
-      attendanceLabel = '${rate.toStringAsFixed(0)}%';
+      final conduct = calculateConductFromCounts(
+        present: attendanceList.where((a) => a.status == AttendanceStatus.present).length,
+        late: attendanceList.where((a) => a.status == AttendanceStatus.late).length,
+        excused: attendanceList.where((a) => a.status == AttendanceStatus.excused).length,
+        absent: attendanceList.where((a) => a.status == AttendanceStatus.absent).length,
+      );
+      attendanceLabel =
+          conduct.score != null ? '${conduct.score!.toStringAsFixed(1)}/10' : '—';
     }
 
     String avgGradeLabel = '—';
