@@ -303,14 +303,6 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
                               final row = _rows[index];
                               final midCtrl = _midControllers[row.studentId]!;
                               final finCtrl = _finControllers[row.studentId]!;
-                              final midVal = _parseScore(midCtrl.text);
-                              final finVal = _parseScore(finCtrl.text);
-                              double? avg;
-                              if (midVal != null && finVal != null) {
-                                avg = (midVal * 2 + finVal * 3) / 5;
-                              } else {
-                                avg = midVal ?? finVal;
-                              }
 
                               return Card(
                                 color: context.surfaceCard,
@@ -351,33 +343,37 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
                                               ],
                                             ),
                                           ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: (avg == null
-                                                      ? AppColors.textMuted
-                                                      : avg >= 8
-                                                          ? AppColors.success
-                                                          : avg >= 5
-                                                              ? AppColors.info
-                                                              : AppColors.error)
-                                                  .withAlpha(26),
-                                              borderRadius: BorderRadius.circular(12),
-                                            ),
-                                            child: Text(
-                                              avg == null ? 'ĐTB: -' : 'ĐTB: ${avg.toStringAsFixed(1)}',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: avg == null
-                                                    ? AppColors.textMuted
-                                                    : avg >= 8
-                                                        ? AppColors.success
-                                                        : avg >= 5
-                                                            ? AppColors.info
-                                                            : AppColors.error,
-                                              ),
-                                            ),
+                                          ListenableBuilder(
+                                            listenable: Listenable.merge([midCtrl, finCtrl]),
+                                            builder: (context, _) {
+                                              final midVal = _parseScore(midCtrl.text);
+                                              final finVal = _parseScore(finCtrl.text);
+                                              final double? avg = (midVal != null && finVal != null)
+                                                  ? (((midVal + finVal) / 2) * 10).round() / 10
+                                                  : (midVal ?? finVal);
+                                              final color = avg == null
+                                                  ? AppColors.textMuted
+                                                  : avg >= 8
+                                                      ? AppColors.success
+                                                      : avg >= 5
+                                                          ? AppColors.info
+                                                          : AppColors.error;
+                                              return Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: color.withAlpha(26),
+                                                  borderRadius: BorderRadius.circular(12),
+                                                ),
+                                                child: Text(
+                                                  avg == null ? 'ĐTB: -' : 'ĐTB: ${avg.toStringAsFixed(1)}',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: color,
+                                                  ),
+                                                ),
+                                              );
+                                            },
                                           ),
                                         ],
                                       ),
@@ -390,11 +386,10 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
                                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                               textAlign: TextAlign.center,
                                               decoration: const InputDecoration(
-                                                labelText: 'Giữa kỳ (×2)',
+                                                labelText: 'Giữa kỳ (50%)',
                                                 isDense: true,
                                                 border: OutlineInputBorder(),
                                               ),
-                                              onChanged: (_) => setState(() {}),
                                             ),
                                           ),
                                           const SizedBox(width: 10),
@@ -404,11 +399,10 @@ class _GradeEntryScreenState extends ConsumerState<GradeEntryScreen> {
                                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                               textAlign: TextAlign.center,
                                               decoration: const InputDecoration(
-                                                labelText: 'Cuối kỳ (×3)',
+                                                labelText: 'Cuối kỳ (50%)',
                                                 isDense: true,
                                                 border: OutlineInputBorder(),
                                               ),
-                                              onChanged: (_) => setState(() {}),
                                             ),
                                           ),
                                         ],

@@ -2,6 +2,7 @@
 /// Backed by the exact same atomic Next.js APIs as the Web dashboard.
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   bool _loading = true;
   String? _error;
@@ -37,11 +39,34 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _invoices = [];
   List<Map<String, dynamic>> _payments = [];
+  int _invoicePage = 1;
+  int _paymentPage = 1;
+  bool _hasMoreInvoices = false;
+  bool _hasMorePayments = false;
+  bool _loadingMoreInvoices = false;
+  bool _loadingMorePayments = false;
   List<Map<String, dynamic>> _classes = [];
   Map<String, dynamic> _classSummary = {};
   List<Map<String, dynamic>> _paymentMethods = [];
 
   final _currency = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0);
+
+  static String _paymentStatusVi(String status) {
+    switch (status.toLowerCase()) {
+      case 'received':
+        return 'Đã thu';
+      case 'verified':
+        return 'Đã xác minh';
+      case 'refunded':
+        return 'Đã hoàn tiền';
+      case 'pending':
+        return 'Chờ xử lý';
+      case 'cancelled':
+        return 'Đã hủy';
+      default:
+        return status;
+    }
+  }
 
   @override
   void initState() {
@@ -52,6 +77,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -128,12 +154,72 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
     ]);
 
     if (!mounted) return;
+    final invoicesList =
+        (results[1]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+    final paymentsList =
+        (results[2]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
     setState(() {
       _overview = (results[0]['data'] as Map<String, dynamic>?) ?? results[0];
-      _invoices = (results[1]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
-      _payments = (results[2]['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      _invoices = invoicesList;
+      _payments = paymentsList;
+      _invoicePage = 1;
+      _paymentPage = 1;
+      _hasMoreInvoices = invoicesList.length >= 30;
+      _hasMorePayments = paymentsList.length >= 30;
       _classSummary = (results[3]['data'] as Map<String, dynamic>?) ?? {};
     });
+  }
+
+  Future<void> _loadMoreInvoices() async {
+    if (_loadingMoreInvoices || !_hasMoreInvoices || _selectedYearId.isEmpty) return;
+    setState(() => _loadingMoreInvoices = true);
+    try {
+      final nextPage = _invoicePage + 1;
+      final res = await ref.read(webApiClientProvider).getJson(
+        '/api/admin/finance/invoices',
+        queryParameters: {
+          'academic_year_id': _selectedYearId,
+          'page': '$nextPage',
+          'limit': '30',
+          if (_selectedStatus.isNotEmpty) 'status': _selectedStatus,
+          if (_searchController.text.trim().isNotEmpty) 'search': _searchController.text.trim(),
+        },
+      );
+      final batch = (res['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      if (!mounted) return;
+      setState(() {
+        _invoicePage = nextPage;
+        _invoices = [..._invoices, ...batch];
+        _hasMoreInvoices = batch.length >= 30;
+      });
+    } finally {
+      if (mounted) setState(() => _loadingMoreInvoices = false);
+    }
+  }
+
+  Future<void> _loadMorePayments() async {
+    if (_loadingMorePayments || !_hasMorePayments || _selectedYearId.isEmpty) return;
+    setState(() => _loadingMorePayments = true);
+    try {
+      final nextPage = _paymentPage + 1;
+      final res = await ref.read(webApiClientProvider).getJson(
+        '/api/admin/finance/payments',
+        queryParameters: {
+          'academic_year_id': _selectedYearId,
+          'page': '$nextPage',
+          'limit': '30',
+        },
+      );
+      final batch = (res['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+      if (!mounted) return;
+      setState(() {
+        _paymentPage = nextPage;
+        _payments = [..._payments, ...batch];
+        _hasMorePayments = batch.length >= 30;
+      });
+    } finally {
+      if (mounted) setState(() => _loadingMorePayments = false);
+    }
   }
 
   Future<void> _refresh() async {
@@ -338,7 +424,16 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                 child: TextField(
                   controller: _searchController,
                   textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _refresh(),
+                  onChanged: (_) {
+                    _searchDebounce?.cancel();
+                    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+                      if (mounted) _refresh();
+                    });
+                  },
+                  onSubmitted: (_) {
+                    _searchDebounce?.cancel();
+                    _refresh();
+                  },
                   decoration: const InputDecoration(
                     hintText: 'Tìm tên hoặc mã học sinh...',
                     prefixIcon: Icon(Icons.search),
@@ -488,6 +583,23 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                 ),
               );
             }),
+          if (_hasMoreInvoices)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: OutlinedButton.icon(
+                  onPressed: _loadingMoreInvoices ? null : _loadMoreInvoices,
+                  icon: _loadingMoreInvoices
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.expand_more),
+                  label: const Text('Tải thêm hóa đơn'),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -545,7 +657,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${methodName.isNotEmpty ? '$methodName • ' : ''}$dateRaw • $status',
+                        '${methodName.isNotEmpty ? '$methodName • ' : ''}$dateRaw • ${_paymentStatusVi(status)}',
                         style: TextStyle(fontSize: 12, color: context.textSecondary),
                       ),
                       if (refunded > 0)
@@ -569,6 +681,23 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                 ),
               );
             }),
+          if (_hasMorePayments)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: OutlinedButton.icon(
+                  onPressed: _loadingMorePayments ? null : _loadMorePayments,
+                  icon: _loadingMorePayments
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.expand_more),
+                  label: const Text('Tải thêm phiếu thu'),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -646,18 +775,26 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
       ),
     );
 
+    final monthText = monthCtrl.text.trim();
+    final dueText = dueCtrl.text.trim();
+    final amountText = amountCtrl.text.trim();
+    final descText = descCtrl.text.trim();
+    monthCtrl.dispose();
+    dueCtrl.dispose();
+    amountCtrl.dispose();
+    descCtrl.dispose();
     if (ok != true || classId == null || !mounted) return;
     try {
-      final parsedAmount = double.tryParse(amountCtrl.text.trim());
+      final parsedAmount = double.tryParse(amountText);
       await ref.read(webApiClientProvider).postJson(
         '/api/admin/finance/invoices/bulk',
         body: {
           'class_id': classId,
           'academic_year_id': _selectedYearId,
-          'month': monthCtrl.text.trim(),
-          'due_date': dueCtrl.text.trim(),
+          'month': monthText,
+          'due_date': dueText,
           if (parsedAmount != null && parsedAmount >= 0) 'amount': parsedAmount,
-          if (descCtrl.text.trim().isNotEmpty) 'description': descCtrl.text.trim(),
+          if (descText.isNotEmpty) 'description': descText,
         },
       );
       if (mounted) {
@@ -697,8 +834,9 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
         ],
       ),
     );
-    if (ok != true || !mounted) return;
     final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (ok != true || !mounted) return;
     if (reason.length < 3) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Vui lòng nhập lý do hủy ít nhất 3 ký tự')),
@@ -756,10 +894,19 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
         ],
       ),
     );
-    if (ok != true || !mounted) return;
     final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
     final reason = reasonCtrl.text.trim();
-    if (amount <= 0 || reason.length < 3) return;
+    amountCtrl.dispose();
+    reasonCtrl.dispose();
+    if (ok != true || !mounted) return;
+    if (amount <= 0 || reason.length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng nhập số tiền hoàn > 0 và lý do ít nhất 3 ký tự'),
+        ),
+      );
+      return;
+    }
 
     try {
       await ref.read(webApiClientProvider).postJson(
@@ -926,9 +1073,17 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
       ),
     );
 
-    if (confirmed != true || !mounted) return;
     final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
-    if (amount <= 0) return;
+    final refText = refCtrl.text.trim();
+    amountCtrl.dispose();
+    refCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+    if (amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng nhập số tiền thu lớn hơn 0')),
+      );
+      return;
+    }
 
     try {
       final api = ref.read(webApiClientProvider);
@@ -938,7 +1093,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
         body: {
           'amount': amount,
           if (methodId != null) 'payment_method_id': methodId,
-          if (refCtrl.text.trim().isNotEmpty) 'reference_number': refCtrl.text.trim(),
+          if (refText.isNotEmpty) 'reference_number': refText,
         },
       );
       if (mounted) {
@@ -997,15 +1152,29 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
       ),
     );
 
+    final bankName = bankCtrl.text.trim();
+    final acctNumber = acctCtrl.text.replaceAll(RegExp(r'\s+'), '');
+    final holderName = holderCtrl.text.trim();
+    final branchName = branchCtrl.text.trim();
+    bankCtrl.dispose();
+    acctCtrl.dispose();
+    holderCtrl.dispose();
+    branchCtrl.dispose();
     if (ok != true || !mounted) return;
+    if (bankName.isEmpty || acctNumber.isEmpty || holderName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng nhập đầy đủ tên ngân hàng, số TK và chủ TK')),
+      );
+      return;
+    }
     try {
       await ref.read(webApiClientProvider).putJson(
         '/api/admin/finance/bank-settings',
         body: {
-          'bankName': bankCtrl.text.trim(),
-          'accountNumber': acctCtrl.text.replaceAll(RegExp(r'\s+'), ''),
-          'accountHolder': holderCtrl.text.trim(),
-          'bankBranch': branchCtrl.text.trim(),
+          'bankName': bankName,
+          'accountNumber': acctNumber,
+          'accountHolder': holderName,
+          'bankBranch': branchName,
         },
       );
       ref.invalidate(centerBankInfoProvider);

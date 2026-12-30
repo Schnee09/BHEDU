@@ -50,13 +50,13 @@ final timetableSlotsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) 
         : const <Map<String, dynamic>>[];
     await CacheService.saveList(cacheKey, slots);
     await CacheService.updateLastSync();
-    ref.read(isOfflineCacheActiveProvider.notifier).state = false;
+    ref.read(timetableOfflineCacheProvider.notifier).state = false;
     return slots;
   } on WebApiException catch (e) {
     if (e.statusCode == 0) {
       final cached = CacheService.getList(cacheKey);
       if (cached != null) {
-        ref.read(isOfflineCacheActiveProvider.notifier).state = true;
+        ref.read(timetableOfflineCacheProvider.notifier).state = true;
         return cached;
       }
     }
@@ -111,7 +111,7 @@ class TimetableScreen extends ConsumerWidget {
         },
         child: Column(
           children: [
-            if (ref.watch(isOfflineCacheActiveProvider))
+            if (ref.watch(timetableOfflineCacheProvider))
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

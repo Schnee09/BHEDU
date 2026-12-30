@@ -19,6 +19,10 @@ class WebApiException implements Exception {
 }
 
 class WebApiClient {
+  static final HttpClient _sharedClient = HttpClient()
+    ..connectionTimeout = ApiConstants.timeout
+    ..idleTimeout = const Duration(seconds: 30);
+
   final String baseUrl;
   final Duration timeout;
 
@@ -26,6 +30,8 @@ class WebApiClient {
     this.baseUrl = ApiConstants.webBaseUrl,
     this.timeout = ApiConstants.timeout,
   });
+
+  static HttpClient get sharedClient => _sharedClient;
 
   String? _getAccessToken() {
     try {
@@ -88,7 +94,7 @@ class WebApiClient {
     Map<String, String>? extraHeaders,
   }) async {
     final uri = buildUri(path, queryParameters);
-    final client = HttpClient()..connectionTimeout = timeout;
+    final client = _sharedClient;
 
     try {
       final request = await client.openUrl(method, uri).timeout(timeout);
@@ -135,8 +141,6 @@ class WebApiClient {
       rethrow;
     } catch (e) {
       throw WebApiException(0, 'Không thể kết nối máy chủ: $e');
-    } finally {
-      client.close(force: true);
     }
   }
 }

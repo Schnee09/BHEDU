@@ -66,11 +66,15 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
       final studentsRepo = StudentsRepository();
       final attendanceRepo = AttendanceRepository();
 
-      final students = await studentsRepo.getStudentsInClass(widget.classId);
-      final existing = await attendanceRepo.getClassAttendance(
-        classId: widget.classId,
-        date: _dateKey,
-      );
+      final results = await Future.wait([
+        studentsRepo.getStudentsInClass(widget.classId),
+        attendanceRepo.getClassAttendance(
+          classId: widget.classId,
+          date: _dateKey,
+        ),
+      ]);
+      final students = results[0] as List<ProfileModel>;
+      final existing = results[1] as List<dynamic>;
 
       final existingByStudent = {
         for (final r in existing) r.studentId: r,
@@ -150,8 +154,10 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
         ],
       ),
     );
+    final nextText = controller.text.trim();
+    controller.dispose();
     if (result != null) {
-      setState(() => entry.notes = result);
+      setState(() => entry.notes = nextText);
     }
   }
 

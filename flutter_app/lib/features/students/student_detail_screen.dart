@@ -518,13 +518,33 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
 }
 
 /// Overview Tab Content
-class _OverviewTab extends StatelessWidget {
+class _OverviewTab extends ConsumerWidget {
   final ProfileModel student;
 
   const _OverviewTab({required this.student});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final attendanceAsync = ref.watch(studentAttendanceProvider(student.id));
+    final gradesAsync = ref.watch(studentGradesProvider(student.id));
+
+    String attendanceLabel = '—';
+    final attendanceList = attendanceAsync.valueOrNull;
+    if (attendanceList != null && attendanceList.isNotEmpty) {
+      final attended = attendanceList
+          .where((a) => a.status == AttendanceStatus.present || a.status == AttendanceStatus.late)
+          .length;
+      final rate = (attended / attendanceList.length) * 100;
+      attendanceLabel = '${rate.toStringAsFixed(0)}%';
+    }
+
+    String avgGradeLabel = '—';
+    final gradesList = gradesAsync.valueOrNull;
+    if (gradesList != null && gradesList.isNotEmpty) {
+      final total = gradesList.fold<double>(0, (sum, g) => sum + g.score);
+      avgGradeLabel = (total / gradesList.length).toStringAsFixed(1);
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -545,7 +565,7 @@ class _OverviewTab extends StatelessWidget {
                 child: _QuickStatCard(
                   icon: Icons.check_circle,
                   label: 'Chuyên cần',
-                  value: '-%',
+                  value: attendanceLabel,
                   color: AppColors.success,
                 ),
               ),
@@ -554,7 +574,7 @@ class _OverviewTab extends StatelessWidget {
                 child: _QuickStatCard(
                   icon: Icons.grade,
                   label: 'Điểm TB',
-                  value: '-',
+                  value: avgGradeLabel,
                   color: AppColors.primary,
                 ),
               ),
@@ -677,7 +697,7 @@ class _GradesTab extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    title: Text(grade.subjectName ?? 'Subject'),
+                    title: Text(grade.subjectName ?? 'Môn học'),
                     subtitle: Text(grade.category.labelVi),
                     trailing: Icon(
                       Icons.chevron_right,

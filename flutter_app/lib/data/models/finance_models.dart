@@ -294,9 +294,10 @@ class InvoiceItemModel {
 
 /// Payment Status Enum
 enum PaymentStatus {
-  pending('pending', 'Đang xử lý'),
-  received('received', 'Đã nhận'),
+  pending('pending', 'Chờ xử lý'),
+  received('received', 'Đã thu'),
   verified('verified', 'Đã xác minh'),
+  refunded('refunded', 'Đã hoàn tiền'),
   cancelled('cancelled', 'Đã hủy');
 
   const PaymentStatus(this.value, this.labelVi);

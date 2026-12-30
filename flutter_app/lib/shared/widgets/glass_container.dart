@@ -17,6 +17,7 @@ class GlassContainer extends ConsumerWidget {
   final double? borderRadius;
   final bool showBorder;
   final bool showGlow;
+  final bool enableBlur;
   final Color? glowColor;
 
   const GlassContainer({
@@ -27,6 +28,7 @@ class GlassContainer extends ConsumerWidget {
     this.borderRadius,
     this.showBorder = true,
     this.showGlow = false,
+    this.enableBlur = false,
     this.glowColor,
   });
 
@@ -40,6 +42,39 @@ class GlassContainer extends ConsumerWidget {
 
     final effectiveRadius = borderRadius ?? (16 * densityMultiplier);
     final effectiveGlowColor = glowColor ?? palette.primary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final content = Container(
+      padding: padding ?? EdgeInsets.all(16 * densityMultiplier),
+      decoration: BoxDecoration(
+        // Glass background adaptive to Light and Dark theme
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [
+                  AppColors.surface.withAlpha((glassOpacity * 255).toInt()),
+                  AppColors.surfaceVariant.withAlpha(
+                    ((glassOpacity - 0.1).clamp(0.0, 1.0) * 255).toInt(),
+                  ),
+                ]
+              : [
+                  Colors.white.withAlpha(245),
+                  const Color(0xFFFAF8F5).withAlpha(240),
+                ],
+        ),
+        borderRadius: BorderRadius.circular(effectiveRadius),
+        border: showBorder
+            ? Border.all(
+                color: isDark
+                    ? AppColors.borderSubtle.withAlpha(128)
+                    : const Color(0xFFE7E5E4),
+                width: 1,
+              )
+            : null,
+      ),
+      child: child,
+    );
 
     return Container(
       margin: margin,
@@ -57,43 +92,15 @@ class GlassContainer extends ConsumerWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(effectiveRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: blurStrength,
-            sigmaY: blurStrength,
-          ),
-          child: Container(
-            padding: padding ?? EdgeInsets.all(16 * densityMultiplier),
-            decoration: BoxDecoration(
-              // Glass background adaptive to Light and Dark theme
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: Theme.of(context).brightness == Brightness.dark
-                    ? [
-                        AppColors.surface.withAlpha((glassOpacity * 255).toInt()),
-                        AppColors.surfaceVariant.withAlpha(
-                          ((glassOpacity - 0.1).clamp(0.0, 1.0) * 255).toInt(),
-                        ),
-                      ]
-                    : [
-                        Colors.white.withAlpha(240),
-                        const Color(0xFFFAF8F5).withAlpha(235),
-                      ],
-              ),
-              borderRadius: BorderRadius.circular(effectiveRadius),
-              border: showBorder
-                  ? Border.all(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppColors.borderSubtle.withAlpha(128)
-                          : const Color(0xFFE7E5E4),
-                      width: 1,
-                    )
-                  : null,
-            ),
-            child: child,
-          ),
-        ),
+        child: enableBlur && isDark && blurStrength > 0
+            ? BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: blurStrength,
+                  sigmaY: blurStrength,
+                ),
+                child: content,
+              )
+            : content,
       ),
     );
   }

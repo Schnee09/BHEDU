@@ -107,6 +107,7 @@ class FinanceScreen extends ConsumerWidget {
             onPressed: () {
               ref.invalidate(parentChildrenProvider);
               ref.invalidate(studentInvoicesProvider);
+              ref.invalidate(studentPaymentsProvider);
               ref.invalidate(centerBankInfoProvider);
             },
           ),
@@ -224,6 +225,77 @@ class FinanceScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
+                      const SizedBox(height: 12),
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final paymentsAsync = ref.watch(studentPaymentsProvider);
+                          return paymentsAsync.when(
+                            data: (payments) {
+                              if (payments.isEmpty) return const SizedBox.shrink();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SectionHeader(
+                                    title: 'Lịch sử thanh toán (${payments.length})',
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ...payments.map(
+                                    (pay) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 10),
+                                      child: AppCard(
+                                        padding: const EdgeInsets.all(14),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.all(8),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.success.withAlpha(24),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: const Icon(
+                                                Icons.receipt_long_outlined,
+                                                color: AppColors.success,
+                                                size: 20,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    currencyFormat.format(pay.amount),
+                                                    style: const TextStyle(
+                                                      fontWeight: FontWeight.bold,
+                                                      fontSize: 15,
+                                                      color: AppColors.success,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    '${DateFormat('dd/MM/yyyy').format(pay.paymentDate)}'
+                                                    '${pay.paymentMethodName != null ? ' • ${pay.paymentMethodName}' : ''}'
+                                                    ' • ${pay.status.labelVi}',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: context.textSecondary,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                            loading: () => const SizedBox.shrink(),
+                            error: (_, __) => const SizedBox.shrink(),
+                          );
+                        },
+                      ),
                     ],
                   );
                 },

@@ -21,7 +21,7 @@ final classesRepositoryProvider = Provider<ClassesRepository>((ref) {
 final classesListProvider = FutureProvider<List<ClassModel>>((ref) async {
   final repo = ref.watch(classesRepositoryProvider);
   final classes = await repo.getClasses();
-  ref.read(isOfflineCacheActiveProvider.notifier).state = CacheService.lastFetchWasOffline;
+  ref.read(classesOfflineCacheProvider.notifier).state = CacheService.lastFetchWasOffline;
   return classes;
 });
 
@@ -56,7 +56,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
       ),
       body: Column(
         children: [
-          if (ref.watch(isOfflineCacheActiveProvider))
+          if (ref.watch(classesOfflineCacheProvider))
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

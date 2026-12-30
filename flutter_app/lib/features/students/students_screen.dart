@@ -1,6 +1,7 @@
 /// Students Screen - List and manage students
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,27 +30,37 @@ final searchQueryProvider = StateProvider<String>((ref) => '');
 /// Student status filter provider (null = show all)
 final studentStatusFilterProvider = StateProvider<StudentStatus?>((ref) => null);
 
-/// Filtered students provider
+/// Student pagination limit provider
+final studentsPageProvider = StateProvider<int>((ref) => 1);
+
+/// Filtered students provider (supports multi-page loading via page * 50)
 final filteredStudentsProvider = FutureProvider<List<ProfileModel>>((
   ref,
 ) async {
   final query = ref.watch(searchQueryProvider);
   final statusFilter = ref.watch(studentStatusFilterProvider);
+  final maxPage = ref.watch(studentsPageProvider);
   final repo = ref.watch(studentsRepositoryProvider);
 
-  List<ProfileModel> students;
-  if (query.isEmpty) {
-    students = await repo.getStudents();
-  } else {
-    students = await repo.searchStudents(query);
+  const pageSize = 50;
+  final collected = <ProfileModel>[];
+  final seenIds = <String>{};
+
+  for (int p = 1; p <= maxPage; p++) {
+    final batch = await repo.getStudents(
+      page: p,
+      limit: pageSize,
+      search: query.isEmpty ? null : query,
+      status: statusFilter?.value,
+    );
+    for (final s in batch) {
+      if (seenIds.add(s.id)) collected.add(s);
+    }
+    if (batch.length < pageSize) break;
   }
 
-  if (statusFilter != null) {
-    students = students.where((s) => s.status == statusFilter).toList();
-  }
-
-  ref.read(isOfflineCacheActiveProvider.notifier).state = CacheService.lastFetchWasOffline;
-  return students;
+  ref.read(studentsOfflineCacheProvider.notifier).state = CacheService.lastFetchWasOffline;
+  return collected;
 });
 
 class StudentsScreen extends ConsumerStatefulWidget {
@@ -61,9 +72,11 @@ class StudentsScreen extends ConsumerStatefulWidget {
 
 class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   final _searchController = TextEditingController();
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -108,7 +121,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ),
       body: Column(
         children: [
-          if (ref.watch(isOfflineCacheActiveProvider))
+          if (ref.watch(studentsOfflineCacheProvider))
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -135,7 +148,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                     ? IconButton(
                         icon: const Icon(Icons.clear),
                         onPressed: () {
+                          _debounce?.cancel();
                           _searchController.clear();
+                          ref.read(studentsPageProvider.notifier).state = 1;
                           ref.read(searchQueryProvider.notifier).state = '';
                         },
                       )
@@ -143,7 +158,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
               ),
               onChanged: (value) {
-                ref.read(searchQueryProvider.notifier).state = value;
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 350), () {
+                  if (!mounted) return;
+                  ref.read(studentsPageProvider.notifier).state = 1;
+                  ref.read(searchQueryProvider.notifier).state = value;
+                });
               },
             ),
           ),
@@ -174,15 +194,34 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 await ref.read(filteredStudentsProvider.future);
               },
               child: studentsAsync.when(
-                data: (students) => students.isEmpty
-                    ? const _EmptyState()
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: students.length,
-                        itemBuilder: (context, index) {
-                          return _StudentCard(student: students[index]);
-                        },
-                      ),
+                data: (students) {
+                  final currentPage = ref.watch(studentsPageProvider);
+                  final canLoadMore = students.length >= currentPage * 50;
+                  return students.isEmpty
+                      ? const _EmptyState()
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: students.length + (canLoadMore ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index == students.length) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                child: Center(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      ref.read(studentsPageProvider.notifier).state =
+                                          currentPage + 1;
+                                    },
+                                    icon: const Icon(Icons.expand_more),
+                                    label: const Text('Tải thêm học sinh'),
+                                  ),
+                                ),
+                              );
+                            }
+                            return _StudentCard(student: students[index]);
+                          },
+                        );
+                },
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => Center(
                   child: Column(

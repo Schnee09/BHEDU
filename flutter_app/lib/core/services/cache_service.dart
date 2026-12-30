@@ -142,8 +142,11 @@ final connectivityProvider = StateProvider<ConnectivityState>((ref) {
   return ConnectivityState.online;
 });
 
-/// True when the latest Classes / Students / Timetable view fell back to offline cache
+/// Scoped offline cache indicators per screen so one offline fetch doesn't leak banners globally
 final isOfflineCacheActiveProvider = StateProvider<bool>((ref) => false);
+final studentsOfflineCacheProvider = StateProvider<bool>((ref) => false);
+final classesOfflineCacheProvider = StateProvider<bool>((ref) => false);
+final timetableOfflineCacheProvider = StateProvider<bool>((ref) => false);
 
 /// Cache status provider
 final cacheStatusProvider = Provider<CacheStatus>((ref) {
