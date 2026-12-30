@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banknote, Search, WandSparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useFetch } from '@/hooks/useFetch';
@@ -40,6 +40,7 @@ export default function ReceivePaymentDialog({
   onSuccess,
 }: Props) {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [studentId, setStudentId] = useState('');
   const [amount, setAmount] = useState('');
   const [methodId, setMethodId] = useState('');
@@ -47,15 +48,21 @@ export default function ReceivePaymentDialog({
   const [notes, setNotes] = useState('');
   const [allocations, setAllocations] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
   const resetIdempotencyKey = () => {
     idempotencyKeyRef.current = null;
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const query = new URLSearchParams({
     academic_year_id: academicYearId,
     limit: '100',
-    ...(search.trim() && { search: search.trim() }),
+    ...(debouncedSearch && { search: debouncedSearch }),
   });
   const { data } = useFetch<{ data: Invoice[] }>(
     open && academicYearId ? `/api/admin/finance/invoices?${query}` : ''
@@ -95,6 +102,7 @@ export default function ReceivePaymentDialog({
     }
     const idempotencyKey = idempotencyKeyRef.current;
     setSaving(true);
+    setSubmitError(null);
     try {
       const response = await fetch('/api/admin/finance/payments', {
         method: 'POST',
@@ -117,10 +125,11 @@ export default function ReceivePaymentDialog({
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Không thể ghi nhận');
       resetIdempotencyKey();
+      setSubmitError(null);
       onSuccess();
       onClose();
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Không thể ghi nhận khoản thu');
+      setSubmitError(error instanceof Error ? error.message : 'Không thể ghi nhận khoản thu');
     } finally {
       setSaving(false);
     }
@@ -132,6 +141,7 @@ export default function ReceivePaymentDialog({
       onOpenChange={(value) => {
         if (!value) {
           resetIdempotencyKey();
+          setSubmitError(null);
           onClose();
         }
       }}
@@ -146,6 +156,14 @@ export default function ReceivePaymentDialog({
           </p>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
+          {submitError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+            >
+              {submitError}
+            </div>
+          )}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-stone-700 dark:text-stone-300">
               Tìm học sinh

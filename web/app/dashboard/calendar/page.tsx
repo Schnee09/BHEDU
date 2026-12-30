@@ -112,15 +112,26 @@ export default function AcademicCalendarPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Active Academic Year Info
-  const [academicYearName, setAcademicYearName] = useState('2026-2027');
-  const startMonday = '2026-09-07';
+  const [academicYearName, setAcademicYearName] = useState(() => {
+    const year = Number(currentDate.slice(0, 4));
+    const month = Number(currentDate.slice(5, 7));
+    return month >= 8 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+  });
+  const [startMonday, setStartMonday] = useState(() => {
+    const year = Number(currentDate.slice(0, 4));
+    const month = Number(currentDate.slice(5, 7));
+    const startYear = month >= 8 ? year : year - 1;
+    return `${startYear}-09-07`;
+  });
 
   // Events State
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(true);
 
-  // Monthly Calendar State
-  const [currentMonthDate, setCurrentMonthDate] = useState(new Date(2026, 8, 1)); // Default Sept 2026
+  // Monthly Calendar State (defaults to current month)
+  const [currentMonthDate, setCurrentMonthDate] = useState(
+    () => new Date(Number(currentDate.slice(0, 4)), Number(currentDate.slice(5, 7)) - 1, 1)
+  );
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
 
   // Modal State for Add / Edit
@@ -157,6 +168,12 @@ export default function AcademicCalendarPage() {
         const yearObj = json.settings?.academic_year?.value_json;
         if (yearObj?.name) {
           setAcademicYearName(yearObj.name);
+        }
+        if (
+          typeof yearObj?.start_date === 'string' &&
+          /^\d{4}-\d{2}-\d{2}/.test(yearObj.start_date)
+        ) {
+          setStartMonday(yearObj.start_date.slice(0, 10));
         }
       }
     } catch (err) {
@@ -225,12 +242,16 @@ export default function AcademicCalendarPage() {
       return DEFAULT_ACADEMIC_MILESTONES;
     }
 
+    const startYear = Number(startMonday.slice(0, 4));
+    const hk2Cutoff = `${startYear + 1}-02-01`;
+    const yearEndCutoff = `${startYear + 1}-05-31`;
+
     return events
       .map((ev) => {
         let semester: 'HK1' | 'HK2' | 'ALL' = 'ALL';
-        if (ev.start_date < '2027-02-01') {
+        if (ev.start_date < hk2Cutoff) {
           semester = 'HK1';
-        } else if (ev.start_date <= '2027-05-31') {
+        } else if (ev.start_date <= yearEndCutoff) {
           semester = 'HK2';
         }
 
@@ -286,8 +307,8 @@ export default function AcademicCalendarPage() {
       isCurrent: true,
       isPast: false,
       phase: 'Bắt đầu ca học thêm Học kỳ 1',
-      startDate: '2026-09-07',
-      endDate: '2026-09-13',
+      startDate: startMonday,
+      endDate: currentDate,
       semester: 'HK1' as const,
       label: 'Tuần 1',
       phaseType: 'teaching' as const,

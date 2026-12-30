@@ -315,7 +315,13 @@ export default function ParentDashboard() {
             {activeChildId && <ChildAttendanceTodayWidget childId={activeChildId} />}
 
             {/* Parent Online Request Service */}
-            {activeChildId && <StudentRequestWidget role="parent" studentId={activeChildId} />}
+            {activeChildId && (
+              <StudentRequestWidget
+                role="parent"
+                studentId={activeChildId}
+                studentName={activeChild?.full_name}
+              />
+            )}
 
             {/* School Announcements */}
             <AnnouncementsFeedWidget />

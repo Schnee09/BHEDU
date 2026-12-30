@@ -350,6 +350,9 @@ function MyScheduleContent() {
           </div>
         ) : (
           <div className="bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[32px] shadow-premium-lg border border-stone-100 dark:border-white/5 overflow-hidden">
+            <div className="md:hidden px-4 py-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border-b border-amber-200/60 dark:border-amber-900/40">
+              Vuốt ngang để xem đầy đủ lịch các ngày trong tuần →
+            </div>
             <div className="overflow-x-auto custom-scrollbar">
               <div className="min-w-[1000px] relative">
                 {/* Timeline Grid */}

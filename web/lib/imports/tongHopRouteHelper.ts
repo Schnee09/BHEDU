@@ -7,18 +7,30 @@ import {
   type TongHopParsedWorkbook,
 } from './tongHopParser';
 
-export async function assertTongHopImportPermissions(user: {
-  id: string;
-  role: string;
-}): Promise<void> {
-  const [canManageClasses, canManageEnrollments] = await Promise.all([
+export async function assertTongHopImportPermissions(
+  user: {
+    id: string;
+    role: string;
+  },
+  options?: { requireFinanceManage?: boolean }
+): Promise<void> {
+  const [canManageClasses, canManageEnrollments, canManageFinance] = await Promise.all([
     resolveServerPermission(user.id, user.role, 'classes.manage'),
     resolveServerPermission(user.id, user.role, 'enrollments.manage'),
+    options?.requireFinanceManage
+      ? resolveServerPermission(user.id, user.role, 'finance.manage')
+      : Promise.resolve(true),
   ]);
 
   if (!canManageClasses || !canManageEnrollments) {
     throw new AuthorizationError(
       'Bạn không có đủ quyền quản lý lớp và ghi danh để nhập dữ liệu Tong_Hop.'
+    );
+  }
+
+  if (options?.requireFinanceManage && !canManageFinance) {
+    throw new AuthorizationError(
+      'Bạn cần quyền quản lý tài chính (finance.manage) để nhập dữ liệu hóa đơn.'
     );
   }
 }

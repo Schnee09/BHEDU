@@ -733,7 +733,7 @@ function AttendanceMarkingPageContent() {
 
         {/* ── STICKY FAST ACTION & QUICK-MARK BAR ── */}
         {students.length > 0 && (
-          <div className="bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200/80 dark:border-white/10 p-2.5 sm:p-3.5 rounded-2xl sm:rounded-3xl sticky top-16 z-30 shadow-md space-y-2 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-3">
+          <div className="bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200/80 dark:border-white/10 p-2.5 sm:p-3.5 rounded-2xl sm:rounded-3xl sticky top-0 sm:top-16 z-30 shadow-md space-y-2 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-3">
             {/* Quick Mark All Buttons */}
             <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2 order-2 sm:order-1">
               <Button

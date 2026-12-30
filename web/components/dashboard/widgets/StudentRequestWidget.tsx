@@ -12,9 +12,13 @@ import { CreateRequestModal } from '@/components/requests/CreateRequestModal';
 interface StudentRequestWidgetProps {
   role?: 'student' | 'parent' | 'teacher' | 'admin';
   studentId?: string;
+  studentName?: string;
 }
 
-export default function StudentRequestWidget({ studentId }: StudentRequestWidgetProps) {
+export default function StudentRequestWidget({
+  studentId,
+  studentName,
+}: StudentRequestWidgetProps) {
   const { profile } = useProfile();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
@@ -130,7 +134,7 @@ export default function StudentRequestWidget({ studentId }: StudentRequestWidget
           onClose={() => setIsCreateOpen(false)}
           onSuccess={() => refetch()}
           studentId={targetStudentId}
-          studentName={profile?.full_name || undefined}
+          studentName={studentName ?? (studentId ? undefined : profile?.full_name || undefined)}
         />
       )}
     </div>

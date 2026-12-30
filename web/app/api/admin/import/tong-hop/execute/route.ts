@@ -15,6 +15,9 @@ export const POST = createApiHandler(
     await assertTongHopImportPermissions(user);
     const { parsed, fileName, fileSize, importInvoices } =
       await loadParsedTongHopFromRequest(request);
+    if (importInvoices) {
+      await assertTongHopImportPermissions(user, { requireFinanceManage: true });
+    }
     if (parsed.classes.length === 0) {
       throw new ValidationError('Không có lớp học nào khớp bộ lọc để thực hiện import thử.');
     }

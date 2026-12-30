@@ -108,6 +108,7 @@ export interface TongHopBatchManifest {
   createdParentLinkIds: string[];
   createdEnrollmentIds: string[];
   createdInvoiceIds?: string[];
+  createdPaymentIds?: string[];
   reusedCounts: {
     teachers: number;
     classes: number;
@@ -1251,6 +1252,52 @@ export async function executeTongHopPilotImport(
           })
           .eq('id', account.id);
 
+        if (inv.paidAmount > 0) {
+          const { data: methodRow } = await supabase
+            .from('payment_methods')
+            .select('id')
+            .eq('is_active', true)
+            .limit(1)
+            .maybeSingle();
+
+          if (methodRow?.id) {
+            const { data: paymentRow, error: payErr } = await supabase
+              .from('payments')
+              .insert({
+                receipt_number: `TH-${inv.itemCode}`.slice(0, 50),
+                student_id: studentId,
+                invoice_id: createdInvoice.id,
+                payment_method_id: methodRow.id,
+                amount: inv.paidAmount,
+                payment_date: inv.billingPeriod,
+                received_by: options.actorId,
+                notes: `Ghi nhận từ import Tong_Hop batch ${batchId}`,
+                status: 'received',
+              })
+              .select('id')
+              .single();
+
+            if (!payErr && paymentRow?.id) {
+              await supabase.from('payment_allocations').insert({
+                payment_id: paymentRow.id,
+                invoice_id: createdInvoice.id,
+                amount: inv.paidAmount,
+              });
+              manifest.createdPaymentIds = manifest.createdPaymentIds || [];
+              manifest.createdPaymentIds.push(paymentRow.id);
+            } else if (payErr) {
+              logger.warn('Imported invoice created without synthetic payment record', {
+                invoiceId: createdInvoice.id,
+                error: payErr.message,
+              });
+            }
+          } else {
+            logger.warn('No active payment method found; skipped synthetic payment for import', {
+              invoiceId: createdInvoice.id,
+            });
+          }
+        }
+
         manifest.createdInvoiceIds = manifest.createdInvoiceIds || [];
         manifest.createdInvoiceIds.push(createdInvoice.id);
         successCount += 1;
@@ -1333,7 +1380,29 @@ export async function executeTongHopPilotImport(
   }
 }
 
+async function assertDeleteOk(
+  table: string,
+  promise: PromiseLike<{ error: { message: string } | null }>
+) {
+  const result = await promise;
+  if (result?.error) {
+    throw new Error(`Không thể rollback dữ liệu bảng ${table}: ${result.error.message}`);
+  }
+}
+
 async function cleanupManifestEntities(supabase: SupabaseClient, manifest: TongHopBatchManifest) {
+  const createdPaymentIds = manifest.createdPaymentIds || [];
+  if (createdPaymentIds.length > 0) {
+    await assertDeleteOk(
+      'payment_allocations',
+      supabase.from('payment_allocations').delete().in('payment_id', createdPaymentIds)
+    );
+    await assertDeleteOk(
+      'payments',
+      supabase.from('payments').delete().in('id', createdPaymentIds)
+    );
+  }
+
   const createdInvoiceIds = manifest.createdInvoiceIds || [];
   if (createdInvoiceIds.length > 0) {
     const { data: invoiceRows } = await supabase
@@ -1350,7 +1419,10 @@ async function cleanupManifestEntities(supabase: SupabaseClient, manifest: TongH
       deltaByAccount.set(row.student_account_id, prev);
     }
 
-    await supabase.from('invoices').delete().in('id', createdInvoiceIds);
+    await assertDeleteOk(
+      'invoices',
+      supabase.from('invoices').delete().in('id', createdInvoiceIds)
+    );
 
     for (const [accountId, delta] of deltaByAccount.entries()) {
       const { data: acc } = await supabase
@@ -1361,7 +1433,7 @@ async function cleanupManifestEntities(supabase: SupabaseClient, manifest: TongH
       if (acc) {
         const nextFees = Math.max(0, (Number(acc.total_fees) || 0) - delta.fees);
         const nextPaid = Math.max(0, (Number(acc.total_paid) || 0) - delta.paid);
-        await supabase
+        const { error: accUpdateErr } = await supabase
           .from('student_accounts')
           .update({
             total_fees: nextFees,
@@ -1369,25 +1441,40 @@ async function cleanupManifestEntities(supabase: SupabaseClient, manifest: TongH
             balance: nextFees - nextPaid,
           })
           .eq('id', accountId);
+        if (accUpdateErr) {
+          throw new Error(`Không thể hoàn tác số dư tài khoản học phí: ${accUpdateErr.message}`);
+        }
       }
     }
   }
 
   if (manifest.createdEnrollmentIds.length > 0) {
-    await supabase
-      .from('enrollment_events')
-      .delete()
-      .in('enrollment_id', manifest.createdEnrollmentIds);
-    await supabase.from('enrollments').delete().in('id', manifest.createdEnrollmentIds);
+    await assertDeleteOk(
+      'enrollment_events',
+      supabase.from('enrollment_events').delete().in('enrollment_id', manifest.createdEnrollmentIds)
+    );
+    await assertDeleteOk(
+      'enrollments',
+      supabase.from('enrollments').delete().in('id', manifest.createdEnrollmentIds)
+    );
   }
   if (manifest.createdTimetableSlotIds.length > 0) {
-    await supabase.from('timetable_slots').delete().in('id', manifest.createdTimetableSlotIds);
+    await assertDeleteOk(
+      'timetable_slots',
+      supabase.from('timetable_slots').delete().in('id', manifest.createdTimetableSlotIds)
+    );
   }
   if (manifest.createdParentLinkIds.length > 0) {
-    await supabase.from('parent_student_links').delete().in('id', manifest.createdParentLinkIds);
+    await assertDeleteOk(
+      'parent_student_links',
+      supabase.from('parent_student_links').delete().in('id', manifest.createdParentLinkIds)
+    );
   }
   if (manifest.createdClassIds.length > 0) {
-    await supabase.from('classes').delete().in('id', manifest.createdClassIds);
+    await assertDeleteOk(
+      'classes',
+      supabase.from('classes').delete().in('id', manifest.createdClassIds)
+    );
   }
 
   const allProfileIds = [
@@ -1402,8 +1489,11 @@ async function cleanupManifestEntities(supabase: SupabaseClient, manifest: TongH
   ];
 
   if (allProfileIds.length > 0) {
-    await supabase.from('user_activity_logs').delete().in('user_id', allProfileIds);
-    await supabase.from('profiles').delete().in('id', allProfileIds);
+    await assertDeleteOk(
+      'user_activity_logs',
+      supabase.from('user_activity_logs').delete().in('user_id', allProfileIds)
+    );
+    await assertDeleteOk('profiles', supabase.from('profiles').delete().in('id', allProfileIds));
   }
 
   for (const uid of allAuthUserIds) {

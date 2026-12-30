@@ -125,9 +125,120 @@ export default function FinanceInvoicesTab({
         )}
       </Card>
 
-      {/* Invoices Table */}
-      <Card className="glass-crystal rounded-3xl p-6 overflow-hidden">
-        <div className="overflow-x-auto">
+      {/* Invoices List (Mobile cards + Desktop table) */}
+      <Card className="glass-crystal rounded-3xl p-4 sm:p-6 overflow-hidden">
+        <div className="md:hidden space-y-3">
+          {invoices.length === 0 ? (
+            <p className="py-10 text-center text-sm text-stone-400 font-medium">
+              Không tìm thấy hóa đơn nào phù hợp.
+            </p>
+          ) : (
+            invoices.map((inv) => {
+              const debt = Math.max(0, inv.total_amount - inv.paid_amount);
+              const statusLabel =
+                inv.status === 'paid'
+                  ? 'Đã đóng'
+                  : inv.status === 'partial'
+                    ? 'Đóng một phần'
+                    : inv.status === 'cancelled'
+                      ? 'Đã hủy'
+                      : inv.status === 'pending'
+                        ? 'Chờ thu'
+                        : 'Quá hạn';
+              return (
+                <div
+                  key={inv.id}
+                  className="rounded-2xl border border-stone-200/80 dark:border-white/10 bg-white dark:bg-stone-900/60 p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-stone-900 dark:text-white truncate">
+                        {inv.student?.full_name}
+                      </p>
+                      <p className="text-xs font-mono text-stone-500">
+                        {inv.invoice_number}
+                        {inv.student?.student_code ? ` • ${inv.student.student_code}` : ''}
+                      </p>
+                    </div>
+                    <Badge
+                      color={
+                        inv.status === 'paid'
+                          ? 'green'
+                          : inv.status === 'cancelled'
+                            ? 'gray'
+                            : inv.status === 'overdue'
+                              ? 'red'
+                              : 'yellow'
+                      }
+                      className="rounded-full uppercase text-[9px] font-black px-2 py-0.5 shrink-0"
+                    >
+                      {statusLabel}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="text-stone-500">Tổng: </span>
+                      <strong>₫{inv.total_amount.toLocaleString('vi-VN')}</strong>
+                    </div>
+                    <div>
+                      <span className="text-stone-500">Đã đóng: </span>
+                      <strong className="text-emerald-600">
+                        ₫{inv.paid_amount.toLocaleString('vi-VN')}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-stone-500">Hạn đóng: </span>
+                      <span>{new Date(inv.due_date).toLocaleDateString('vi-VN')}</span>
+                    </div>
+                    {debt > 0 && (
+                      <div>
+                        <span className="text-stone-500">Còn nợ: </span>
+                        <strong className="text-rose-600">₫{debt.toLocaleString('vi-VN')}</strong>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {!['paid', 'cancelled'].includes(inv.status) && debt > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenQr(inv)}
+                        className="px-2.5 py-1.5 bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 rounded-lg text-xs font-semibold"
+                      >
+                        Mã QR
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onCopyZalo(inv)}
+                      className="px-2.5 py-1.5 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-lg text-xs font-semibold"
+                    >
+                      Zalo
+                    </button>
+                    {canManage && !['paid', 'cancelled'].includes(inv.status) && (
+                      <Button
+                        onClick={() => onOpenPayModal(inv)}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs py-1.5 px-3 font-semibold"
+                      >
+                        Ghi nhận đóng
+                      </Button>
+                    )}
+                    {canManage && Number(inv.paid_amount) === 0 && inv.status !== 'cancelled' && (
+                      <button
+                        type="button"
+                        onClick={() => onCancelInvoice(inv)}
+                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600"
+                      >
+                        Hủy
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-stone-150 dark:divide-white/5">
             <thead>
               <tr className="text-left text-xs font-bold text-stone-500 uppercase tracking-wider">
