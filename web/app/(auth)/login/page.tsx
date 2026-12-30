@@ -11,18 +11,13 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Phone,
   ArrowRight,
   ArrowLeft,
   Globe,
   AlertCircle,
-  KeyRound,
   CheckCircle2,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { localizeUserError } from '@/lib/ui/localizeError';
-
-type AuthMethod = 'standard' | 'phone_otp';
 
 export default function LoginPage() {
   return (
@@ -44,18 +39,10 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Mode
-  const [authMethod, setAuthMethod] = useState<AuthMethod>('standard');
-
   // Standard login fields (identifier can be Student Code, Teacher Code, Phone, Username or Email)
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-
-  // Phone OTP login fields
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
 
   // State
   const [loading, setLoading] = useState(false);
@@ -136,26 +123,23 @@ function LoginContent() {
     setLoading(true);
 
     try {
-      let targetEmail = rawIdentifier;
+      let targetEmail = rawIdentifier.includes('@')
+        ? rawIdentifier.toLowerCase()
+        : `${rawIdentifier.toLowerCase()}@student.bhedu.vn`;
 
-      // If user typed UID, student_code, phone or username without @, resolve to target email
-      if (!rawIdentifier.includes('@')) {
-        try {
-          const lookupRes = await fetch('/api/auth/lookup-identifier', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ identifier: rawIdentifier }),
-          });
-          const lookupData = await lookupRes.json();
-          if (lookupRes.ok && lookupData.success && lookupData.data?.email) {
-            targetEmail = lookupData.data.email;
-          } else {
-            // Fallback
-            targetEmail = `${rawIdentifier.toLowerCase()}@student.bhedu.vn`;
-          }
-        } catch {
-          // Keep raw
+      // Always resolve via lookup-identifier (handles personal_email, student/teacher codes, and normalized phones)
+      try {
+        const lookupRes = await fetch('/api/auth/lookup-identifier', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: rawIdentifier }),
+        });
+        const lookupData = await lookupRes.json();
+        if (lookupRes.ok && lookupData.success && lookupData.data?.email) {
+          targetEmail = lookupData.data.email;
         }
+      } catch {
+        // Keep safe fallback computed above
       }
 
       const { data, error: authErr } = await supabase.auth.signInWithPassword({
@@ -175,62 +159,7 @@ function LoginContent() {
     }
   };
 
-  // 2. Phone OTP Sign In
-  const handlePhoneSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setMessage(null);
-
-    if (!phone) {
-      setError('Vui lòng nhập số điện thoại');
-      return;
-    }
-
-    setLoading(true);
-
-    const formattedPhone = phone.startsWith('0') ? `+84${phone.substring(1)}` : phone;
-
-    try {
-      if (otpSent) {
-        if (!otp || otp.length < 6) {
-          setError('Vui lòng nhập đầy đủ mã OTP 6 chữ số');
-          setLoading(false);
-          return;
-        }
-
-        const { data, error: verifyErr } = await supabase.auth.verifyOtp({
-          phone: formattedPhone,
-          token: otp,
-          type: 'sms',
-        });
-
-        if (verifyErr) {
-          setError(localizeUserError(verifyErr, 'Mã OTP không chính xác hoặc đã hết hạn.'));
-        } else {
-          await handleAuthResult(data.user?.id, data.user?.user_metadata?.role);
-        }
-      } else {
-        const { error: sendErr } = await supabase.auth.signInWithOtp({
-          phone: formattedPhone,
-        });
-
-        if (sendErr) {
-          setError(
-            localizeUserError(sendErr, 'Không thể gửi mã OTP. Vui lòng kiểm tra lại số điện thoại.')
-          );
-        } else {
-          setOtpSent(true);
-          setMessage('Mã OTP đã được gửi đến số điện thoại của bạn.');
-        }
-      }
-    } catch (err: any) {
-      setError(localizeUserError(err, 'Có lỗi xảy ra khi xử lý OTP.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 3. Google OAuth Sign In
+  // 2. Google OAuth Sign In
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     setError(null);
@@ -323,187 +252,82 @@ function LoginContent() {
           </div>
         )}
 
-        {/* Auth Method Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-stone-100 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMethod('standard');
-              setError(null);
-            }}
-            className={cn(
-              'whitespace-nowrap py-2.5 px-2 min-h-[44px] rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer',
-              authMethod === 'standard'
-                ? 'bg-white dark:bg-[#25221D] text-amber-600 dark:text-amber-400 shadow-xs'
-                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
-            )}
-          >
-            <KeyRound className="w-3.5 h-3.5 shrink-0" />
-            <span>Tài khoản / MK</span>
-          </button>
+        {/* Standard Multi-Identifier Login Form */}
+        <form onSubmit={handleStandardSignIn} className="space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="login-identifier"
+              className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+            >
+              Tên đăng nhập / Mã định danh
+            </label>
+            <div className="relative">
+              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
+              <input
+                id="login-identifier"
+                type="text"
+                autoComplete="username"
+                required
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="Mã HS / Mã GV / SĐT / Email cá nhân..."
+                className="w-full h-11 pl-10 pr-4 rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-xs font-semibold placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                autoCapitalize="off"
+                autoCorrect="off"
+              />
+            </div>
+            <p className="text-[10px] text-stone-400 dark:text-stone-500">
+              Nhập Mã học sinh (VD: HS2026...), Mã giáo viên, SĐT hoặc Email cá nhân đã đăng ký.
+            </p>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMethod('phone_otp');
-              setError(null);
-            }}
-            className={cn(
-              'whitespace-nowrap py-2.5 px-2 min-h-[44px] rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer',
-              authMethod === 'phone_otp'
-                ? 'bg-white dark:bg-[#25221D] text-amber-600 dark:text-amber-400 shadow-xs'
-                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
-            )}
-          >
-            <Phone className="w-3.5 h-3.5 shrink-0" />
-            <span>Mã OTP (SĐT)</span>
-          </button>
-        </div>
-
-        {/* Form Area */}
-        {authMethod === 'standard' && (
-          <form onSubmit={handleStandardSignIn} className="space-y-4">
-            <div className="space-y-1.5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
               <label
-                htmlFor="login-identifier"
+                htmlFor="login-password"
                 className="block text-xs font-bold text-stone-700 dark:text-stone-300"
               >
-                Tên đăng nhập / Mã định danh
+                Mật khẩu
               </label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-                <input
-                  id="login-identifier"
-                  type="text"
-                  autoComplete="username"
-                  required
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="Mã HS / Mã GV / SĐT / Email..."
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-xs font-semibold placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                />
-              </div>
-              <p className="text-[10px] text-stone-400 dark:text-stone-500">
-                Nhập Mã học sinh (VD: HS2026...), Mã giáo viên, SĐT hoặc Email.
-              </p>
+              <Link
+                href="/forgot-password"
+                className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline"
+              >
+                Quên mật khẩu?
+              </Link>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="login-password"
-                  className="block text-xs font-bold text-stone-700 dark:text-stone-300"
-                >
-                  Mật khẩu
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline"
-                >
-                  Quên mật khẩu?
-                </Link>
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-                <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu của bạn..."
-                  className="w-full h-11 pl-10 pr-12 rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-xs font-semibold placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+            <div className="relative">
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Nhập mật khẩu của bạn..."
+                className="w-full h-11 pl-10 pr-12 rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-xs font-semibold placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-stone-950 font-black text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-amber-500/20 disabled:opacity-50 cursor-pointer"
-            >
-              <span>{loading ? 'Đang xác thực...' : 'Đăng nhập vào hệ thống'}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-        )}
-
-        {authMethod === 'phone_otp' && (
-          <form onSubmit={handlePhoneSignIn} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
-                Số điện thoại đã đăng ký
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-                <input
-                  type="tel"
-                  required
-                  disabled={otpSent}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0987xxxxxx..."
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-xs font-semibold placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all disabled:opacity-60"
-                />
-              </div>
-            </div>
-
-            {otpSent && (
-              <div className="space-y-1.5 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
-                    Mã xác thực OTP (6 số)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtp('');
-                    }}
-                    className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline"
-                  >
-                    Đổi số điện thoại
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  className="w-full h-11 text-center tracking-[0.4em] font-mono text-base font-black rounded-xl bg-stone-50 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
-                />
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-stone-950 font-black text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-amber-500/20 disabled:opacity-50 cursor-pointer"
-            >
-              <span>
-                {loading
-                  ? 'Đang xử lý...'
-                  : otpSent
-                    ? 'Xác nhận OTP & Đăng nhập'
-                    : 'Gửi mã xác thực OTP'}
-              </span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-stone-950 font-black text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-amber-500/20 disabled:opacity-50 cursor-pointer"
+          >
+            <span>{loading ? 'Đang xác thực...' : 'Đăng nhập vào hệ thống'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
 
         {/* Google Sign In Divider */}
         <div className="relative flex items-center justify-center">

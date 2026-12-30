@@ -49,10 +49,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
 
-    const { data: links, error: linkError } = await supabase
-      .from('parent_student_links')
-      .select(
-        `
+    const [linksResult, guardiansResult] = await Promise.all([
+      supabase
+        .from('parent_student_links')
+        .select(
+          `
         id,
         relationship,
         status,
@@ -68,53 +69,72 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
           occupation
         )
       `
-      )
-      .eq('student_id', id);
+        )
+        .eq('student_id', id)
+        .neq('status', 'revoked'),
+      supabase
+        .from('guardians')
+        .select('*')
+        .eq('student_id', id)
+        .order('is_primary_contact', { ascending: false })
+        .order('created_at', { ascending: false }),
+    ]);
 
-    if (!linkError && links && links.length > 0) {
-      const mapped = links.map((link: any) => ({
-        id: link.id,
-        student_id: id,
-        name: link.parent?.full_name || 'Phụ huynh',
-        relationship: link.relationship || 'guardian',
-        phone: link.parent?.phone || null,
-        email: link.parent?.email || null,
-        address: link.parent?.address || null,
-        is_primary_contact: true,
-        is_emergency_contact: true,
-        occupation: link.parent?.occupation || null,
-        workplace: null,
-        work_phone: null,
-        notes: link.notes || null,
-        created_at: link.created_at,
-        updated_at: link.created_at,
-      }));
-      return NextResponse.json({ success: true, data: mapped });
-    }
+    const { data: links, error: linkError } = linksResult;
+    const { data: guardians, error: guardianError } = guardiansResult;
 
     if (linkError) {
-      logger.warn('Failed to fetch parent links; using guardian records as fallback', {
+      logger.warn('Failed to fetch parent links; continuing with guardian records', {
         error: linkError.message,
         studentId: id,
       });
     }
 
-    const { data: guardians, error: guardianError } = await supabase
-      .from('guardians')
-      .select('*')
-      .eq('student_id', id)
-      .order('is_primary_contact', { ascending: false })
-      .order('created_at', { ascending: false });
-
-    if (!guardianError && guardians) {
-      return NextResponse.json({ success: true, data: guardians });
+    if (guardianError) {
+      logger.warn('Failed to fetch guardians table; continuing with parent links', {
+        error: guardianError.message,
+        studentId: id,
+      });
     }
 
-    logger.error('Failed to fetch guardians table:', { error: guardianError?.message });
-    return NextResponse.json(
-      { success: false, error: 'Không thể tải thông tin người giám hộ' },
-      { status: 500 }
-    );
+    if (linkError && guardianError) {
+      logger.error('Failed to fetch both parent links and guardians:', {
+        linkError: linkError.message,
+        guardianError: guardianError.message,
+      });
+      return NextResponse.json(
+        { success: false, error: 'Không thể tải thông tin người giám hộ' },
+        { status: 500 }
+      );
+    }
+
+    const mappedLinks = (!linkError && links ? links : []).map((link: any) => ({
+      id: link.id,
+      student_id: id,
+      parent_id: link.parent_id,
+      source: 'parent_link' as const,
+      link_status: link.status as 'pending' | 'approved' | 'rejected' | 'revoked',
+      name: link.parent?.full_name || 'Phụ huynh',
+      relationship: link.relationship || 'guardian',
+      phone: link.parent?.phone || null,
+      email: link.parent?.email || null,
+      address: link.parent?.address || null,
+      is_primary_contact: link.status === 'approved',
+      is_emergency_contact: link.status === 'approved',
+      occupation: link.parent?.occupation || null,
+      workplace: null,
+      work_phone: null,
+      notes: link.notes || null,
+      created_at: link.created_at,
+      updated_at: link.created_at,
+    }));
+
+    const mappedGuardians = (!guardianError && guardians ? guardians : []).map((g: any) => ({
+      ...g,
+      source: 'guardian' as const,
+    }));
+
+    return NextResponse.json({ success: true, data: [...mappedLinks, ...mappedGuardians] });
   } catch (error) {
     logger.error('Failed to fetch guardians:', error);
     return NextResponse.json(

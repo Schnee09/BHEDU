@@ -21,7 +21,11 @@ export default function ResetPasswordModal({ isOpen, onClose, user }: ResetPassw
     confirm_password: '',
     send_email: true,
   });
-  const [resetResult, setResetResult] = useState<{ password: string } | null>(null);
+  const [resetResult, setResetResult] = useState<{
+    password: string;
+    emailSent: boolean;
+    emailRequested: boolean;
+  } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +57,11 @@ export default function ResetPasswordModal({ isOpen, onClose, user }: ResetPassw
       const data = await response.json();
 
       if (data.success) {
-        setResetResult({ password: data.new_password });
+        setResetResult({
+          password: data.new_password,
+          emailSent: Boolean(data.email_sent),
+          emailRequested: Boolean(data.email_requested ?? passwordData.send_email),
+        });
         logger.audit('Password reset', {}, { userId: user.id });
       } else {
         throw new Error(data.error || 'Không thể đặt lại mật khẩu');
@@ -112,9 +120,11 @@ export default function ResetPasswordModal({ isOpen, onClose, user }: ResetPassw
           <div className="bg-amber-50 dark:bg-amber-900/10 p-5 rounded-2xl flex items-start gap-3 border border-amber-100 dark:border-amber-500/20">
             <Icons.Info className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <p className="text-xs text-amber-900/80 dark:text-amber-200 font-medium leading-relaxed">
-              {passwordData.send_email
+              {resetResult.emailSent
                 ? 'Hệ thống đã gửi email thông báo kèm mật khẩu mới cho người dùng. Họ có thể đăng nhập ngay bây giờ.'
-                : 'Người dùng không nhận được email tự động. Vui lòng cung cấp mật khẩu này trực tiếp cho họ.'}
+                : resetResult.emailRequested
+                  ? 'Mật khẩu đã được đặt lại, nhưng hệ thống chưa gửi được email tự động (tài khoản chưa có email cá nhân hoặc dịch vụ email chưa bật). Vui lòng gửi mật khẩu này trực tiếp cho người dùng.'
+                  : 'Người dùng không nhận được email tự động. Vui lòng cung cấp mật khẩu này trực tiếp cho họ.'}
             </p>
           </div>
 

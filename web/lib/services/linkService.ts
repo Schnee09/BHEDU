@@ -8,7 +8,11 @@ import { createLazyService } from './lazyService';
 
 import { createServiceClient } from '@/lib/supabase/server';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/api/errors';
-import type { ParentStudentLinkInput, UpdateLinkStatusInput } from '@/lib/schemas';
+import type {
+  AdminCreateParentLinkInput,
+  ParentStudentLinkInput,
+  UpdateLinkStatusInput,
+} from '@/lib/schemas';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface ParentStudentLink {
@@ -161,6 +165,128 @@ export class LinkService {
   }
 
   /**
+   * Create or immediately approve a direct parent-student link (admin/staff)
+   */
+  async createDirectLink(input: AdminCreateParentLinkInput, reviewedBy: string) {
+    const { data: profiles, error: profilesError } = await this.supabase
+      .from('profiles')
+      .select('id, role')
+      .in('id', [input.parent_id, input.student_id]);
+
+    if (profilesError) {
+      throw new Error(`Không thể xác minh tài khoản: ${profilesError.message}`);
+    }
+
+    const parentProfile = (profiles || []).find((p) => p.id === input.parent_id);
+    const studentProfile = (profiles || []).find((p) => p.id === input.student_id);
+
+    if (!parentProfile || parentProfile.role !== 'parent') {
+      throw new ValidationError('Tài khoản phụ huynh không hợp lệ hoặc không tồn tại.');
+    }
+    if (!studentProfile || studentProfile.role !== 'student') {
+      throw new ValidationError('Hồ sơ học sinh không hợp lệ hoặc không tồn tại.');
+    }
+
+    const { data: existing, error: existingError } = await this.supabase
+      .from('parent_student_links')
+      .select('id, status')
+      .eq('parent_id', input.parent_id)
+      .eq('student_id', input.student_id)
+      .maybeSingle();
+
+    if (existingError) {
+      throw new Error(`Không thể kiểm tra liên kết hiện có: ${existingError.message}`);
+    }
+
+    if (existing?.status === 'approved') {
+      throw new ConflictError('Phụ huynh đã được liên kết với học sinh này.');
+    }
+
+    const now = new Date().toISOString();
+    const selectClause = `
+        *,
+        parent:profiles!parent_student_links_parent_id_fkey (id, full_name, email, phone),
+        student:profiles!parent_student_links_student_id_fkey (id, full_name, student_code)
+      `;
+
+    if (existing) {
+      const { data, error } = await this.supabase
+        .from('parent_student_links')
+        .update({
+          status: 'approved',
+          relationship: input.relationship || 'parent',
+          reviewed_at: now,
+          reviewed_by: reviewedBy,
+          notes: input.notes ?? null,
+          rejection_reason: null,
+        })
+        .eq('id', existing.id)
+        .select(selectClause)
+        .single();
+
+      if (error) {
+        throw new Error(`Không thể cập nhật liên kết phụ huynh: ${error.message}`);
+      }
+      return data;
+    }
+
+    const { data, error } = await this.supabase
+      .from('parent_student_links')
+      .insert({
+        parent_id: input.parent_id,
+        student_id: input.student_id,
+        relationship: input.relationship || 'parent',
+        status: 'approved',
+        reviewed_at: now,
+        reviewed_by: reviewedBy,
+        notes: input.notes ?? null,
+      })
+      .select(selectClause)
+      .single();
+
+    if (error) {
+      throw new Error(`Không thể tạo liên kết phụ huynh: ${error.message}`);
+    }
+    return data;
+  }
+
+  /**
+   * Revoke an existing parent-student link (preserving audit history)
+   */
+  async revokeLink(id: string, reviewedBy: string) {
+    const { data: currentLink, error: currentLinkError } = await this.supabase
+      .from('parent_student_links')
+      .select('id, status')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (currentLinkError) throw currentLinkError;
+    if (!currentLink) throw new NotFoundError('Không tìm thấy liên kết phụ huynh');
+
+    const { data, error } = await this.supabase
+      .from('parent_student_links')
+      .update({
+        status: 'revoked',
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: reviewedBy,
+      })
+      .eq('id', id)
+      .select(
+        `
+        *,
+        parent:profiles!parent_student_links_parent_id_fkey (id, full_name, email, phone),
+        student:profiles!parent_student_links_student_id_fkey (id, full_name, student_code)
+      `
+      )
+      .single();
+
+    if (error) {
+      throw new Error(`Không thể gỡ liên kết phụ huynh: ${error.message}`);
+    }
+    return data;
+  }
+
+  /**
    * Update link status (approve/reject)
    */
   async updateLinkStatus(input: UpdateLinkStatusInput, reviewedBy: string) {
@@ -245,6 +371,14 @@ export class LinkService {
 
   static async requestLink(input: ParentStudentLinkInput) {
     return linkService.requestLink(input);
+  }
+
+  static async createDirectLink(input: AdminCreateParentLinkInput, reviewedBy: string) {
+    return linkService.createDirectLink(input, reviewedBy);
+  }
+
+  static async revokeLink(id: string, reviewedBy: string) {
+    return linkService.revokeLink(id, reviewedBy);
   }
 
   static async updateLinkStatus(input: UpdateLinkStatusInput, reviewedBy: string) {

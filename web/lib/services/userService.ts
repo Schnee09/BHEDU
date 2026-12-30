@@ -306,6 +306,7 @@ export class UserService {
             ? email
             : null;
 
+      let emailSent = false;
       if (recipientEmail) {
         try {
           const loginUrl = `${getAppBaseUrl()}/login`;
@@ -317,11 +318,12 @@ export class UserService {
             loginUrl,
           });
 
-          await sendEmail({
+          const emailResult = await sendEmail({
             to: recipientEmail,
             subject: 'Chào mừng đến với BH-EDU - Thông tin tài khoản của bạn',
             ...emailContent,
           });
+          emailSent = Boolean(emailResult?.success);
         } catch (emailError) {
           logger.warn('Failed to send welcome email for created user', { userId, emailError });
         }
@@ -330,6 +332,7 @@ export class UserService {
       return {
         ...profile,
         tempPassword: password, // Return password for UI display
+        email_sent: emailSent,
       };
     } catch (error) {
       const { error: cleanupProfileError } = await this.supabase

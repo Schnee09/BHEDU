@@ -5,6 +5,7 @@ import { sendEmail } from '@/lib/email/emailService';
 import { z } from 'zod';
 import { checkRateLimitDistributed, getRateLimitIdentifier } from '@/lib/auth/rateLimit';
 import { getAppBaseUrl } from '@/lib/config/appUrl';
+import { findProfileByIdentifier, isManagedVirtualEmail } from '@/lib/auth/identifierLookup';
 
 const resetRequestSchema = z.object({
   identifier: z
@@ -12,7 +13,7 @@ const resetRequestSchema = z.object({
     .trim()
     .min(1, 'Vui lòng nhập email, mã định danh (UID) hoặc số điện thoại.')
     .max(200)
-    .regex(/^[A-Za-z0-9@._+\-]+$/, 'Thông tin tài khoản chứa ký tự không hợp lệ.'),
+    .regex(/^[A-Za-z0-9@._+\-\s()]+$/, 'Thông tin tài khoản chứa ký tự không hợp lệ.'),
 });
 
 const GENERIC_RESET_MESSAGE =
@@ -56,27 +57,17 @@ export const POST = createApiHandler(
     const supabase = createServiceClient();
     const appUrl = getAppBaseUrl('https://bhedu.vercel.app');
 
-    // 1. Find profile by identifier (email, personal_email, student_code, teacher_code, student_id, phone)
-    let profile: any = null;
-
-    if (raw.includes('@')) {
-      const { data } = await supabase
-        .from('profiles')
-        .select('id, user_id, email, personal_email, full_name, role, is_active')
-        .or(`email.eq.${raw.toLowerCase()},personal_email.eq.${raw.toLowerCase()}`)
-        .maybeSingle();
-      profile = data;
-    } else {
-      const upper = raw.toUpperCase();
-      const { data } = await supabase
-        .from('profiles')
-        .select('id, user_id, email, personal_email, full_name, role, is_active')
-        .or(
-          `student_code.ilike.${upper},teacher_code.ilike.${upper},student_id.ilike.${raw},phone.eq.${raw},email.ilike.${raw.toLowerCase()}@%`
-        )
-        .maybeSingle();
-      profile = data;
-    }
+    // 1. Find profile by identifier (email, personal_email, student_code, teacher_code, student_id, normalized phone)
+    const profile = await findProfileByIdentifier<{
+      id: string;
+      user_id: string | null;
+      email: string | null;
+      personal_email: string | null;
+      full_name: string | null;
+      role: string | null;
+      is_active: boolean | null;
+      is_managed: boolean | null;
+    }>(supabase, raw, 'id, user_id, email, personal_email, full_name, role, is_active, is_managed');
 
     if (!profile || !profile.email) {
       return genericResetResponse();
@@ -87,10 +78,7 @@ export const POST = createApiHandler(
     }
 
     // 2. Check destination email (priority: personal_email if email is virtual/managed)
-    const isManagedVirtualDomain =
-      profile.email.endsWith('@student.bhedu.vn') ||
-      profile.email.endsWith('@id.bhedu.vn') ||
-      profile.email.endsWith('@fake.bhedu.vn');
+    const isManagedVirtualDomain = isManagedVirtualEmail(profile.email, profile.is_managed);
 
     const targetRecipientEmail = isManagedVirtualDomain
       ? profile.personal_email

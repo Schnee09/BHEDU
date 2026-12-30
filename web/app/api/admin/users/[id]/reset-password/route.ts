@@ -10,6 +10,7 @@ import { generatePasswordResetEmail, sendEmail } from '@/lib/email/emailService'
 import { logger } from '@/lib/logger';
 import { canManageUserPermissions } from '@/lib/auth/permissionManagement';
 import { getAppBaseUrl } from '@/lib/config/appUrl';
+import { isManagedVirtualEmail } from '@/lib/auth/identifierLookup';
 import type { UserRole } from '@/lib/auth/core';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -43,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const { data: userProfile, error: profileError } = await supabase
       .from('profiles')
-      .select('id, user_id, role, full_name, email, is_managed')
+      .select('id, user_id, role, full_name, email, personal_email, is_managed')
       .eq('id', id)
       .maybeSingle();
 
@@ -100,20 +101,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     let emailSent = false;
     let emailFailureReason: string | null = null;
-    const emailEligible = Boolean(send_email && userProfile.email && !userProfile.is_managed);
+    const recipientEmail = isManagedVirtualEmail(userProfile.email, userProfile.is_managed)
+      ? userProfile.personal_email || null
+      : userProfile.personal_email || userProfile.email;
+    const emailEligible = Boolean(send_email && recipientEmail);
 
-    if (send_email && userProfile?.email && !userProfile.is_managed) {
+    if (send_email && recipientEmail) {
       const loginUrl = `${getAppBaseUrl()}/login`;
       const emailContent = generatePasswordResetEmail({
-        firstName: userProfile.full_name || 'User',
+        firstName: userProfile.full_name || 'Người dùng',
         newPassword: new_password,
         loginUrl,
       });
 
       try {
         const emailResult = await sendEmail({
-          to: userProfile.email,
-          subject: 'Your Password Has Been Reset - BH-EDU',
+          to: recipientEmail,
+          subject: '[BH-EDU] Mật khẩu tài khoản của bạn đã được đặt lại',
           ...emailContent,
         });
         emailSent = emailResult.success;

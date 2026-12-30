@@ -44,7 +44,9 @@ export const POST = createApiHandler(
     const newUser = await userService.createUser(body, user.role, user.id);
 
     return apiSuccess(newUser, {
-      message: 'Người dùng đã được tạo thành công. Email chào mừng đã được gửi.',
+      message: newUser.email_sent
+        ? 'Người dùng đã được tạo thành công. Email chào mừng đã được gửi.'
+        : 'Người dùng đã được tạo thành công. Chưa gửi được email tự động — vui lòng gửi thông tin đăng nhập trực tiếp.',
     });
   }
 );

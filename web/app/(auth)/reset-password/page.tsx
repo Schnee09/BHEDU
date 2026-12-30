@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { getBrowserSupabase } from '@/lib/supabase/browser';
 import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/Card';
@@ -18,20 +19,68 @@ export default function ResetPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(true);
+  const [linkExpired, setLinkExpired] = useState(false);
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    const checkSession = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
-        toast.error('Liên kết đặt lại mật khẩu của bạn đã hết hạn hoặc không hợp lệ.');
-        router.replace('/login');
-      } else {
-        setVerifying(false);
+    let active = true;
+    let resolved = false;
+
+    const markReady = () => {
+      if (!active || resolved) return;
+      resolved = true;
+      setLinkExpired(false);
+      setVerifying(false);
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event: string, session: unknown) => {
+      if (
+        session &&
+        (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION')
+      ) {
+        markReady();
+      }
+    });
+
+    const timeoutId = setTimeout(() => {
+      if (!active || resolved) return;
+      resolved = true;
+      setLinkExpired(true);
+      setVerifying(false);
+    }, 2500);
+
+    const verifyRecovery = async () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        if (code) {
+          const { data: exchanged, error: exchangeError } =
+            await supabase.auth.exchangeCodeForSession(code);
+          if (!exchangeError && exchanged.session) {
+            markReady();
+            return;
+          }
+        }
+
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          markReady();
+        }
+      } catch {
+        // Fallback timeout will display expired link card
       }
     };
-    checkSession();
-  }, [router]);
+
+    void verifyRecovery();
+
+    return () => {
+      active = false;
+      clearTimeout(timeoutId);
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,8 +90,8 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    if (password.length < 6) {
-      toast.error('Mật khẩu phải có ít nhất 6 ký tự.');
+    if (password.length < 8) {
+      toast.error('Mật khẩu phải có ít nhất 8 ký tự.');
       return;
     }
 
@@ -75,6 +124,34 @@ export default function ResetPasswordPage() {
               <p className="text-stone-500 font-bold uppercase tracking-widest text-[10px]">
                 Đang xác thực yêu cầu...
               </p>
+            </div>
+          ) : linkExpired ? (
+            <div className="py-8 text-center space-y-6">
+              <div className="inline-flex items-center justify-center w-20 h-20 rounded-[32px] bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-900/30 text-rose-600 mx-auto">
+                <Icons.Lock className="w-10 h-10" />
+              </div>
+              <div className="space-y-2">
+                <h1 className="text-2xl font-black uppercase tracking-tight text-stone-900 dark:text-white">
+                  Liên kết không hợp lệ hoặc đã hết hạn
+                </h1>
+                <p className="text-sm text-stone-500 dark:text-stone-400">
+                  Vui lòng gửi lại yêu cầu đặt lại mật khẩu để nhận liên kết mới qua email.
+                </p>
+              </div>
+              <div className="space-y-3">
+                <Link
+                  href="/forgot-password"
+                  className="inline-flex w-full items-center justify-center py-4 px-6 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black uppercase tracking-wider text-xs transition-all"
+                >
+                  Gửi lại yêu cầu đặt lại mật khẩu
+                </Link>
+                <Link
+                  href="/login"
+                  className="inline-flex w-full items-center justify-center py-3 px-6 rounded-2xl border border-stone-200 dark:border-white/10 text-stone-600 dark:text-stone-300 font-bold uppercase tracking-wider text-xs transition-all hover:bg-stone-100 dark:hover:bg-white/5"
+                >
+                  Quay lại đăng nhập
+                </Link>
+              </div>
             </div>
           ) : (
             <>

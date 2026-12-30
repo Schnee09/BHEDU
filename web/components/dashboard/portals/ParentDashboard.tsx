@@ -13,8 +13,8 @@ import RecentGradesWidget from '@/components/dashboard/widgets/RecentGradesWidge
 import AnnouncementsFeedWidget from '@/components/dashboard/widgets/AnnouncementsFeedWidget';
 import StudentRequestWidget from '@/components/dashboard/widgets/StudentRequestWidget';
 import Link from 'next/link';
-import { UserPlus, Settings } from 'lucide-react';
-import { getApprovedParentLinks } from '@/lib/parents/links';
+import { Clock, UserPlus, Settings, XCircle } from 'lucide-react';
+import { getAllParentLinks, getApprovedParentLinks } from '@/lib/parents/links';
 
 interface ParentChildSummary {
   gpa: number;
@@ -32,7 +32,10 @@ export default function ParentDashboard() {
   // Fetch linked students (approved links only)
   const { data: linksData, loading: linksLoading } = useFetch<any>('/api/parent/links');
 
+  const allLinks = getAllParentLinks(linksData);
   const links = getApprovedParentLinks(linksData);
+  const pendingLinks = allLinks.filter((l) => l.status === 'pending');
+  const rejectedLinks = allLinks.filter((l) => l.status === 'rejected');
 
   const [selectedChildId, setSelectedChildId] = useState<string>('');
   const activeChildId = selectedChildId || links[0]?.student_id || '';
@@ -75,24 +78,81 @@ export default function ParentDashboard() {
   }
 
   if (links.length === 0) {
+    const hasRequests = pendingLinks.length > 0 || rejectedLinks.length > 0;
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-transparent">
-        <div className="max-w-md w-full bg-white/40 dark:bg-stone-900/40 backdrop-blur-xl border border-stone-200/50 dark:border-white/5 rounded-[32px] p-8 text-center shadow-2xl">
-          <div className="w-16 h-16 rounded-[24px] bg-amber-500/10 flex items-center justify-center mx-auto mb-6">
-            <UserPlus className="w-8 h-8 text-amber-500" />
+        <div className="max-w-md w-full bg-white/40 dark:bg-stone-900/40 backdrop-blur-xl border border-stone-200/50 dark:border-white/5 rounded-[32px] p-8 text-center shadow-2xl space-y-5">
+          <div className="w-16 h-16 rounded-[24px] bg-amber-500/10 flex items-center justify-center mx-auto">
+            {pendingLinks.length > 0 ? (
+              <Clock className="w-8 h-8 text-amber-500" />
+            ) : (
+              <UserPlus className="w-8 h-8 text-amber-500" />
+            )}
           </div>
-          <h2 className="font-serif font-black text-2xl text-stone-900 dark:text-white uppercase tracking-tight mb-3">
-            Chưa liên kết học sinh
-          </h2>
-          <p className="text-sm text-stone-500 dark:text-stone-400 font-medium mb-8 leading-relaxed">
-            Tài khoản phụ huynh của bạn hiện chưa được kết nối với học sinh nào. Vui lòng kết nối để
-            bắt đầu theo dõi học tập của con.
-          </p>
+          <div className="space-y-2">
+            <h2 className="font-serif font-black text-2xl text-stone-900 dark:text-white uppercase tracking-tight">
+              {pendingLinks.length > 0
+                ? 'Đang chờ trung tâm duyệt'
+                : rejectedLinks.length > 0
+                  ? 'Yêu cầu kết nối chưa được duyệt'
+                  : 'Chưa liên kết học sinh'}
+            </h2>
+            <p className="text-sm text-stone-500 dark:text-stone-400 font-medium leading-relaxed">
+              {pendingLinks.length > 0
+                ? 'Yêu cầu kết nối của bạn đã được gửi và đang chờ bộ phận giáo vụ xác minh.'
+                : rejectedLinks.length > 0
+                  ? 'Vui lòng kiểm tra lý do từ chối bên dưới và gửi lại yêu cầu kết nối.'
+                  : 'Tài khoản phụ huynh của bạn hiện chưa được kết nối với học sinh nào. Vui lòng kết nối để bắt đầu theo dõi học tập của con.'}
+            </p>
+          </div>
+
+          {hasRequests && (
+            <div className="space-y-2.5 text-left">
+              {pendingLinks.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40 flex items-start gap-2.5"
+                >
+                  <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0 text-xs">
+                    <p className="font-bold text-stone-900 dark:text-white">
+                      {item.student?.full_name || 'Học sinh'}{' '}
+                      {item.student?.student_code ? `(${item.student.student_code})` : ''}
+                    </p>
+                    <p className="text-amber-700 dark:text-amber-300 mt-0.5">
+                      Đang chờ trung tâm duyệt
+                    </p>
+                  </div>
+                </div>
+              ))}
+              {rejectedLinks.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/40 flex items-start gap-2.5"
+                >
+                  <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0 text-xs">
+                    <p className="font-bold text-stone-900 dark:text-white">
+                      {item.student?.full_name || 'Học sinh'}{' '}
+                      {item.student?.student_code ? `(${item.student.student_code})` : ''}
+                    </p>
+                    <p className="text-rose-700 dark:text-rose-300 mt-0.5">
+                      Yêu cầu bị từ chối
+                      {item.rejection_reason || item.notes
+                        ? `: ${item.rejection_reason || item.notes}`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <Link
-            href="/dashboard/parent"
+            href="/dashboard/parent/link-student"
             className="inline-flex w-full py-4 bg-amber-500 hover:bg-amber-600 text-stone-900 text-sm font-black rounded-2xl items-center justify-center gap-2 transition-all uppercase tracking-wider shadow-lg shadow-amber-500/10 active:scale-95"
           >
-            Kết nối tài khoản con
+            {hasRequests ? 'Kết nối học sinh khác / Gửi lại yêu cầu' : 'Kết nối tài khoản con'}
           </Link>
         </div>
       </div>
@@ -144,6 +204,47 @@ export default function ParentDashboard() {
           selectedChildId={activeChildId}
           onSelectChild={setSelectedChildId}
         />
+
+        {(pendingLinks.length > 0 || rejectedLinks.length > 0) && (
+          <div className="space-y-2">
+            {pendingLinks.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40 text-xs"
+              >
+                <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                <span className="text-amber-900 dark:text-amber-200 font-medium">
+                  Yêu cầu kết nối với <strong>{item.student?.full_name || 'Học sinh'}</strong>{' '}
+                  {item.student?.student_code ? `(${item.student.student_code})` : ''} đang chờ
+                  trung tâm duyệt.
+                </span>
+              </div>
+            ))}
+            {rejectedLinks.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/40 text-xs"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span className="text-rose-900 dark:text-rose-200 font-medium">
+                    Yêu cầu kết nối với <strong>{item.student?.full_name || 'Học sinh'}</strong> bị
+                    từ chối
+                    {item.rejection_reason || item.notes
+                      ? `: ${item.rejection_reason || item.notes}`
+                      : '.'}
+                  </span>
+                </div>
+                <Link
+                  href="/dashboard/parent/link-student"
+                  className="shrink-0 font-bold text-rose-700 dark:text-rose-300 underline"
+                >
+                  Gửi lại
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Stats Row for Selected Child */}
         {summaryLoading ? (

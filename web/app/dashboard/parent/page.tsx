@@ -12,11 +12,13 @@ import {
   Award,
   CreditCard,
   FileText,
+  Clock,
+  XCircle,
 } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import ChildAttendanceTodayWidget from '@/components/dashboard/widgets/ChildAttendanceTodayWidget';
 import { cn } from '@/lib/utils';
-import { getApprovedParentLinks } from '@/lib/parents/links';
+import { getAllParentLinks, getApprovedParentLinks } from '@/lib/parents/links';
 
 interface LinkedStudent {
   student_id: string;
@@ -49,6 +51,9 @@ export default function ParentDashboardPage() {
     loading,
     error,
   } = useFetch<unknown>(profile?.role === 'parent' ? '/api/parent/links' : null);
+  const allLinks = getAllParentLinks(linksData);
+  const pendingLinks = allLinks.filter((link) => link.status === 'pending');
+  const rejectedLinks = allLinks.filter((link) => link.status === 'rejected');
   const students: LinkedStudent[] = getApprovedParentLinks(linksData).map((link) => ({
     student_id: link.student_id,
     student_name: link.student?.full_name || 'Học sinh',
@@ -82,6 +87,78 @@ export default function ParentDashboardPage() {
   }
 
   if (!students || students.length === 0) {
+    if (pendingLinks.length > 0 || rejectedLinks.length > 0) {
+      return (
+        <main className="p-4 sm:p-8 max-w-2xl mx-auto min-h-[60vh] flex flex-col justify-center space-y-5">
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-white/10 p-6 sm:p-8 space-y-5 shadow-sm">
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 flex items-center justify-center mx-auto">
+                <Clock className="w-7 h-7 text-amber-500" />
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-white uppercase tracking-tight">
+                {pendingLinks.length > 0
+                  ? 'Đang chờ trung tâm duyệt kết nối'
+                  : 'Yêu cầu kết nối chưa được duyệt'}
+              </h1>
+              <p className="text-sm text-stone-500 dark:text-stone-400">
+                {pendingLinks.length > 0
+                  ? 'Yêu cầu của bạn đã được ghi nhận. Bạn sẽ nhận được thông báo ngay khi trung tâm duyệt.'
+                  : 'Vui lòng xem lý do từ chối bên dưới và gửi lại yêu cầu kết nối mới.'}
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              {pendingLinks.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40"
+                >
+                  <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <p className="font-bold text-stone-900 dark:text-white">
+                      {item.student?.full_name || 'Học sinh'}{' '}
+                      {item.student?.student_code ? `(${item.student.student_code})` : ''}
+                    </p>
+                    <p className="text-amber-700 dark:text-amber-300 mt-0.5">
+                      Trạng thái: Đang chờ trung tâm duyệt
+                    </p>
+                  </div>
+                </div>
+              ))}
+              {rejectedLinks.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start gap-3 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/40"
+                >
+                  <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <p className="font-bold text-stone-900 dark:text-white">
+                      {item.student?.full_name || 'Học sinh'}{' '}
+                      {item.student?.student_code ? `(${item.student.student_code})` : ''}
+                    </p>
+                    <p className="text-rose-700 dark:text-rose-300 mt-0.5">
+                      Bị từ chối
+                      {item.rejection_reason || item.notes
+                        ? `: ${item.rejection_reason || item.notes}`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Link
+              href="/dashboard/parent/link-student"
+              className="inline-flex w-full items-center justify-center gap-2 py-3 px-4 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs rounded-xl transition-all"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Kết nối thêm học sinh / Gửi lại yêu cầu</span>
+            </Link>
+          </div>
+        </main>
+      );
+    }
+
     return (
       <div className="p-4 sm:p-8 max-w-2xl mx-auto min-h-[60vh] flex flex-col items-center justify-center">
         <EmptyState
@@ -122,6 +199,47 @@ export default function ParentDashboardPage() {
           <span>Kết nối thêm học sinh</span>
         </Link>
       </div>
+
+      {(pendingLinks.length > 0 || rejectedLinks.length > 0) && (
+        <div className="space-y-2">
+          {pendingLinks.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40 text-xs"
+            >
+              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="text-amber-900 dark:text-amber-200 font-medium">
+                Yêu cầu kết nối với <strong>{item.student?.full_name || 'Học sinh'}</strong>{' '}
+                {item.student?.student_code ? `(${item.student.student_code})` : ''} đang chờ trung
+                tâm duyệt.
+              </span>
+            </div>
+          ))}
+          {rejectedLinks.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/40 text-xs"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span className="text-rose-900 dark:text-rose-200 font-medium">
+                  Yêu cầu kết nối với <strong>{item.student?.full_name || 'Học sinh'}</strong> bị từ
+                  chối
+                  {item.rejection_reason || item.notes
+                    ? `: ${item.rejection_reason || item.notes}`
+                    : '.'}
+                </span>
+              </div>
+              <Link
+                href="/dashboard/parent/link-student"
+                className="shrink-0 font-bold text-rose-700 dark:text-rose-300 underline"
+              >
+                Gửi lại
+              </Link>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Child Switcher (If multiple children) */}
       {students.length > 1 && (
