@@ -57,7 +57,7 @@ class StudentVietnameseGradeRow {
 
   double? get computedAverage {
     if (midterm != null && finalScore != null) {
-      return (midterm! * 2 + finalScore! * 3) / 5;
+      return (((midterm! + finalScore!) / 2) * 10).round() / 10;
     }
     if (midterm != null) return midterm;
     if (finalScore != null) return finalScore;

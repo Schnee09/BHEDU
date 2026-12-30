@@ -23,7 +23,14 @@ export function filterCronReminderInvoices(
 ): ReminderInvoiceInput[] {
   const cutoff = getCronDueDateCutoff(todayIso, daysAhead);
   return invoices.filter((inv) => {
-    if (inv.status === 'paid' || inv.status === 'cancelled') return false;
+    if (
+      inv.status === 'paid' ||
+      inv.status === 'cancelled' ||
+      inv.status === 'draft' ||
+      inv.status === 'refunded'
+    ) {
+      return false;
+    }
     const remaining = Number(inv.total_amount || 0) - Number(inv.paid_amount || 0);
     if (remaining <= 0) return false;
     if (!inv.due_date) return false;

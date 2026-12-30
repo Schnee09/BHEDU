@@ -61,6 +61,8 @@ export const POST = createApiHandler(
       {
         student_id: body.student_id,
         academic_year_id: body.academic_year_id,
+        class_id: body.class_id ?? null,
+        billing_period: body.billing_period ?? null,
         issue_date: body.issue_date,
         due_date: body.due_date,
         total_amount: body.total_amount,

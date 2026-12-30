@@ -306,7 +306,7 @@ export class ReportsRepository {
       .from('grades')
       .select(
         `id, student_id, class_id, subject_id, assignment_id, points_earned, created_at, score, component_type, ` +
-          `assignment:assignments(id, title, max_points), student:profiles(id, full_name), class:classes(id, name)`
+          `assignment:assignments(id, title, max_points), student:profiles!student_id(id, full_name), class:classes(id, name)`
       )
       .is('deleted_at', null)
       .order('created_at', { ascending: false });

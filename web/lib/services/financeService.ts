@@ -190,7 +190,8 @@ export class FinanceService {
       .in('student_id', studentIds)
       .eq('academic_year_id', academicYearId)
       .eq('class_id', classId)
-      .in('billing_period', months);
+      .in('billing_period', months)
+      .neq('status', 'cancelled');
 
     if (invoiceError && this.isMissingFinanceFoundation(invoiceError)) {
       const legacyResult = await this.supabase
@@ -198,7 +199,8 @@ export class FinanceService {
         .select('id, student_id, issue_date, due_date, total_amount, paid_amount, status')
         .in('student_id', studentIds)
         .eq('academic_year_id', academicYearId)
-        .in('issue_date', months);
+        .in('issue_date', months)
+        .neq('status', 'cancelled');
       invoices = legacyResult.data as any;
       invoiceError = legacyResult.error;
     }
@@ -373,7 +375,8 @@ export class FinanceService {
         .eq('academic_year_id', academicYearId)
         .eq('class_id', classId)
         .in('student_id', studentIds)
-        .in('billing_period', months);
+        .in('billing_period', months)
+        .neq('status', 'cancelled');
 
       if (invoicesError && this.isMissingFinanceFoundation(invoicesError)) {
         const legacyResult = await this.supabase
@@ -381,7 +384,8 @@ export class FinanceService {
           .select('id, student_id, issue_date, total_amount, paid_amount, status')
           .eq('academic_year_id', academicYearId)
           .in('student_id', studentIds)
-          .in('issue_date', months);
+          .in('issue_date', months)
+          .neq('status', 'cancelled');
         invoices = legacyResult.data as any;
         invoicesError = legacyResult.error;
       }
@@ -443,23 +447,24 @@ export class FinanceService {
           notes: 'Hóa đơn học phí tự động sinh từ Portal',
         });
 
-        // Record payment if paid is true
-        if (paid) {
+        // Record payment if paid is true and invoice has positive balance (0 VND invoices are already 'paid')
+        const invoiceTotal = Number(invoice.total_amount);
+        if (paid && invoiceTotal > 0) {
           await this.financeRepository.recordInvoicePayment({
             student_id: studentId,
             invoice_id: invoice.id,
             // Pay the actual amount after the effective rate and student
             // discount have been resolved atomically by the invoice RPC.
-            amount: Number(invoice.total_amount),
+            amount: invoiceTotal,
             payment_method_id: paymentMethodId,
             notes: 'Ghi nhận tiền mặt từ bảng học phí',
           });
         }
         existingInvoices.set(`${studentId}:${month}`, {
           id: invoice.id,
-          total_amount: Number(invoice.total_amount),
-          paid_amount: paid ? Number(invoice.total_amount) : 0,
-          status: paid ? 'paid' : 'pending',
+          total_amount: invoiceTotal,
+          paid_amount: paid ? invoiceTotal : 0,
+          status: paid || invoiceTotal <= 0 ? 'paid' : 'pending',
         });
         updatedCount++;
       }
@@ -525,7 +530,8 @@ export class FinanceService {
       .eq('academic_year_id', academicYearId)
       .eq('class_id', classId)
       .eq('billing_period', month)
-      .in('student_id', studentIds);
+      .in('student_id', studentIds)
+      .neq('status', 'cancelled');
 
     if (invoicesError && this.isMissingFinanceFoundation(invoicesError)) {
       const legacyResult = await this.supabase
@@ -533,7 +539,8 @@ export class FinanceService {
         .select('student_id')
         .eq('academic_year_id', academicYearId)
         .eq('issue_date', month)
-        .in('student_id', studentIds);
+        .in('student_id', studentIds)
+        .neq('status', 'cancelled');
       existingInvoices = legacyResult.data;
       invoicesError = legacyResult.error;
     }

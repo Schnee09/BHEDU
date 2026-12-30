@@ -101,14 +101,43 @@ export const POST = createApiHandler(
 
     const studentIds = [...new Set(students.map((student) => student.student_id))];
     const today = getCurrentDateOnly();
-    const { data: enrollments, error: enrollmentError } = await supabase
+
+    const { data: classRow } = await supabase
+      .from('classes')
+      .select('academic_year_id')
+      .eq('id', class_id)
+      .maybeSingle();
+
+    let periodStart: string | null = null;
+    let periodEnd: string | null = null;
+    if (classRow?.academic_year_id) {
+      const { data: academicYear } = await supabase
+        .from('academic_years')
+        .select('start_date, end_date')
+        .eq('id', classRow.academic_year_id)
+        .maybeSingle();
+      if (academicYear?.start_date && academicYear?.end_date) {
+        periodStart = academicYear.start_date;
+        periodEnd = academicYear.end_date;
+      }
+    }
+
+    let enrollmentQuery = supabase
       .from('enrollments')
       .select('student_id')
       .eq('class_id', class_id)
-      .in('student_id', studentIds)
-      .lte('enrollment_date', today)
-      .or(`end_date.is.null,end_date.gte.${today}`)
-      .is('deleted_at', null);
+      .in('student_id', studentIds);
+
+    if (periodStart && periodEnd) {
+      enrollmentQuery = enrollmentQuery
+        .lte('enrollment_date', periodEnd)
+        .or(`end_date.is.null,end_date.gte.${periodStart}`)
+        .is('deleted_at', null);
+    } else {
+      enrollmentQuery = enrollmentQuery.lte('enrollment_date', today).is('deleted_at', null);
+    }
+
+    const { data: enrollments, error: enrollmentError } = await enrollmentQuery;
 
     if (enrollmentError) {
       logger.error('Failed to verify class enrollments before saving Vietnamese grades', {
@@ -127,6 +156,7 @@ export const POST = createApiHandler(
       class_id,
       subject_code: targetSubjectCode,
       semester: normalizedSemester,
+      gradedBy: user.id,
       students: students.map((s) => ({
         student_id: s.student_id,
         grades: {

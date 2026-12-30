@@ -20,7 +20,7 @@ export interface MonthlySlipSummary {
     late: number;
     excused: number;
     absent: number;
-    rate: number;
+    rate: number | null;
   };
   grades: {
     count: number;
@@ -60,7 +60,7 @@ export function summarizeMonthlySlip({
 
   const total = present + late + excused + absent;
   const attended = present + late;
-  const rate = total > 0 ? Math.round((attended / total) * 1000) / 10 : 100;
+  const rate = total > 0 ? Math.round((attended / total) * 1000) / 10 : null;
 
   const numericScores: number[] = [];
   for (const g of grades) {
@@ -77,7 +77,9 @@ export function summarizeMonthlySlip({
 
   let finance: MonthlySlipSummary['finance'] = null;
   if (canViewFinance) {
-    const activeInvoices = invoices.filter((inv) => inv.status !== 'cancelled');
+    const activeInvoices = invoices.filter(
+      (inv) => inv.status !== 'cancelled' && inv.status !== 'draft' && inv.status !== 'refunded'
+    );
     let totalInvoiced = 0;
     let totalPaid = 0;
     let totalDebt = 0;
@@ -128,9 +130,13 @@ export function buildMonthlySlipZaloText({
     lines.push(`- Lớp đang học: ${classNames.join(', ')}`);
   }
 
-  lines.push(
-    `- Chuyên cần tháng ${monthLabel}: Có mặt ${summary.attendance.present}/${summary.attendance.total} buổi (Đi muộn: ${summary.attendance.late}, Có phép: ${summary.attendance.excused}, Vắng: ${summary.attendance.absent} • Tỷ lệ: ${summary.attendance.rate}%).`
-  );
+  if (summary.attendance.total > 0 && summary.attendance.rate !== null) {
+    lines.push(
+      `- Chuyên cần tháng ${monthLabel}: Có mặt ${summary.attendance.present}/${summary.attendance.total} buổi (Đi muộn: ${summary.attendance.late}, Có phép: ${summary.attendance.excused}, Vắng: ${summary.attendance.absent} • Tỷ lệ: ${summary.attendance.rate}%).`
+    );
+  } else {
+    lines.push(`- Chuyên cần tháng ${monthLabel}: Chưa có dữ liệu điểm danh.`);
+  }
 
   if (summary.grades.count > 0 && summary.grades.average !== null) {
     lines.push(

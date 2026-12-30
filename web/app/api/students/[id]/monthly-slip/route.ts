@@ -55,9 +55,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         .maybeSingle(),
       supabase
         .from('enrollments')
-        .select('class_id, status, classes(id, name)')
+        .select('class_id, status, enrollment_date, end_date, classes(id, name)')
         .eq('student_id', studentId)
-        .eq('status', 'enrolled')
+        .lte('enrollment_date', period.end)
+        .or(`end_date.is.null,end_date.gte.${period.start}`)
         .is('deleted_at', null),
       supabase
         .from('attendance')
@@ -70,23 +71,25 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       supabase
         .from('grades')
         .select(
-          'id, score, points_earned, component_type, graded_at, subjects(name), classes(name)'
+          'id, score, points_earned, component_type, graded_at, created_at, subjects(name), classes(name)'
         )
         .eq('student_id', studentId)
-        .gte('graded_at', `${period.start}T00:00:00`)
-        .lte('graded_at', `${period.end}T23:59:59`)
+        .or(
+          `and(graded_at.gte.${period.start}T00:00:00,graded_at.lte.${period.end}T23:59:59),and(graded_at.is.null,created_at.gte.${period.start}T00:00:00,created_at.lte.${period.end}T23:59:59)`
+        )
         .is('deleted_at', null)
         .order('graded_at', { ascending: false }),
       access.canViewFinance
         ? supabase
             .from('invoices')
             .select(
-              'id, invoice_number, status, total_amount, paid_amount, due_date, classes(name)'
+              'id, invoice_number, status, total_amount, paid_amount, due_date, billing_period, issue_date, classes(name)'
             )
             .eq('student_id', studentId)
-            .neq('status', 'cancelled')
-            .gte('issue_date', period.start)
-            .lte('issue_date', period.end)
+            .not('status', 'in', '("cancelled","draft","refunded")')
+            .or(
+              `and(billing_period.gte.${period.start},billing_period.lte.${period.end}),and(billing_period.is.null,issue_date.gte.${period.start},issue_date.lte.${period.end})`
+            )
             .order('issue_date', { ascending: false })
         : Promise.resolve({ data: [], error: null }),
     ]);
@@ -95,9 +98,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       return NextResponse.json({ error: 'Không tìm thấy học sinh' }, { status: 404 });
     }
 
-    const classes = (enrollRes.data || [])
-      .map((e: any) => (Array.isArray(e.classes) ? e.classes[0] : e.classes))
-      .filter((c: any): c is { id: string; name: string } => Boolean(c?.name));
+    const classes = Array.from(
+      new Map(
+        (enrollRes.data || [])
+          .map((e: any) => (Array.isArray(e.classes) ? e.classes[0] : e.classes))
+          .filter((c: any): c is { id: string; name: string } => Boolean(c?.id && c?.name))
+          .map((c: { id: string; name: string }) => [c.id, c])
+      ).values()
+    );
 
     const attendance = (attendanceRes.data || []).map((a: any) => ({
       id: a.id,

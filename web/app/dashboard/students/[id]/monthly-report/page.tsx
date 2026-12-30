@@ -222,7 +222,7 @@ export default function StudentMonthlyReportPage() {
                   Tỷ lệ
                 </p>
                 <p className="text-lg font-black text-blue-700 dark:text-blue-300">
-                  {slip.summary.attendance.rate}%
+                  {slip.summary.attendance.rate !== null ? `${slip.summary.attendance.rate}%` : '—'}
                 </p>
               </div>
             </div>

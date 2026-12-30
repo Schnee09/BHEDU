@@ -60,14 +60,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: enrollments, error: enrollmentError } = await supabase
-      .from('enrollments')
-      .select(
-        'student_id, profiles!enrollments_student_id_fkey(id, student_id, student_code, full_name)'
-      )
-      .eq('class_id', class_id)
-      .eq('status', 'enrolled')
-      .is('deleted_at', null);
+    const [{ data: classRow }, { data: enrollments, error: enrollmentError }] = await Promise.all([
+      supabase.from('classes').select('academic_year_id').eq('id', class_id).maybeSingle(),
+      supabase
+        .from('enrollments')
+        .select(
+          'student_id, profiles!enrollments_student_id_fkey(id, student_id, student_code, full_name)'
+        )
+        .eq('class_id', class_id)
+        .eq('status', 'enrolled')
+        .is('deleted_at', null),
+    ]);
+    const academicYearId = classRow?.academic_year_id ?? null;
 
     if (enrollmentError) {
       logger.error('Unable to load class enrollments for grade import', { enrollmentError });
@@ -110,6 +114,7 @@ export async function POST(request: NextRequest) {
       gradesToUpsert.push({
         student_id: profileId,
         class_id,
+        academic_year_id: academicYearId,
         subject_id,
         component_type: grade.component_type,
         semester: normalizedSemester,

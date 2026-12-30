@@ -8,6 +8,8 @@
  * - Grade weight coefficients for Vietnamese system
  */
 
+import { calculateComponentAverage } from './component';
+
 export interface SubjectGrade {
   subjectId: string;
   subjectName: string;
@@ -95,48 +97,21 @@ export const GRADE_COEFFICIENTS = {
 };
 
 /**
- * Calculate subject average using Vietnamese coefficient system
+ * Calculate subject average using the shared BH-EDU component formula:
+ * - 50:50 when only Midterm and Final scores exist
+ * - Vietnamese coefficient weighting (1/1/2/2/3) when legacy components exist
  */
 export function calculateSubjectAverage(grade: SubjectGrade): number | null {
-  const scores: { value: number; coefficient: number }[] = [];
+  const avg = calculateComponentAverage({
+    oral: grade.oralScore ?? null,
+    fifteen_min: grade.fifteenMinScore ?? null,
+    one_period: grade.fortyFiveMinScore ?? null,
+    midterm: grade.midtermScore ?? null,
+    final: grade.finalScore ?? null,
+  });
 
-  if (grade.oralScore !== undefined && grade.oralScore !== null) {
-    scores.push({
-      value: grade.oralScore,
-      coefficient: GRADE_COEFFICIENTS.oral,
-    });
-  }
-  if (grade.fifteenMinScore !== undefined && grade.fifteenMinScore !== null) {
-    scores.push({
-      value: grade.fifteenMinScore,
-      coefficient: GRADE_COEFFICIENTS.fifteenMin,
-    });
-  }
-  if (grade.fortyFiveMinScore !== undefined && grade.fortyFiveMinScore !== null) {
-    scores.push({
-      value: grade.fortyFiveMinScore,
-      coefficient: GRADE_COEFFICIENTS.fortyFiveMin,
-    });
-  }
-  if (grade.midtermScore !== undefined && grade.midtermScore !== null) {
-    scores.push({
-      value: grade.midtermScore,
-      coefficient: GRADE_COEFFICIENTS.midterm,
-    });
-  }
-  if (grade.finalScore !== undefined && grade.finalScore !== null) {
-    scores.push({
-      value: grade.finalScore,
-      coefficient: GRADE_COEFFICIENTS.final,
-    });
-  }
-
-  if (scores.length === 0) return null;
-
-  const totalWeight = scores.reduce((sum, s) => sum + s.coefficient, 0);
-  const weightedSum = scores.reduce((sum, s) => sum + s.value * s.coefficient, 0);
-
-  return Math.round((weightedSum / totalWeight) * 100) / 100;
+  if (avg === null) return null;
+  return Math.round(avg * 100) / 100;
 }
 
 /**

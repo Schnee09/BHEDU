@@ -8,6 +8,7 @@ import {
 } from '@/lib/finance/cronTuitionReminder';
 import type { ReminderInvoiceInput } from '@/lib/finance/tuitionReminder';
 import { sendPushToUsers } from '@/lib/notifications/fcm';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const supabase = createServiceClient();
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getCurrentDateOnly();
     const cutoffDate = getCronDueDateCutoff(todayIso, 3);
     const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
         .select(
           'id, invoice_number, student_id, class_id, total_amount, paid_amount, due_date, status, student:profiles!invoices_student_id_fkey(full_name)'
         )
-        .not('status', 'in', '("paid","cancelled")')
+        .not('status', 'in', '("paid","cancelled","draft","refunded")')
         .lte('due_date', cutoffDate)
         .order('id')
         .range(from, to)

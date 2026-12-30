@@ -25,10 +25,10 @@ export const GET = createGetHandler(
 
     const supabase = createServiceClient();
 
-    // 1. Verify parent-student relationship is approved
+    // 1. Verify parent-student relationship is approved and permitted to view finance
     const { data: link, error: linkError } = await supabase
       .from('parent_student_links')
-      .select('id')
+      .select('id, can_view_finance')
       .eq('parent_id', user.id)
       .eq('student_id', childId)
       .eq('status', 'approved')
@@ -48,6 +48,12 @@ export const GET = createGetHandler(
 
     if (!link) {
       return NextResponse.json({ error: 'Không có quyền truy cập học sinh này' }, { status: 403 });
+    }
+    if ((link as { can_view_finance?: boolean }).can_view_finance === false) {
+      return NextResponse.json(
+        { error: 'Phụ huynh không có quyền xem thông tin học phí của học sinh này' },
+        { status: 403 }
+      );
     }
 
     // 2. Fetch child profile, non-cancelled invoices, and public bank settings in parallel
@@ -78,6 +84,7 @@ export const GET = createGetHandler(
         )
         .eq('student_id', childId)
         .neq('status', 'cancelled')
+        .neq('status', 'draft')
         .order('issue_date', { ascending: false })
         .limit(100),
       supabase

@@ -285,6 +285,8 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
     invoiceInput: {
       student_id: string;
       academic_year_id: string;
+      class_id?: string | null;
+      billing_period?: string | null;
       issue_date?: string;
       due_date: string;
       total_amount: number;
@@ -297,6 +299,14 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       unit_price: number;
     }>
   ): Promise<Invoice> {
+    const itemsSum = items.reduce(
+      (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
+      0
+    );
+    if (Math.abs(itemsSum - Number(invoiceInput.total_amount)) > 1) {
+      throw new ValidationError('Tổng tiền hóa đơn không khớp với tổng các khoản mục');
+    }
+
     // 1. Get or create student account
     const account = await this.getOrCreateStudentAccount(
       invoiceInput.student_id,
@@ -311,20 +321,28 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
     const invoiceNumber = `INV-${timestamp}-${random}`;
 
     // 3. Create invoice
+    const insertPayload: Record<string, unknown> = {
+      invoice_number: invoiceNumber,
+      student_id: invoiceInput.student_id,
+      student_account_id: account.id,
+      academic_year_id: invoiceInput.academic_year_id,
+      issue_date: invoiceInput.issue_date || getCurrentDateOnly(),
+      due_date: invoiceInput.due_date,
+      total_amount: invoiceInput.total_amount,
+      paid_amount: 0,
+      status: invoiceInput.total_amount <= 0 ? 'paid' : 'pending',
+      notes: invoiceInput.notes || null,
+    };
+    if (invoiceInput.class_id !== undefined) {
+      insertPayload.class_id = invoiceInput.class_id;
+    }
+    if (invoiceInput.billing_period !== undefined) {
+      insertPayload.billing_period = invoiceInput.billing_period;
+    }
+
     const { data: invoice, error: invoiceError } = await this.supabase
       .from('invoices')
-      .insert({
-        invoice_number: invoiceNumber,
-        student_id: invoiceInput.student_id,
-        student_account_id: account.id,
-        academic_year_id: invoiceInput.academic_year_id,
-        issue_date: invoiceInput.issue_date || getCurrentDateOnly(),
-        due_date: invoiceInput.due_date,
-        total_amount: invoiceInput.total_amount,
-        paid_amount: 0,
-        status: 'pending',
-        notes: invoiceInput.notes || null,
-      })
+      .insert(insertPayload)
       .select()
       .single();
 
@@ -363,7 +381,7 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       .eq('id', account.id);
 
     if (accountError) {
-      console.error('Warning: Failed to update student account totals:', accountError.message);
+      throw new Error(`Failed to update student account totals: ${accountError.message}`);
     }
 
     return invoice as Invoice;
@@ -596,12 +614,13 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       total_amount: number | string;
       paid_amount: number | string;
       status: string;
+      due_date?: string | null;
     }>;
     try {
       invoices = await fetchAllPages((from, to) =>
         this.supabase
           .from('invoices')
-          .select('total_amount, paid_amount, status')
+          .select('total_amount, paid_amount, status, due_date')
           .eq('academic_year_id', academicYearId)
           .order('id', { ascending: true })
           .range(from, to)
@@ -611,6 +630,7 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
       throw new Error(`Failed to calculate overview: ${message}`);
     }
 
+    const todayIso = getCurrentDateOnly();
     let totalInvoiced = 0;
     let totalPaid = 0;
     let totalDebt = 0;
@@ -620,18 +640,31 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
     let overdueInvoicesCount = 0;
 
     invoices?.forEach((inv) => {
-      if (inv.status !== 'cancelled') {
-        totalInvoicesCount++;
-        totalInvoiced += Number(inv.total_amount);
-        totalPaid += Number(inv.paid_amount);
-        totalDebt += Number(inv.total_amount) - Number(inv.paid_amount);
+      if (inv.status === 'cancelled' || inv.status === 'draft' || inv.status === 'refunded') {
+        return;
+      }
 
-        if (inv.status === 'paid') {
-          paidInvoicesCount++;
-        } else if (inv.status === 'pending' || inv.status === 'partial') {
-          pendingInvoicesCount++;
-        } else if (inv.status === 'overdue') {
+      const totalAmount = Number(inv.total_amount || 0);
+      const paidAmount = Number(inv.paid_amount || 0);
+      const remaining = Math.max(0, totalAmount - paidAmount);
+
+      totalInvoicesCount++;
+      totalInvoiced += totalAmount;
+      totalPaid += paidAmount;
+      totalDebt += remaining;
+
+      if (inv.status === 'paid') {
+        paidInvoicesCount++;
+      } else if (inv.status === 'overdue') {
+        overdueInvoicesCount++;
+      } else if (
+        (inv.status === 'pending' || inv.status === 'partial' || inv.status === 'sent') &&
+        remaining > 0
+      ) {
+        if (inv.due_date && inv.due_date.slice(0, 10) < todayIso) {
           overdueInvoicesCount++;
+        } else {
+          pendingInvoicesCount++;
         }
       }
     });

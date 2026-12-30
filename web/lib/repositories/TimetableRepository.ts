@@ -134,7 +134,8 @@ export class TimetableRepository extends BaseRepository<
         .eq('room', room)
         .eq('day_of_week', day_of_week)
         .gt('end_time', start_time)
-        .lt('start_time', end_time);
+        .lt('start_time', end_time)
+        .is('deleted_at', null);
 
       if (activeSemester?.id) {
         query = query.or(`semester_id.eq.${activeSemester.id},semester_id.is.null`);
@@ -177,7 +178,8 @@ export class TimetableRepository extends BaseRepository<
         .eq('teacher_id', teacher_id)
         .eq('day_of_week', day_of_week)
         .gt('end_time', start_time)
-        .lt('start_time', end_time);
+        .lt('start_time', end_time)
+        .is('deleted_at', null);
 
       if (activeSemester?.id) {
         query = query.or(`semester_id.eq.${activeSemester.id},semester_id.is.null`);

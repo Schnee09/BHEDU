@@ -74,11 +74,19 @@ export class AttendanceRepository
   }
 
   override async create(data: CreateAttendanceInput): Promise<Attendance> {
-    const { student_id, class_id, date, status, notes, marked_by } = data;
+    const { student_id, class_id, date, status, notes, marked_by, enrollment_exception_reason } =
+      data;
     const { data: created, error } = await this.supabase.rpc('upsert_daily_attendance_batch', {
       p_class_id: class_id,
       p_date: date,
-      p_records: [{ student_id, status, notes }],
+      p_records: [
+        {
+          student_id,
+          status,
+          notes,
+          ...(enrollment_exception_reason ? { enrollment_exception_reason } : {}),
+        },
+      ],
       p_marked_by: marked_by || null,
     });
 

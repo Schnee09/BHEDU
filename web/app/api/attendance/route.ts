@@ -161,9 +161,9 @@ export const POST = createApiHandler(
       );
     }
 
-    if (!enrollment) {
+    if (!enrollment && !body.enrollment_exception_reason?.trim()) {
       return NextResponse.json(
-        { success: false, error: 'Học sinh không thuộc danh sách lớp tại ngày điểm danh' },
+        { success: false, error: 'Học sinh ngoài danh sách lớp cần có lý do điểm danh ngoại lệ' },
         { status: 400 }
       );
     }

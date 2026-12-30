@@ -1,6 +1,7 @@
 import { apiSuccess, createGetHandler } from '@/lib/api';
 import { createServiceClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
+import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,8 @@ export const GET = createGetHandler(
     const supabase = createServiceClient();
 
     try {
-      const jsDay = new Date().getDay();
+      const todayIso = getCurrentDateOnly();
+      const jsDay = new Date(`${todayIso}T00:00:00Z`).getUTCDay();
       const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
 
       // 1. Get unique student count

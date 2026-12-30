@@ -30,6 +30,8 @@ export const createInvoiceItemSchema = z.object({
 export const createInvoiceSchema = z.object({
   student_id: uuidSchema,
   academic_year_id: uuidSchema,
+  class_id: uuidSchema.optional().nullable(),
+  billing_period: dateStringSchema.optional().nullable(),
   issue_date: dateStringSchema.optional(),
   due_date: dateStringSchema,
   total_amount: z.number().nonnegative('Total amount must be non-negative'),

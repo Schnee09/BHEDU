@@ -58,6 +58,7 @@ export const attendanceRecordSchema = z
     date: dateStringSchema,
     status: attendanceStatusSchema,
     notes: z.string().max(500).optional().nullable(),
+    enrollment_exception_reason: z.string().trim().min(3).max(500).optional().nullable(),
   })
   .strict();
 

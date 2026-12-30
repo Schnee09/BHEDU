@@ -37,7 +37,7 @@ describe('POST /api/grades/vietnamese-entry', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (canAccessClass as jest.Mock).mockResolvedValue(true);
-    const enrollmentQuery: Record<string, jest.Mock> = {};
+    const enrollmentQuery: any = {};
     for (const method of ['select', 'eq', 'in', 'lte', 'or']) {
       enrollmentQuery[method] = jest.fn(() => enrollmentQuery);
     }
@@ -45,8 +45,13 @@ describe('POST /api/grades/vietnamese-entry', () => {
       data: [{ student_id: 'student-123' }],
       error: null,
     });
+    const classQuery: any = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: { academic_year_id: null }, error: null }),
+    };
     jest.mocked(createServiceClient).mockReturnValue({
-      from: jest.fn(() => enrollmentQuery),
+      from: jest.fn((table: string) => (table === 'classes' ? classQuery : enrollmentQuery)),
     } as never);
   });
 
@@ -99,6 +104,7 @@ describe('POST /api/grades/vietnamese-entry', () => {
       class_id: 'class-123',
       subject_code: 'MAT101', // provided subject_code
       semester: '1',
+      gradedBy: 'mock-user-id',
       students: [
         {
           student_id: 'student-123',
@@ -132,13 +138,18 @@ describe('POST /api/grades/vietnamese-entry', () => {
   });
 
   it('rejects grade entry for a student who is not enrolled in the class', async () => {
-    const enrollmentQuery: Record<string, jest.Mock> = {};
+    const enrollmentQuery: any = {};
     for (const method of ['select', 'eq', 'in', 'lte', 'or']) {
       enrollmentQuery[method] = jest.fn(() => enrollmentQuery);
     }
     enrollmentQuery.is = jest.fn().mockResolvedValue({ data: [], error: null });
+    const classQuery: any = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: { academic_year_id: null }, error: null }),
+    };
     jest.mocked(createServiceClient).mockReturnValue({
-      from: jest.fn(() => enrollmentQuery),
+      from: jest.fn((table: string) => (table === 'classes' ? classQuery : enrollmentQuery)),
     } as never);
 
     const req = createMockRequest({

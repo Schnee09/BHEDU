@@ -24,6 +24,7 @@ export interface SaveGradesInput {
   class_id: string;
   subject_code: string;
   semester: Semester;
+  gradedBy?: string | null;
   students: {
     student_id: string;
     grades: {
@@ -128,10 +129,13 @@ export class GradeService {
     }
 
     const academicYearId = classRow?.academic_year_id ?? null;
+    const gradedAt = new Date().toISOString();
+    const gradedBy = input.gradedBy ?? null;
     const recordsToInsert = [];
 
     for (const s of students) {
       if (s.grades[EvaluationType.MIDTERM] !== undefined) {
+        const score = s.grades[EvaluationType.MIDTERM];
         recordsToInsert.push({
           student_id: s.student_id,
           class_id,
@@ -139,11 +143,15 @@ export class GradeService {
           subject_id: subject.id,
           semester,
           component_type: EvaluationType.MIDTERM,
-          score: s.grades[EvaluationType.MIDTERM],
+          score,
+          points_earned: score,
+          graded_at: gradedAt,
+          graded_by: gradedBy,
           deleted_at: null,
         });
       }
       if (s.grades[EvaluationType.FINAL] !== undefined) {
+        const score = s.grades[EvaluationType.FINAL];
         recordsToInsert.push({
           student_id: s.student_id,
           class_id,
@@ -151,7 +159,10 @@ export class GradeService {
           subject_id: subject.id,
           semester,
           component_type: EvaluationType.FINAL,
-          score: s.grades[EvaluationType.FINAL],
+          score,
+          points_earned: score,
+          graded_at: gradedAt,
+          graded_by: gradedBy,
           deleted_at: null,
         });
       }
