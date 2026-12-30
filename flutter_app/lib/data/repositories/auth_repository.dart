@@ -15,12 +15,21 @@ class AuthRepository extends BaseRepository {
 
   AuthRepository({WebApiClient? webApi}) : _webApi = webApi ?? const WebApiClient();
 
-  /// Resolve phone number, student code, or username to a login email via Web API.
-  Future<String> resolveLoginEmail(String identifier) async {
+  /// Pure fallback email resolution when Web API lookup is unreachable.
+  static String fallbackLoginEmail(String identifier) {
     final trimmed = identifier.trim();
     if (trimmed.contains('@')) {
       return trimmed.toLowerCase();
     }
+    if (trimmed.toUpperCase().startsWith('HS')) {
+      return '${trimmed.toLowerCase()}@student.bhedu.vn';
+    }
+    return '${trimmed.toLowerCase()}@bhedu.vn';
+  }
+
+  /// Resolve email, personal_email, phone number, student code, or username via Web API.
+  Future<String> resolveLoginEmail(String identifier) async {
+    final trimmed = identifier.trim();
 
     final uri = Uri.parse('${ApiConstants.webBaseUrl}/api/auth/lookup-identifier');
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
@@ -45,12 +54,7 @@ class AuthRepository extends BaseRepository {
       client.close(force: true);
     }
 
-    // Fallback: digits-only phone -> parent.bhedu.vn, otherwise @bhedu.vn
-    final digitsOnly = trimmed.replaceAll(RegExp(r'\D'), '');
-    if (digitsOnly.length >= 9 && digitsOnly.length <= 11) {
-      return 'ph.$digitsOnly@parent.bhedu.vn';
-    }
-    return '${trimmed.toLowerCase()}@bhedu.vn';
+    return fallbackLoginEmail(trimmed);
   }
 
   /// Login with email, phone number, or student code + password

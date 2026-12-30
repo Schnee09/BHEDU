@@ -173,6 +173,91 @@ class LinkedChildModel {
   });
 }
 
+/// Parent-Student Link Model (all statuses: approved, pending, rejected, revoked)
+class ParentLinkModel {
+  final String id;
+  final String studentId;
+  final String fullName;
+  final String? studentCode;
+  final String relationship;
+  final String status;
+  final String? notes;
+  final String? rejectionReason;
+  final DateTime? createdAt;
+
+  const ParentLinkModel({
+    required this.id,
+    required this.studentId,
+    required this.fullName,
+    this.studentCode,
+    this.relationship = 'parent',
+    this.status = 'pending',
+    this.notes,
+    this.rejectionReason,
+    this.createdAt,
+  });
+
+  bool get isApproved => status == 'approved';
+  bool get isPending => status == 'pending';
+  bool get isRejected => status == 'rejected';
+
+  String get displayReason {
+    final reason = (rejectionReason ?? notes ?? '').trim();
+    return reason;
+  }
+
+  String get relationshipLabelVi {
+    switch (relationship.toLowerCase()) {
+      case 'father':
+        return 'Bố';
+      case 'mother':
+        return 'Mẹ';
+      case 'parent':
+        return 'Bố/Mẹ';
+      case 'guardian':
+        return 'Người giám hộ';
+      case 'grandparent':
+        return 'Ông/Bà';
+      case 'other':
+        return 'Khác';
+      default:
+        return relationship;
+    }
+  }
+
+  factory ParentLinkModel.fromJson(Map<String, dynamic> json) {
+    final rawStudent = json['student'];
+    Map<String, dynamic>? studentMap;
+    if (rawStudent is Map<String, dynamic>) {
+      studentMap = rawStudent;
+    } else if (rawStudent is List &&
+        rawStudent.isNotEmpty &&
+        rawStudent.first is Map<String, dynamic>) {
+      studentMap = rawStudent.first as Map<String, dynamic>;
+    }
+    return ParentLinkModel(
+      id: (json['id'] as String?) ?? '',
+      studentId: (json['student_id'] as String?) ?? '',
+      fullName: (studentMap?['full_name'] ?? json['student_name'] ?? 'Học sinh').toString(),
+      studentCode: studentMap?['student_code'] as String?,
+      relationship: (json['relationship'] as String?) ?? 'parent',
+      status: ((json['status'] as String?) ?? 'pending').toLowerCase(),
+      notes: json['notes'] as String?,
+      rejectionReason: json['rejection_reason'] as String?,
+      createdAt: json['created_at'] is String
+          ? DateTime.tryParse(json['created_at'] as String)
+          : null,
+    );
+  }
+
+  LinkedChildModel toLinkedChild() => LinkedChildModel(
+        studentId: studentId,
+        fullName: fullName,
+        studentCode: studentCode,
+        relationship: relationshipLabelVi,
+      );
+}
+
 /// Invoice Item Model
 class InvoiceItemModel {
   final String id;

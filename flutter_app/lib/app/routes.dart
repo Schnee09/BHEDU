@@ -36,6 +36,7 @@ import '../features/grades/grade_entry_screen.dart';
 import '../features/help/help_guide_screen.dart';
 import '../features/more/all_features_screen.dart';
 import '../features/notifications/notifications_screen.dart';
+import '../features/parent/link_student_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/reception/reception_screen.dart';
 import '../features/reports/reports_screen.dart';
@@ -262,6 +263,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/parent-links',
             name: 'parent-links',
             builder: (context, state) => const ParentLinksScreen(),
+          ),
+          GoRoute(
+            path: '/parent/link-student',
+            name: 'parent-link-student',
+            builder: (context, state) => const LinkStudentScreen(),
           ),
           GoRoute(
             path: '/announcements',

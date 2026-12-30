@@ -19,11 +19,19 @@ import 'admin_finance_screen.dart';
 
 final financeRepoProvider = Provider((ref) => FinanceRepository());
 
+final parentLinksProvider =
+    FutureProvider.autoDispose<List<ParentLinkModel>>((ref) async {
+  final profile = ref.watch(authNotifierProvider).value;
+  if (profile == null || !profile.isParent) return [];
+  return ref.watch(financeRepoProvider).getAllParentLinks();
+});
+
 final parentChildrenProvider =
     FutureProvider.autoDispose<List<LinkedChildModel>>((ref) async {
   final profile = ref.watch(authNotifierProvider).value;
   if (profile == null || !profile.isParent) return [];
-  return ref.watch(financeRepoProvider).getApprovedChildren(profile.id);
+  final links = await ref.watch(parentLinksProvider.future);
+  return links.where((l) => l.isApproved).map((l) => l.toLinkedChild()).toList();
 });
 
 final selectedChildIdProvider = StateProvider.autoDispose<String?>((ref) => null);

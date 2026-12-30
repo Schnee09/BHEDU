@@ -90,6 +90,7 @@ class DashboardScreen extends ConsumerWidget {
               onRefresh: () async {
                 ref.invalidate(dashboardStatsProvider);
                 if (profile?.isParent == true) {
+                  ref.invalidate(parentLinksProvider);
                   ref.invalidate(parentChildrenProvider);
                 }
                 await ref.read(dashboardStatsProvider.future).catchError(
@@ -413,84 +414,186 @@ class _ParentChildrenSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final childrenAsync = ref.watch(parentChildrenProvider);
-    return childrenAsync.when(
-      data: (children) {
-        if (children.isEmpty) {
-          return const AppCard(
-            padding: EdgeInsets.all(14),
-            child: Text(
-              'Chưa có học sinh nào được liên kết. Vui lòng liên hệ lễ tân trung tâm để kích hoạt.',
-              style: TextStyle(fontSize: 13),
+    final linksAsync = ref.watch(parentLinksProvider);
+    return linksAsync.when(
+      data: (links) {
+        final approved = links.where((l) => l.isApproved).toList();
+        final pending = links.where((l) => l.isPending).toList();
+        final rejected = links.where((l) => l.isRejected).toList();
+
+        if (approved.isEmpty && pending.isEmpty && rejected.isEmpty) {
+          return AppCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Chưa có học sinh nào được liên kết.',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Nhập mã học sinh do trung tâm cấp để gửi yêu cầu kết nối.',
+                  style: TextStyle(fontSize: 13, color: context.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () => context.push('/parent/link-student'),
+                  icon: const Icon(Icons.person_add_outlined, size: 18),
+                  label: const Text('Kết nối học sinh'),
+                ),
+              ],
             ),
           );
         }
+
         return Column(
-          children: children.map((child) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppCard(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                          child: Text(
-                            child.fullName.isNotEmpty ? child.fullName[0].toUpperCase() : 'H',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...approved.map((child) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                            child: Text(
+                              child.fullName.isNotEmpty ? child.fullName[0].toUpperCase() : 'H',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                child.fullName,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                              ),
-                              if (child.studentCode != null)
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  'Mã HS: ${child.studentCode}',
-                                  style: TextStyle(fontSize: 12, color: context.textSecondary),
+                                  child.fullName,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                 ),
-                            ],
+                                if (child.studentCode != null)
+                                  Text(
+                                    'Mã HS: ${child.studentCode}',
+                                    style: TextStyle(fontSize: 12, color: context.textSecondary),
+                                  ),
+                              ],
+                            ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              ref.read(selectedChildIdProvider.notifier).state = child.studentId;
+                              context.push('/finance');
+                            },
+                            icon: const Icon(Icons.qr_code_2, size: 16),
+                            label: const Text('Học phí & VietQR'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                context.push('/students/${child.studentId}/monthly-report'),
+                            icon: const Icon(Icons.description_outlined, size: 16),
+                            label: const Text('Phiếu liên lạc tháng'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+            ...pending.map((item) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.hourglass_top, color: AppColors.warning),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.fullName,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            Text(
+                              '${item.studentCode != null ? 'Mã HS: ${item.studentCode} • ' : ''}Đang chờ trung tâm duyệt',
+                              style: const TextStyle(fontSize: 12, color: AppColors.warning),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            ref.read(selectedChildIdProvider.notifier).state = child.studentId;
-                            context.push('/finance');
-                          },
-                          icon: const Icon(Icons.qr_code_2, size: 16),
-                          label: const Text('Học phí & VietQR'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              context.push('/students/${child.studentId}/monthly-report'),
-                          icon: const Icon(Icons.description_outlined, size: 16),
-                          label: const Text('Phiếu liên lạc tháng'),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+            ...rejected.map((item) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.cancel_outlined, color: AppColors.error),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              item.fullName,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.displayReason.isNotEmpty
+                            ? 'Bị từ chối: ${item.displayReason}'
+                            : 'Yêu cầu kết nối bị từ chối.',
+                        style: const TextStyle(fontSize: 12, color: AppColors.error),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: () => context.push('/parent/link-student'),
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Gửi lại yêu cầu'),
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => context.push('/parent/link-student'),
+                icon: const Icon(Icons.person_add_outlined, size: 18),
+                label: Text(
+                  approved.isEmpty ? 'Kết nối học sinh' : 'Kết nối thêm học sinh',
                 ),
               ),
-            );
-          }).toList(),
+            ),
+          ],
         );
       },
       loading: () => const LinearProgressIndicator(),

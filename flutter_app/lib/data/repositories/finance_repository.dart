@@ -137,40 +137,56 @@ class FinanceRepository {
     }
   }
 
-  /// Get approved linked children for a parent via Web API (/api/parent/links)
-  Future<List<LinkedChildModel>> getApprovedChildren(String parentProfileId) async {
+  /// Get all parent-student links (approved, pending, rejected, revoked) via Web API (/api/parent/links)
+  Future<List<ParentLinkModel>> getAllParentLinks() async {
     try {
       final json = await _webApi.getJson(
         '/api/parent/links',
         queryParameters: {'page': '1', 'limit': '50'},
       );
       final raw = json['data'] is List ? json['data'] as List : (json['links'] as List? ?? const []);
-      final children = <LinkedChildModel>[];
-      for (final row in raw) {
-        if (row is! Map<String, dynamic>) continue;
-        if ((row['status'] as String?) != 'approved') continue;
-        final studentId = row['student_id'] as String?;
-        if (studentId == null || studentId.isEmpty) continue;
-        final rawStudent = row['student'];
-        Map<String, dynamic>? studentMap;
-        if (rawStudent is Map<String, dynamic>) {
-          studentMap = rawStudent;
-        } else if (rawStudent is List && rawStudent.isNotEmpty && rawStudent.first is Map<String, dynamic>) {
-          studentMap = rawStudent.first as Map<String, dynamic>;
-        }
-        children.add(
-          LinkedChildModel(
-            studentId: studentId,
-            fullName: (studentMap?['full_name'] ?? row['student_name'] ?? 'Học sinh').toString(),
-            studentCode: studentMap?['student_code'] as String?,
-            relationship: (row['relationship'] as String?) ?? 'Phụ huynh',
-          ),
-        );
-      }
-      return children;
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(ParentLinkModel.fromJson)
+          .where((link) => link.studentId.isNotEmpty)
+          .toList();
     } catch (e) {
-      developer.log('Error fetching linked children: $e', name: 'FinanceRepository');
+      developer.log('Error fetching parent links: $e', name: 'FinanceRepository');
       return const [];
     }
+  }
+
+  /// Get approved linked children for a parent via Web API (/api/parent/links)
+  Future<List<LinkedChildModel>> getApprovedChildren(String parentProfileId) async {
+    final links = await getAllParentLinks();
+    return links.where((l) => l.isApproved).map((l) => l.toLinkedChild()).toList();
+  }
+
+  /// Look up a student by official student code for parent self-linking
+  Future<Map<String, dynamic>> lookupStudentByCode(String studentCode) async {
+    final normalized = studentCode.trim().toUpperCase();
+    final json = await _webApi.postJson(
+      '/api/auth/student-lookup',
+      body: {'student_code': normalized},
+    );
+    final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+    if ((data['id'] as String?)?.isNotEmpty != true) {
+      throw const WebApiException(404, 'Không tìm thấy học sinh với mã đã nhập.');
+    }
+    return data;
+  }
+
+  /// Submit a parent-student link request
+  Future<void> requestParentLink({
+    required String studentId,
+    required String relationship,
+  }) async {
+    await _webApi.postJson(
+      '/api/parent/links',
+      body: {
+        'student_id': studentId,
+        'relationship': relationship,
+      },
+    );
   }
 }
