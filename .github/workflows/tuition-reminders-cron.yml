@@ -1,0 +1,48 @@
+name: Tuition Reminders Hourly Cron
+
+on:
+  schedule:
+    # Runs every hour (UTC). The backend API checks Asia/Ho_Chi_Minh hour & schedule settings.
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Bỏ qua kiểm tra lịch/giờ và gửi ngay (chỉ dùng khi kiểm tra thủ công)'
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  trigger-tuition-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call tuition reminders cron endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          WEB_APP_URL: ${{ vars.WEB_APP_URL }}
+          FORCE_RUN: ${{ inputs.force }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::notice::CRON_SECRET secret is not set yet. Skipping tuition reminder cron trigger."
+            exit 0
+          fi
+
+          BASE_URL="${WEB_APP_URL:-https://bhedu.vercel.app}"
+          BASE_URL="${BASE_URL%/}"
+          FORCE_QS=""
+          if [ "$FORCE_RUN" = "true" ]; then
+            FORCE_QS="?force=true"
+          fi
+
+          ENDPOINT="${BASE_URL}/api/cron/tuition-reminders${FORCE_QS}"
+          echo "Triggering: $ENDPOINT"
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -H "Authorization: Bearer ${CRON_SECRET}" "$ENDPOINT")
+          HTTP_BODY=$(echo "$RESPONSE" | sed '$d')
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          echo "HTTP status: $HTTP_CODE"
+          echo "Response: $HTTP_BODY"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi

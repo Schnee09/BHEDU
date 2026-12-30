@@ -15,6 +15,7 @@ import '../../core/utils/vietqr.dart';
 import '../../data/repositories/classes_repository.dart';
 import '../../data/models/finance_models.dart';
 import 'finance_screen.dart';
+import 'tuition_reminder_sheets.dart';
 
 class AdminFinanceScreen extends ConsumerStatefulWidget {
   const AdminFinanceScreen({super.key});
@@ -250,6 +251,14 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
             icon: const Icon(Icons.qr_code_2),
             tooltip: 'Cài đặt VietQR',
             onPressed: () => _openBankSettingsDialog(bankInfo),
+          ),
+          IconButton(
+            icon: const Icon(Icons.schedule_send_outlined),
+            tooltip: 'Cài đặt nhắc học phí',
+            onPressed: () => showTuitionReminderSettingsSheet(
+              context,
+              ref.read(webApiClientProvider),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.notifications_active_outlined),
@@ -1191,52 +1200,12 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
   }
 
   Future<void> _openReminderDialog() async {
-    try {
-      final api = ref.read(webApiClientProvider);
-      final previewRes = await api.postJson(
-        '/api/admin/finance/reminders',
-        body: {'academic_year_id': _selectedYearId, 'dry_run': true},
-      );
-      final data = (previewRes['data'] as Map<String, dynamic>?) ?? {};
-      final planned = (data['plannedNotifications'] as num?)?.toInt() ?? 0;
-      final parents = (data['notifiedParentsCount'] as num?)?.toInt() ?? 0;
-      final unpaid = (data['unpaidInvoicesCount'] as num?)?.toInt() ?? 0;
-
-      if (!mounted) return;
-      final send = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Nhắc học phí qua app'),
-          content: Text(
-            'Hiện có $unpaid hóa đơn chưa đóng đủ.\n'
-            'Sẽ gửi $planned thông báo tới $parents phụ huynh đã liên kết.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
-            ElevatedButton(
-              onPressed: planned > 0 ? () => Navigator.pop(ctx, true) : null,
-              child: Text('Gửi $planned thông báo'),
-            ),
-          ],
-        ),
-      );
-
-      if (send != true || !mounted) return;
-      final sentRes = await api.postJson(
-        '/api/admin/finance/reminders',
-        body: {'academic_year_id': _selectedYearId, 'dry_run': false},
-      );
-      final sentCount = ((sentRes['data'] as Map<String, dynamic>?)?['sentCount'] as num?)?.toInt() ?? 0;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Đã gửi $sentCount thông báo nhắc học phí!')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi gửi nhắc: $e')));
-      }
-    }
+    if (_selectedYearId.isEmpty) return;
+    await showManualTuitionReminderSheet(
+      context,
+      ref.read(webApiClientProvider),
+      academicYearId: _selectedYearId,
+    );
   }
 
   void _openQrSheet({

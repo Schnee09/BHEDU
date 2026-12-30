@@ -9,11 +9,20 @@ import { ValidationError } from '@/lib/api/errors';
 import { createServiceClient } from '@/lib/supabase/server';
 import { fetchAllPages } from '@/lib/supabase/paginate';
 import { uuidSchema } from '@/lib/schemas';
-import { getCalendarMonthPeriod, type DatePeriod } from '@/lib/enrollments/effectiveDates';
+import {
+  getCalendarMonthPeriod,
+  getCurrentDateOnly,
+  type DatePeriod,
+} from '@/lib/enrollments/effectiveDates';
 import {
   buildTuitionReminderPayloads,
   type ReminderInvoiceInput,
 } from '@/lib/finance/tuitionReminder';
+import {
+  normalizeTuitionReminderConfig,
+  reminderAudienceSchema,
+  TUITION_REMINDER_SETTINGS_KEY,
+} from '@/lib/finance/reminderSettings';
 import { sendPushToUsers } from '@/lib/notifications/fcm';
 
 const reminderBodySchema = z.object({
@@ -24,6 +33,8 @@ const reminderBodySchema = z.object({
     .regex(/^\d{4}-\d{2}$/, 'Tháng phải có định dạng YYYY-MM')
     .optional(),
   dry_run: z.boolean().optional(),
+  audience: reminderAudienceSchema.optional(),
+  student_ids: z.array(uuidSchema).optional(),
 });
 
 export const POST = createApiHandler(
@@ -42,37 +53,59 @@ export const POST = createApiHandler(
     }
 
     const supabase = createServiceClient();
+    const todayIso = getCurrentDateOnly();
 
-    const invoices = await fetchAllPages<
-      ReminderInvoiceInput & {
-        student?: { full_name?: string | null } | Array<{ full_name?: string | null }> | null;
-      }
-    >(async (from, to) => {
-      let query = supabase
-        .from('invoices')
-        .select(
-          'id, invoice_number, student_id, class_id, total_amount, paid_amount, due_date, status, student:profiles!invoices_student_id_fkey(full_name)'
-        )
-        .eq('academic_year_id', body.academic_year_id)
-        .not('status', 'in', '("paid","cancelled")');
+    const [settingsRes, invoices] = await Promise.all([
+      supabase
+        .from('settings')
+        .select('value_json')
+        .eq('key', TUITION_REMINDER_SETTINGS_KEY)
+        .maybeSingle(),
+      fetchAllPages<
+        ReminderInvoiceInput & {
+          student?:
+            | { full_name?: string | null; student_code?: string | null }
+            | Array<{ full_name?: string | null; student_code?: string | null }>
+            | null;
+        }
+      >(async (from, to) => {
+        let query = supabase
+          .from('invoices')
+          .select(
+            'id, invoice_number, student_id, class_id, total_amount, paid_amount, due_date, status, student:profiles!invoices_student_id_fkey(full_name, student_code)'
+          )
+          .eq('academic_year_id', body.academic_year_id)
+          .not('status', 'in', '("paid","cancelled","draft","refunded")');
 
-      if (body.class_id) {
-        query = query.eq('class_id', body.class_id);
-      }
-      if (monthPeriod) {
-        query = query.gte('issue_date', monthPeriod.start).lte('issue_date', monthPeriod.end);
-      }
+        if (body.class_id) {
+          query = query.eq('class_id', body.class_id);
+        }
+        if (monthPeriod) {
+          query = query.gte('issue_date', monthPeriod.start).lte('issue_date', monthPeriod.end);
+        }
 
-      return query.order('id').range(from, to);
-    });
+        return query.order('id').range(from, to);
+      }),
+    ]);
 
-    const normalizedInvoices: ReminderInvoiceInput[] = invoices.map((inv) => {
+    const config = normalizeTuitionReminderConfig(settingsRes.data?.value_json);
+    const effectiveAudience = body.audience || config.audience;
+    const excludedSet = new Set(config.excluded_student_ids);
+
+    let normalizedInvoices: ReminderInvoiceInput[] = invoices.map((inv) => {
       const studentObj = Array.isArray(inv.student) ? inv.student[0] : inv.student;
       return {
         ...inv,
         student_name: studentObj?.full_name || null,
+        student_code: studentObj?.student_code || null,
       };
     });
+
+    const hasExplicitSelection = Array.isArray(body.student_ids);
+    if (!body.dry_run && hasExplicitSelection) {
+      const selectedSet = new Set(body.student_ids);
+      normalizedInvoices = normalizedInvoices.filter((inv) => selectedSet.has(inv.student_id));
+    }
 
     const studentIds = Array.from(new Set(normalizedInvoices.map((i) => i.student_id)));
     const classIds = Array.from(
@@ -97,20 +130,35 @@ export const POST = createApiHandler(
       classNameById.set(c.id, c.name);
     }
 
+    const isDryRun = Boolean(body.dry_run);
     const built = buildTuitionReminderPayloads({
       invoices: normalizedInvoices,
       parentLinks: parentLinksRes.data || [],
       classNameById,
+      audience: effectiveAudience,
+      // On dry_run we return ALL indebted students with `is_excluded` flagged below so the modal can display/toggle them.
+      // When receptionist explicitly passes `student_ids`, respect their manual choice without silently excluding.
+      excludedStudentIds: isDryRun || hasExplicitSelection ? [] : config.excluded_student_ids,
+      includeExcludedInSummaries: isDryRun,
+      todayIso,
     });
 
-    if (body.dry_run || built.notifications.length === 0) {
+    const students = built.studentSummaries.map((s) => ({
+      ...s,
+      is_excluded: excludedSet.has(s.student_id),
+    }));
+
+    if (isDryRun || built.notifications.length === 0) {
       return apiSuccess({
-        dryRun: Boolean(body.dry_run),
+        dryRun: isDryRun,
         sentCount: 0,
         plannedNotifications: built.notifications.length,
         notifiedParentsCount: built.notifiedParentsCount,
+        notifiedStudentsCount: built.notifiedStudentsCount,
         unpaidInvoicesCount: built.unpaidInvoicesCount,
         studentsWithoutParentCount: built.studentsWithoutParentCount,
+        effectiveAudience,
+        students,
       });
     }
 
@@ -144,8 +192,11 @@ export const POST = createApiHandler(
       sentCount: built.notifications.length,
       plannedNotifications: built.notifications.length,
       notifiedParentsCount: built.notifiedParentsCount,
+      notifiedStudentsCount: built.notifiedStudentsCount,
       unpaidInvoicesCount: built.unpaidInvoicesCount,
       studentsWithoutParentCount: built.studentsWithoutParentCount,
+      effectiveAudience,
+      students,
     });
   }
 );
