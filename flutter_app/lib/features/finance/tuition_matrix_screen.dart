@@ -29,6 +29,7 @@ class _TuitionMatrixScreenState extends ConsumerState<TuitionMatrixScreen> {
   int _monthCount = 3;
 
   List<Map<String, dynamic>> _rows = const [];
+  Map<String, dynamic> _matrix = const {};
   List<String> _months = const [];
   num? _currentRate;
 
@@ -104,8 +105,14 @@ class _TuitionMatrixScreenState extends ConsumerState<TuitionMatrixScreen> {
 
       final matrixData = res[0]['data'];
       List<Map<String, dynamic>> rows = const [];
-      if (matrixData is Map && matrixData['students'] is List) {
-        rows = (matrixData['students'] as List).whereType<Map<String, dynamic>>().toList();
+      Map<String, dynamic> matrixMap = const {};
+      if (matrixData is Map) {
+        if (matrixData['students'] is List) {
+          rows = (matrixData['students'] as List).whereType<Map<String, dynamic>>().toList();
+        }
+        if (matrixData['matrix'] is Map) {
+          matrixMap = Map<String, dynamic>.from(matrixData['matrix'] as Map);
+        }
       } else if (matrixData is List) {
         rows = matrixData.whereType<Map<String, dynamic>>().toList();
       }
@@ -119,6 +126,7 @@ class _TuitionMatrixScreenState extends ConsumerState<TuitionMatrixScreen> {
       if (!mounted) return;
       setState(() {
         _rows = rows;
+        _matrix = matrixMap;
         _currentRate = rate;
         _loadingMatrix = false;
       });
@@ -176,6 +184,7 @@ class _TuitionMatrixScreenState extends ConsumerState<TuitionMatrixScreen> {
         ],
       ),
     );
+    amountCtrl.dispose();
     if (saved == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Đã cập nhật mức học phí!'), backgroundColor: AppColors.success),
@@ -184,11 +193,91 @@ class _TuitionMatrixScreenState extends ConsumerState<TuitionMatrixScreen> {
     }
   }
 
-  (String, Color) _cellStatus(dynamic value) {
+  Future<void> _toggleCellPayment({
+    required String studentId,
+    required String studentName,
+    required String month,
+    required dynamic cell,
+  }) async {
+    if (_selectedYearId == null || _selectedClassId == null || studentId.isEmpty) return;
+    final status = cell is Map ? (cell['status'] ?? '').toString() : '';
+    if (status == 'not_applicable') return;
+
+    final isPaid = status == 'paid';
+    final nextPaid = !isPaid;
+    final monthLabel = month.length >= 7 ? 'T${month.substring(5, 7)}/${month.substring(0, 4)}' : month;
+    final total = cell is Map ? (cell['total'] as num?)?.toDouble() : null;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Cập nhật học phí $monthLabel'),
+        content: Text(
+          '$studentName${total != null && total > 0 ? '\nSố tiền: ${_vnd.format(total)} đ' : ''}\n'
+          'Chuyển trạng thái sang: ${nextPaid ? 'Đã đóng' : 'Chưa đóng'}?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(nextPaid ? 'Đánh dấu Đã đóng' : 'Đánh dấu Chưa đóng'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(webApiClientProvider).postJson(
+        '/api/admin/finance/tuition-matrix',
+        body: {
+          'classId': _selectedClassId,
+          'academicYearId': _selectedYearId,
+          'updates': [
+            {
+              'studentId': studentId,
+              'month': month,
+              'paid': nextPaid,
+            },
+          ],
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã cập nhật $studentName ($monthLabel): ${nextPaid ? 'Đã đóng' : 'Chưa đóng'}'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        await _loadMatrix();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi cập nhật: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    }
+  }
+
+  (String, Color, bool) _cellStatus(dynamic value) {
     final s = value is Map ? (value['status'] ?? '').toString() : value?.toString() ?? '';
-    if (s == 'paid' || s == 'true') return ('Đã đóng', AppColors.success);
-    if (s == 'partial') return ('Một phần', AppColors.warning);
-    return ('Chưa đóng', AppColors.error);
+    switch (s) {
+      case 'paid':
+      case 'true':
+        return ('Đã đóng', AppColors.success, true);
+      case 'partial':
+        return ('Một phần', AppColors.warning, true);
+      case 'pending':
+      case 'overdue':
+        return ('Chưa đóng', AppColors.error, true);
+      case 'not_applicable':
+        return ('Chưa nhập học', Colors.blueGrey, false);
+      case 'not_created':
+        return ('Chưa tạo HĐ', Colors.grey, true);
+      default:
+        return ('Chưa tạo HĐ', Colors.grey, true);
+    }
   }
 
   @override
@@ -290,8 +379,12 @@ class _TuitionMatrixScreenState extends ConsumerState<TuitionMatrixScreen> {
                                   itemCount: _rows.length,
                                   itemBuilder: (context, idx) {
                                     final row = _rows[idx];
+                                    final studentId = (row['id'] ?? row['student_id'] ?? '').toString();
                                     final name = (row['full_name'] ?? row['student_name'] ?? 'Học sinh').toString();
-                                    final payments = row['months'] is Map ? row['months'] as Map : const {};
+                                    final code = (row['student_code'] ?? '').toString();
+                                    final matrixRow = _matrix[studentId] is Map
+                                        ? _matrix[studentId] as Map
+                                        : (row['months'] is Map ? row['months'] as Map : const {});
                                     return Card(
                                       color: context.surfaceCard,
                                       margin: const EdgeInsets.only(bottom: 10),
@@ -300,24 +393,50 @@ class _TuitionMatrixScreenState extends ConsumerState<TuitionMatrixScreen> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(name, style: TextStyle(fontWeight: FontWeight.bold, color: context.textPrimary)),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    name,
+                                                    style: TextStyle(fontWeight: FontWeight.bold, color: context.textPrimary),
+                                                  ),
+                                                ),
+                                                if (code.isNotEmpty)
+                                                  Text(
+                                                    code,
+                                                    style: TextStyle(fontSize: 11, color: context.textSecondary),
+                                                  ),
+                                              ],
+                                            ),
                                             const SizedBox(height: 8),
                                             Wrap(
                                               spacing: 6,
                                               runSpacing: 6,
                                               children: _months.map((m) {
-                                                final st = _cellStatus(payments[m]);
+                                                final cell = matrixRow[m];
+                                                final st = _cellStatus(cell);
                                                 final label = m.length >= 7 ? 'T${m.substring(5, 7)}' : m;
-                                                return Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                                  decoration: BoxDecoration(
-                                                    color: st.$2.withAlpha(24),
-                                                    borderRadius: BorderRadius.circular(10),
-                                                    border: Border.all(color: st.$2.withAlpha(70)),
-                                                  ),
-                                                  child: Text(
-                                                    '$label: ${st.$1}',
-                                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: st.$2),
+                                                return InkWell(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  onTap: st.$3
+                                                      ? () => _toggleCellPayment(
+                                                            studentId: studentId,
+                                                            studentName: name,
+                                                            month: m,
+                                                            cell: cell,
+                                                          )
+                                                      : null,
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                    decoration: BoxDecoration(
+                                                      color: st.$2.withAlpha(24),
+                                                      borderRadius: BorderRadius.circular(10),
+                                                      border: Border.all(color: st.$2.withAlpha(70)),
+                                                    ),
+                                                    child: Text(
+                                                      '$label: ${st.$1}',
+                                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: st.$2),
+                                                    ),
                                                   ),
                                                 );
                                               }).toList(),

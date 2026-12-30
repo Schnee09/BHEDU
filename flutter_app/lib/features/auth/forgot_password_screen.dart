@@ -162,9 +162,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             body: {'identifier': identifier},
           );
       if (!mounted) return;
+      final nestedData = res['data'];
+      final serverMessage =
+          nestedData is Map ? (nestedData['message'] as String?) : null;
       setState(() {
         _isSuccess = true;
-        _responseMessage = (res['message'] as String?)?.trim();
+        _responseMessage = (serverMessage ?? (res['message'] as String?))?.trim();
       });
     } catch (e) {
       if (!mounted) return;

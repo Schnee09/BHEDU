@@ -173,7 +173,8 @@ class ClassDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bundleAsync = ref.watch(classDetailBundleProvider(classId));
-    final isManagement = ref.watch(authNotifierProvider).value?.isManagement ?? false;
+    final profile = ref.watch(authNotifierProvider).value;
+    final isManagement = profile?.isManagement ?? false;
 
     return Scaffold(
       backgroundColor: context.scaffoldBg,
@@ -336,7 +337,8 @@ class ClassDetailScreen extends ConsumerWidget {
           ),
         ),
       ),
-      floatingActionButton: bundleAsync.value == null
+      floatingActionButton: (bundleAsync.value == null ||
+              !(isManagement || (profile?.role.isTeaching == true)))
           ? null
           : FloatingActionButton.extended(
               onPressed: () {

@@ -46,43 +46,64 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
   Future<void> _createAnnouncement() async {
     final titleCtrl = TextEditingController();
     final contentCtrl = TextEditingController();
+    String selectedType = 'info';
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Đăng bản tin mới'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tiêu đề *'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: contentCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Nội dung *'),
-            ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Đăng bản tin mới'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Tiêu đề *'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: selectedType,
+                decoration: const InputDecoration(labelText: 'Loại thông báo'),
+                items: const [
+                  DropdownMenuItem(value: 'info', child: Text('Thông tin chung')),
+                  DropdownMenuItem(value: 'event', child: Text('Sự kiện')),
+                  DropdownMenuItem(value: 'holiday', child: Text('Lịch nghỉ')),
+                  DropdownMenuItem(value: 'urgent', child: Text('Khẩn cấp')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => selectedType = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: contentCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Nội dung *'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Đăng ngay')),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Đăng ngay')),
-        ],
       ),
     );
 
+    final title = titleCtrl.text.trim();
+    final content = contentCtrl.text.trim();
+    titleCtrl.dispose();
+    contentCtrl.dispose();
     if (ok != true || !mounted) return;
-    if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) return;
+    if (title.isEmpty || content.isEmpty) return;
 
     try {
       await ref.read(webApiClientProvider).postJson(
         '/api/admin/announcements',
         body: {
-          'title': titleCtrl.text.trim(),
-          'content': contentCtrl.text.trim(),
-          'category': 'info',
+          'title': title,
+          'content': content,
+          'type': selectedType,
           'is_published': true,
         },
       );

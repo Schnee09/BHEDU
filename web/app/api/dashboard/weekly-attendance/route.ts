@@ -5,7 +5,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 // Disable static caching for authenticated route
 export const dynamic = 'force-dynamic';
 
-const GLOBAL_ATTENDANCE_ROLES = new Set(['super_admin', 'owner', 'admin']);
+const GLOBAL_ATTENDANCE_ROLES = new Set(['super_admin', 'owner', 'admin', 'staff']);
 
 function formatLocalDate(date: Date) {
   const year = date.getFullYear();

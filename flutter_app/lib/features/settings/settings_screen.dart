@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../config/theme.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/providers/customization_provider.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/cache_service.dart';
@@ -268,7 +269,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               );
             },
           ),
-          if (ref.watch(authNotifierProvider).value?.isManagement == true)
+          if (const {UserRole.admin, UserRole.owner, UserRole.superAdmin}
+              .contains(ref.watch(authNotifierProvider).value?.role))
             _SettingsTile(
               icon: Icons.send_to_mobile_outlined,
               title: 'Gửi thử thông báo Push (FCM)',
@@ -342,24 +344,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/parent-links'),
             ),
-            _SettingsTile(
-              icon: Icons.manage_accounts_outlined,
-              title: 'Quản lý Người dùng',
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/users'),
-            ),
-            _SettingsTile(
-              icon: Icons.campaign_outlined,
-              title: 'Bảng tin Trung tâm',
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/announcements'),
-            ),
-            _SettingsTile(
-              icon: Icons.history_outlined,
-              title: 'Nhật ký hệ thống (Audit)',
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/audit'),
-            ),
+            if (const {UserRole.admin, UserRole.owner, UserRole.superAdmin}
+                .contains(ref.watch(authNotifierProvider).value?.role)) ...[
+              _SettingsTile(
+                icon: Icons.manage_accounts_outlined,
+                title: 'Quản lý Người dùng',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/users'),
+              ),
+              _SettingsTile(
+                icon: Icons.campaign_outlined,
+                title: 'Bảng tin Trung tâm',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/announcements'),
+              ),
+              _SettingsTile(
+                icon: Icons.history_outlined,
+                title: 'Nhật ký hệ thống (Audit)',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/audit'),
+              ),
+            ],
           ],
 
           _SectionHeader(title: 'Thông tin & Hỗ trợ'),

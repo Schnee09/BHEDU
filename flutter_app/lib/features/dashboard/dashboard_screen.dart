@@ -48,11 +48,15 @@ class DashboardScreen extends ConsumerWidget {
         elevation: 0,
         backgroundColor: Colors.transparent,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            tooltip: 'Tìm kiếm',
-            onPressed: () => context.push('/search'),
-          ),
+          if (profile != null &&
+              !profile.isStudent &&
+              !profile.isParent &&
+              profile.role != UserRole.tutor)
+            IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: 'Tìm kiếm',
+              onPressed: () => context.push('/search'),
+            ),
           IconButton(
             icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
             tooltip: isDark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối',
@@ -625,61 +629,181 @@ class _SummaryCards extends ConsumerWidget {
     final statsAsync = ref.watch(dashboardStatsProvider);
     
     return statsAsync.when(
-      data: (stats) => Column(
-        children: [
-          Row(
+      data: (stats) {
+        if (role == UserRole.student) {
+          return Column(
             children: [
-              Expanded(
-                child: _StatCard(
-                  title: 'Hôm nay',
-                  value: '${stats.todayLessons}',
-                  subtitle: role.isManagement ? 'Điểm danh' : 'Ca học',
-                  icon: Icons.school,
-                  color: AppColors.info,
-                  delay: 200,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Chuyên cần',
+                      value: '${stats.attendanceRate.toStringAsFixed(0)}%',
+                      subtitle: 'Tỷ lệ hiện tại',
+                      icon: Icons.check_circle,
+                      color: AppColors.success,
+                      delay: 200,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Điểm TB',
+                      value: stats.averageGrade.toStringAsFixed(1),
+                      subtitle: 'Học kỳ này',
+                      icon: Icons.grade,
+                      color: AppColors.primary,
+                      delay: 300,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _StatCard(
-                  title: 'Chuyên cần',
-                  value: '${stats.attendanceRate.toStringAsFixed(0)}%',
-                  subtitle: 'Tháng này',
-                  icon: Icons.check_circle,
-                  color: AppColors.success,
-                  delay: 300,
-                ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Lớp học',
+                      value: '${stats.totalClasses}',
+                      subtitle: 'Đang theo học',
+                      icon: Icons.class_,
+                      color: AppColors.info,
+                      delay: 400,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Sắp tới',
+                      value: '${stats.upcomingCount}',
+                      subtitle: 'Nhiệm vụ / bài tập',
+                      icon: Icons.assignment,
+                      color: AppColors.warning,
+                      delay: 500,
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          Row(
+          );
+        }
+
+        if (role == UserRole.tutor) {
+          return Column(
             children: [
-              Expanded(
-                child: _StatCard(
-                  title: 'Điểm TB',
-                  value: stats.averageGrade.toStringAsFixed(1),
-                  subtitle: 'Học kỳ này',
-                  icon: Icons.grade,
-                  color: AppColors.primary,
-                  delay: 400,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Hôm nay',
+                      value: '${stats.todayLessons}',
+                      subtitle: 'Buổi học kèm',
+                      icon: Icons.menu_book,
+                      color: AppColors.info,
+                      delay: 200,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Học sinh kèm',
+                      value: '${stats.totalStudents}',
+                      subtitle: 'Đang phụ trách',
+                      icon: Icons.people,
+                      color: AppColors.warning,
+                      delay: 300,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _StatCard(
-                  title: 'Học sinh',
-                  value: '${stats.totalStudents}',
-                  subtitle: 'Đang học',
-                  icon: Icons.people,
-                  color: AppColors.warning,
-                  delay: 500,
-                ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Tổng buổi',
+                      value: '${stats.totalSessions}',
+                      subtitle: 'Trong lịch dạy',
+                      icon: Icons.schedule,
+                      color: AppColors.success,
+                      delay: 400,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _StatCard(
+                      title: 'Lớp dạy',
+                      value: '${stats.totalClasses}',
+                      subtitle: 'Đang hoạt động',
+                      icon: Icons.class_,
+                      color: AppColors.primary,
+                      delay: 500,
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-        ],
-      ),
+          );
+        }
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    title: 'Hôm nay',
+                    value: '${stats.todayLessons}',
+                    subtitle: role.isManagement ? 'Ca học / điểm danh' : 'Ca dạy hôm nay',
+                    icon: Icons.school,
+                    color: AppColors.info,
+                    delay: 200,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _StatCard(
+                    title: role == UserRole.teacher ? 'Lớp dạy' : 'Chuyên cần',
+                    value: role == UserRole.teacher
+                        ? '${stats.totalClasses}'
+                        : '${stats.attendanceRate.toStringAsFixed(0)}%',
+                    subtitle: role == UserRole.teacher ? 'Đang phụ trách' : 'Tháng này',
+                    icon: role == UserRole.teacher ? Icons.class_ : Icons.check_circle,
+                    color: AppColors.success,
+                    delay: 300,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    title: 'Điểm TB',
+                    value: stats.averageGrade.toStringAsFixed(1),
+                    subtitle: 'Học kỳ này',
+                    icon: Icons.grade,
+                    color: AppColors.primary,
+                    delay: 400,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _StatCard(
+                    title: 'Học sinh',
+                    value: '${stats.totalStudents}',
+                    subtitle: 'Đang học',
+                    icon: Icons.people,
+                    color: AppColors.warning,
+                    delay: 500,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Text('Lỗi: $error', style: const TextStyle(color: Colors.red)),
     );

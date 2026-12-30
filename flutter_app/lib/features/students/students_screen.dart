@@ -266,7 +266,6 @@ class _AddStudentDialogState extends ConsumerState<_AddStudentDialog> {
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
   final _phoneController = TextEditingController();
   DateTime? _dateOfBirth;
   bool _isSaving = false;
@@ -276,7 +275,6 @@ class _AddStudentDialogState extends ConsumerState<_AddStudentDialog> {
     _firstNameController.dispose();
     _lastNameController.dispose();
     _emailController.dispose();
-    _passwordController.dispose();
     _phoneController.dispose();
     super.dispose();
   }
@@ -304,7 +302,7 @@ class _AddStudentDialogState extends ConsumerState<_AddStudentDialog> {
       final res = await repo.createStudentViaApi(
         fullName: fullName,
         email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        password: '',
         phone: _phoneController.text.trim(),
         dateOfBirth: _dateOfBirth != null
             ? '${_dateOfBirth!.year.toString().padLeft(4, '0')}-${_dateOfBirth!.month.toString().padLeft(2, '0')}-${_dateOfBirth!.day.toString().padLeft(2, '0')}'
@@ -406,14 +404,18 @@ class _AddStudentDialogState extends ConsumerState<_AddStudentDialog> {
                 ),
                 keyboardType: TextInputType.emailAddress,
               ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _passwordController,
-                decoration: const InputDecoration(
-                  labelText: 'Mật khẩu',
-                  hintText: 'Để trống nếu muốn tự động tạo',
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.info.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                obscureText: true,
+                child: const Text(
+                  'Hệ thống tự tạo mật khẩu tạm thời và hiển thị ngay sau khi lưu để bạn sao chép gửi phụ huynh/học sinh.',
+                  style: TextStyle(fontSize: 12),
+                ),
               ),
               const SizedBox(height: 16),
               TextFormField(

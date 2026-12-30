@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { getAuthContext } from '@/lib/auth/guard';
 import { resolveServerPermission } from '@/lib/auth/permissionResolver';
+
+const ALLOWED_SEARCH_ROLES = new Set(['super_admin', 'owner', 'admin', 'staff', 'teacher']);
 
 export async function GET(request: Request) {
   try {
@@ -11,6 +13,10 @@ export async function GET(request: Request) {
     }
     if (!auth.authorized || !auth.role) {
       return NextResponse.json({ error: auth.reason || 'Forbidden' }, { status: 403 });
+    }
+
+    if (!ALLOWED_SEARCH_ROLES.has(auth.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const canViewClasses = await resolveServerPermission(
@@ -23,27 +29,33 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const query = searchParams.get('q');
+    const rawQuery = (searchParams.get('q') || '').trim();
+    const query = rawQuery.replace(/[,().%]/g, ' ').trim();
 
     if (!query || query.length < 2) {
       return NextResponse.json({ students: [], classes: [] });
     }
 
-    const supabase = await createClient();
+    // Use service client after strict RBAC authorization so mobile Bearer requests work identically to Web.
+    const supabase = createServiceClient();
 
-    // Search students
-    const { data: students } = await supabase
-      .from('students')
-      .select('id, full_name, email')
-      .or(`full_name.ilike.%${query}%,email.ilike.%${query}%`)
-      .limit(10);
-
-    // Search classes
-    const { data: classes } = await supabase
-      .from('classes')
-      .select('id, name, grade_level')
-      .or(`name.ilike.%${query}%`)
-      .limit(10);
+    const [{ data: students }, { data: classes }] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, full_name, email, student_code, phone')
+        .eq('role', 'student')
+        .is('deleted_at', null)
+        .or(
+          `full_name.ilike.%${query}%,email.ilike.%${query}%,student_code.ilike.%${query}%,phone.ilike.%${query}%`
+        )
+        .limit(10),
+      supabase
+        .from('classes')
+        .select('id, name, grade_level')
+        .is('deleted_at', null)
+        .ilike('name', `%${query}%`)
+        .limit(10),
+    ]);
 
     return NextResponse.json({
       students: students || [],

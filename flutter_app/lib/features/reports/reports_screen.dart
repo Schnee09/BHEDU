@@ -4,6 +4,7 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
@@ -23,6 +24,39 @@ class ReportsScreen extends ConsumerWidget {
     final reportType = ref.watch(selectedReportTypeProvider);
     final profile = ref.watch(authNotifierProvider).value;
     final role = profile?.role ?? UserRole.student;
+    if (role == UserRole.tutor) {
+      return Scaffold(
+        backgroundColor: context.scaffoldBg,
+        appBar: AppBar(title: const Text('Báo cáo & Thống kê')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.menu_book_rounded, size: 60, color: AppColors.primary),
+                const SizedBox(height: 14),
+                const Text(
+                  'Báo cáo học kèm',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Vui lòng mở mục Học kèm để theo dõi danh sách học sinh và buổi dạy của bạn.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.textSecondary),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton(
+                  onPressed: () => context.push('/tutoring'),
+                  child: const Text('Mở mục Học kèm'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final isStudent = role == UserRole.student;
     final isParent = role == UserRole.parent;
     final isStaffOrTeacher = !isStudent && !isParent;
@@ -228,9 +262,10 @@ class _StaffReportBody extends ConsumerWidget {
             const SizedBox(height: 16),
             reportAsync.when(
               data: (data) {
-                final avg = (data['averageScore'] ?? data['average'] ?? data['mean'] ?? 0) as num;
-                final total = (data['totalGrades'] ?? data['total'] ?? data['count'] ?? 0) as num;
-                final passRate = (data['passRate'] ?? data['pass_rate']) as num?;
+                final avg = (data['averageGrade'] ?? data['averageScore'] ?? data['average'] ?? data['mean'] ?? 0) as num;
+                final total = (data['totalEntries'] ?? data['totalGrades'] ?? data['total'] ?? data['count'] ?? 0) as num;
+                final highest = data['highestGrade'] as num?;
+                final lowest = data['lowestGrade'] as num?;
                 return Column(
                   children: [
                     Row(
@@ -254,13 +289,30 @@ class _StaffReportBody extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    if (passRate != null) ...[
+                    if (highest != null || lowest != null) ...[
                       const SizedBox(height: 12),
-                      _SummaryCard(
-                        title: 'Tỷ lệ đạt (≥ 5.0)',
-                        value: '${passRate.toStringAsFixed(1)}%',
-                        color: AppColors.success,
-                        icon: Icons.verified,
+                      Row(
+                        children: [
+                          if (highest != null)
+                            Expanded(
+                              child: _SummaryCard(
+                                title: 'Cao nhất',
+                                value: highest.toStringAsFixed(1),
+                                color: AppColors.success,
+                                icon: Icons.arrow_upward,
+                              ),
+                            ),
+                          if (highest != null && lowest != null) const SizedBox(width: 12),
+                          if (lowest != null)
+                            Expanded(
+                              child: _SummaryCard(
+                                title: 'Thấp nhất',
+                                value: lowest.toStringAsFixed(1),
+                                color: AppColors.warning,
+                                icon: Icons.arrow_downward,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ],

@@ -16,8 +16,11 @@ class AllFeaturesScreen extends ConsumerWidget {
     final profile = ref.watch(authNotifierProvider).value;
     final role = profile?.role ?? UserRole.student;
     final isManagement = role.isManagement;
+    final isAdminOrOwner =
+        role == UserRole.admin || role == UserRole.owner || role == UserRole.superAdmin;
     final isTeaching = role.isTeaching;
     final isParent = role == UserRole.parent;
+    final canSearch = isManagement || role == UserRole.teacher;
 
     final sections = <_FeatureSection>[
       _FeatureSection(
@@ -53,7 +56,8 @@ class AllFeaturesScreen extends ConsumerWidget {
       _FeatureSection(
         title: 'Liên lạc & Tiện ích',
         items: [
-          _FeatureItem(Icons.search, 'Tìm kiếm', 'Tìm nhanh học sinh & lớp học', AppColors.primary, '/search'),
+          if (canSearch)
+            _FeatureItem(Icons.search, 'Tìm kiếm', 'Tìm nhanh học sinh & lớp học', AppColors.primary, '/search'),
           _FeatureItem(Icons.description_outlined, 'Đơn từ trực tuyến', 'Xin nghỉ, học bù, chuyển lớp', AppColors.info, '/requests'),
           _FeatureItem(Icons.notifications_outlined, 'Thông báo', 'Thông báo cá nhân & nhắc phí', AppColors.warning, '/notifications'),
           if (isManagement)
@@ -72,12 +76,14 @@ class AllFeaturesScreen extends ConsumerWidget {
             _FeatureItem(Icons.book_outlined, 'Môn học', 'Danh mục môn học đang dạy', AppColors.info, '/subjects'),
             _FeatureItem(Icons.date_range_outlined, 'Năm học & Học kỳ', 'Cấu hình năm học, học kỳ', AppColors.primary, '/academic-years'),
             _FeatureItem(Icons.tune_outlined, 'Khung điểm', 'Cấu hình thang xếp loại điểm', AppColors.success, '/grading-scales'),
-            _FeatureItem(Icons.manage_accounts_outlined, 'Người dùng', 'Quản lý tài khoản hệ thống', AppColors.admin, '/users'),
             _FeatureItem(Icons.family_restroom_outlined, 'Duyệt phụ huynh', 'Liên kết phụ huynh - học sinh', AppColors.success, '/parent-links'),
-            _FeatureItem(Icons.mail_outline, 'Lời mời tài khoản', 'Tạo & quản lý link mời', AppColors.info, '/invitations'),
-            _FeatureItem(Icons.security_outlined, 'Phân quyền', 'Ghi đè quyền theo vai trò', AppColors.error, '/permissions'),
-            _FeatureItem(Icons.history_outlined, 'Nhật ký hệ thống', 'Theo dõi thao tác quản trị', AppColors.textMuted, '/audit'),
-            _FeatureItem(Icons.monitor_heart_outlined, 'Sức khỏe hệ thống', 'Trạng thái DB & kết nối máy chủ', AppColors.success, '/system-health'),
+            if (isAdminOrOwner) ...[
+              _FeatureItem(Icons.manage_accounts_outlined, 'Người dùng', 'Quản lý tài khoản hệ thống', AppColors.admin, '/users'),
+              _FeatureItem(Icons.mail_outline, 'Lời mời tài khoản', 'Tạo & quản lý link mời', AppColors.info, '/invitations'),
+              _FeatureItem(Icons.security_outlined, 'Phân quyền', 'Ghi đè quyền theo vai trò', AppColors.error, '/permissions'),
+              _FeatureItem(Icons.history_outlined, 'Nhật ký hệ thống', 'Theo dõi thao tác quản trị', AppColors.textMuted, '/audit'),
+              _FeatureItem(Icons.monitor_heart_outlined, 'Sức khỏe hệ thống', 'Trạng thái DB & kết nối máy chủ', AppColors.success, '/system-health'),
+            ],
           ],
         ),
     ];

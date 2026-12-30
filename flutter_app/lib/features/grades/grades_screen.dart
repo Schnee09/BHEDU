@@ -225,9 +225,10 @@ class _StaffGradesViewState extends ConsumerState<_StaffGradesView> {
             );
           }
           final data = snapshot.data ?? const {};
-          final avg = (data['averageScore'] ?? data['average'] ?? data['mean'] ?? 0) as num;
-          final total = (data['totalGrades'] ?? data['total'] ?? data['count'] ?? 0) as num;
-          final passRate = (data['passRate'] ?? data['pass_rate']) as num?;
+          final avg = (data['averageGrade'] ?? data['averageScore'] ?? data['average'] ?? data['mean'] ?? 0) as num;
+          final total = (data['totalEntries'] ?? data['totalGrades'] ?? data['total'] ?? data['count'] ?? 0) as num;
+          final highest = data['highestGrade'] as num?;
+          final lowest = data['lowestGrade'] as num?;
           return Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -244,12 +245,20 @@ class _StaffGradesViewState extends ConsumerState<_StaffGradesView> {
                     _MiniStatTile(label: 'Điểm TB', value: avg.toStringAsFixed(1), color: AppColors.primary),
                     const SizedBox(width: 10),
                     _MiniStatTile(label: 'Số đầu điểm', value: '${total.toInt()}', color: AppColors.info),
-                    if (passRate != null) ...[
-                      const SizedBox(width: 10),
-                      _MiniStatTile(label: 'Tỷ lệ đạt', value: '${passRate.toStringAsFixed(0)}%', color: AppColors.success),
-                    ],
                   ],
                 ),
+                if (highest != null || lowest != null) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (highest != null)
+                        _MiniStatTile(label: 'Cao nhất', value: highest.toStringAsFixed(1), color: AppColors.success),
+                      if (highest != null && lowest != null) const SizedBox(width: 10),
+                      if (lowest != null)
+                        _MiniStatTile(label: 'Thấp nhất', value: lowest.toStringAsFixed(1), color: AppColors.warning),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 20),
               ],
             ),

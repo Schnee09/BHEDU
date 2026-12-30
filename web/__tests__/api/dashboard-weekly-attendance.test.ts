@@ -60,7 +60,7 @@ describe('GET /api/dashboard/weekly-attendance authorization', () => {
     expect(createServiceClient).not.toHaveBeenCalled();
   });
 
-  it.each(['teacher', 'tutor', 'staff'])(
+  it.each(['teacher', 'tutor'])(
     'scopes %s attendance to the authenticated profile',
     async (role) => {
       authenticate(role);
@@ -74,7 +74,7 @@ describe('GET /api/dashboard/weekly-attendance authorization', () => {
     }
   );
 
-  it.each(['super_admin', 'owner', 'admin'])(
+  it.each(['super_admin', 'owner', 'admin', 'staff'])(
     'allows %s to view center-wide attendance',
     async (role) => {
       authenticate(role);

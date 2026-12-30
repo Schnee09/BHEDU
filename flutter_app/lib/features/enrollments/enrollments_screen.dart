@@ -142,6 +142,7 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
           '/api/admin/enrollments/$id',
           body: {
             'action': 'end',
+            'status': 'dropped',
             'end_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
             'reason': reason,
           },
@@ -166,6 +167,101 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Lỗi cập nhật: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openTransferDialog(Map<String, dynamic> enr) async {
+    final id = enr['id'] as String?;
+    final currentClassId = _selectedClassId;
+    if (id == null || currentClassId == null) return;
+
+    final targetOptions = _classes
+        .where((c) => c['id'] != currentClassId)
+        .toList();
+    if (targetOptions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chưa có lớp khác để chuyển sang')),
+      );
+      return;
+    }
+
+    String targetClassId = targetOptions.first['id'] as String;
+    final reasonCtrl = TextEditingController();
+    final student = enr['student'] as Map<String, dynamic>? ?? enr['profiles'] as Map<String, dynamic>?;
+    final studentName = (student?['full_name'] as String?) ?? 'Học sinh';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text('Chuyển lớp — $studentName'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: targetClassId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Lớp chuyển đến'),
+                items: targetOptions
+                    .map((c) => DropdownMenuItem<String>(
+                          value: c['id'] as String,
+                          child: Text((c['name'] as String?) ?? 'Lớp học', overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => targetClassId = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Lý do chuyển lớp (tối thiểu 3 ký tự)',
+                  hintText: 'VD: Phụ huynh xin đổi lịch học',
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Chuyển lớp')),
+          ],
+        ),
+      ),
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+    if (reason.length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng nhập lý do chuyển lớp tối thiểu 3 ký tự')),
+      );
+      return;
+    }
+
+    try {
+      await ref.read(webApiClientProvider).patchJson(
+        '/api/admin/enrollments/$id',
+        body: {
+          'action': 'transfer',
+          'to_class_id': targetClassId,
+          'effective_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
+          'reason': reason,
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã chuyển lớp học sinh thành công!')),
+        );
+        await _loadEnrollments(currentClassId);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi chuyển lớp: $e')),
         );
       }
     }
@@ -418,6 +514,13 @@ class _EnrollmentsScreenState extends ConsumerState<EnrollmentsScreen> {
                                 ],
                               ),
                             ),
+                            if (isActive) ...[
+                              IconButton(
+                                icon: const Icon(Icons.swap_horiz, size: 20),
+                                tooltip: 'Chuyển lớp',
+                                onPressed: () => _openTransferDialog(enr),
+                              ),
+                            ],
                             OutlinedButton(
                               onPressed: () =>
                                   _updateStatus(enr, isActive ? 'dropped' : 'enrolled'),
