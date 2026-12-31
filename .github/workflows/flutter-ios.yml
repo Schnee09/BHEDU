@@ -52,7 +52,9 @@ jobs:
           fi
 
       - name: Build iOS Release (unsigned)
-        run: flutter build ios --release --no-codesign
+        run: |
+          APP_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          flutter build ios --release --no-codesign --dart-define=APP_VERSION="$APP_VERSION"
 
       - name: Package unsigned Runner.app artifact
         run: |
@@ -103,7 +105,8 @@ jobs:
           PP_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$(security cms -D -i "$PP_PATH")")
           cp "$PP_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${PP_UUID}.mobileprovision"
 
-          flutter build ipa --release --export-method app-store
+          APP_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          flutter build ipa --release --export-method app-store --dart-define=APP_VERSION="$APP_VERSION"
           xcrun altool --upload-app --type ios --file build/ios/ipa/*.ipa \
             --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_API_ISSUER_ID"

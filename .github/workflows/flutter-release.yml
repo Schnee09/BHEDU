@@ -79,7 +79,9 @@ jobs:
           fi
 
       - name: Build Android Release APK
-        run: flutter build apk --release
+        run: |
+          APP_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          flutter build apk --release --dart-define=APP_VERSION="$APP_VERSION"
 
       - name: Prepare release assets
         run: |
