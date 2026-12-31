@@ -36,6 +36,7 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 import { toast } from 'react-hot-toast';
+import SessionFeedbackModal from '@/components/attendance/SessionFeedbackModal';
 
 // Types
 interface Class {
@@ -127,6 +128,7 @@ function AttendanceMarkingPageContent() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const attendanceRequestIdRef = useRef(0);
   const candidateRequestIdRef = useRef(0);
 
@@ -778,8 +780,20 @@ function AttendanceMarkingPageContent() {
               )}
             </div>
 
-            {/* Actions: Zalo Report & Save */}
-            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2 order-3">
+            {/* Actions: Feedback, Zalo Report & Save */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 order-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowFeedbackModal(true)}
+                disabled={!selectedClass || students.length === 0}
+                className="rounded-xl border-amber-200/80 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 uppercase text-[10px] font-black tracking-wider px-2.5 sm:px-3 h-8 shadow-xs cursor-pointer justify-center whitespace-nowrap"
+                title="Gửi nhận xét buổi học tới phụ huynh qua thông báo"
+              >
+                <ChatBubbleLeftRightIcon className="w-3.5 h-3.5 mr-1 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Nhận xét buổi học</span>
+              </Button>
+
               <Button
                 variant="secondary"
                 size="sm"
@@ -1174,6 +1188,19 @@ function AttendanceMarkingPageContent() {
           </div>
         )}
       </div>
+
+      <SessionFeedbackModal
+        open={showFeedbackModal}
+        onClose={() => setShowFeedbackModal(false)}
+        classId={selectedClass}
+        className={classes.find((c) => c.id === selectedClass)?.name || ''}
+        date={date}
+        students={students.map((s) => ({
+          id: s.studentId,
+          full_name: s.studentName,
+          status: s.status,
+        }))}
+      />
     </div>
   );
 }

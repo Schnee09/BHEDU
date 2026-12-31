@@ -15,6 +15,7 @@ import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/classes_repository.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../finance/finance_screen.dart';
+import '../requests/quick_leave_sheet.dart';
 import 'attendance_marking_screen.dart';
 import 'attendance_reports_screen.dart';
 import 'qr_scanner_screen.dart';
@@ -123,6 +124,48 @@ class AttendanceScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text(isStudent ? 'Chuyên cần của tôi' : 'Chuyên cần của con'),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.event_busy_outlined),
+              tooltip: 'Xin nghỉ phép nhanh',
+              onPressed: () async {
+                String? studentId;
+                String? studentName;
+                if (isParent) {
+                  final children = await ref.read(parentChildrenProvider.future);
+                  if (children.isEmpty) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Bạn chưa có học sinh nào được liên kết'),
+                        ),
+                      );
+                    }
+                    return;
+                  }
+                  final selectedId = ref.read(selectedChildIdProvider);
+                  final chosen = selectedId != null
+                      ? children.firstWhere(
+                          (c) => c.studentId == selectedId,
+                          orElse: () => children.first,
+                        )
+                      : children.first;
+                  studentId = chosen.studentId;
+                  studentName = chosen.fullName;
+                } else {
+                  studentId = profile?.id;
+                  studentName = profile?.fullName;
+                }
+                if (studentId == null || studentId.isEmpty || !context.mounted) {
+                  return;
+                }
+                await showQuickLeaveSheet(
+                  context,
+                  ref,
+                  studentId: studentId,
+                  studentName: studentName,
+                );
+              },
+            ),
             IconButton(
               icon: Icon(
                 ref.watch(attendanceDateRangeProvider) != null

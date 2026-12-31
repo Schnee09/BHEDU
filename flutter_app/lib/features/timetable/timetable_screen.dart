@@ -15,6 +15,7 @@ import '../../core/services/web_api_client.dart';
 import '../../shared/providers/auth_provider.dart';
 import '../../shared/widgets/glass_container.dart';
 import '../finance/finance_screen.dart';
+import '../requests/quick_leave_sheet.dart';
 
 /// Current week offset provider (0 = this week)
 final weekOffsetProvider = StateProvider<int>((ref) => 0);
@@ -327,6 +328,7 @@ class TimetableScreen extends ConsumerWidget {
                           slot: slot,
                           index: index,
                           canEdit: canEdit && slotId.isNotEmpty,
+                          canQuickLeave: isParent || profile?.isStudent == true,
                           onEdit: () => _openSlotSheet(
                             context,
                             ref,
@@ -334,6 +336,71 @@ class TimetableScreen extends ConsumerWidget {
                             defaultDay: selectedDay,
                           ),
                           onDelete: () => _confirmDeleteSlot(context, ref, slotId),
+                          onQuickLeave: () async {
+                            final classMap =
+                                slot['class'] is Map ? slot['class'] as Map : null;
+                            final subjectMap =
+                                slot['subject'] is Map ? slot['subject'] as Map : null;
+                            final classId =
+                                (slot['class_id'] ?? classMap?['id']) as String?;
+                            final className = classMap?['name'] as String?;
+                            final subjectName = subjectMap?['name'] as String?;
+                            final start = (slot['start_time'] as String?) ?? '';
+                            final end = (slot['end_time'] as String?) ?? '';
+                            final shortStart =
+                                start.length >= 5 ? start.substring(0, 5) : start;
+                            final shortEnd = end.length >= 5 ? end.substring(0, 5) : end;
+
+                            String? studentId = slot['student_id'] as String?;
+                            String? studentName;
+                            if (studentId == null || studentId.isEmpty) {
+                              if (isParent) {
+                                final children =
+                                    await ref.read(parentChildrenProvider.future);
+                                if (children.isEmpty) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Bạn chưa có học sinh nào được liên kết',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  return;
+                                }
+                                final chosen = selectedChildId != null
+                                    ? children.firstWhere(
+                                        (c) => c.studentId == selectedChildId,
+                                        orElse: () => children.first,
+                                      )
+                                    : children.first;
+                                studentId = chosen.studentId;
+                                studentName = chosen.fullName;
+                              } else {
+                                studentId = profile?.id;
+                                studentName = profile?.fullName;
+                              }
+                            }
+                            if (studentId == null || studentId.isEmpty || !context.mounted) {
+                              return;
+                            }
+                            await showQuickLeaveSheet(
+                              context,
+                              ref,
+                              studentId: studentId,
+                              studentName: studentName,
+                              classId: classId,
+                              className: className,
+                              initialDate: weekDates[selectedDay],
+                              slotSummary: [
+                                if (shortStart.isNotEmpty && shortEnd.isNotEmpty)
+                                  '$shortStart - $shortEnd',
+                                if (subjectName != null && subjectName.isNotEmpty)
+                                  subjectName,
+                              ].join(' • '),
+                            );
+                          },
                         );
                       },
                     );
@@ -516,15 +583,19 @@ class _ScheduleCard extends ConsumerWidget {
   final Map<String, dynamic> slot;
   final int index;
   final bool canEdit;
+  final bool canQuickLeave;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onQuickLeave;
 
   const _ScheduleCard({
     required this.slot,
     required this.index,
     required this.canEdit,
+    required this.canQuickLeave,
     required this.onEdit,
     required this.onDelete,
+    required this.onQuickLeave,
   });
 
   String _shortTime(String? raw) {
@@ -630,6 +701,26 @@ class _ScheduleCard extends ConsumerWidget {
                         child: Text(
                           'Ghi chú tuần: $weeklyNote',
                           style: const TextStyle(fontSize: 11, color: AppColors.warning, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                    if (canQuickLeave) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            foregroundColor: AppColors.error,
+                          ),
+                          onPressed: onQuickLeave,
+                          icon: const Icon(Icons.event_busy_outlined, size: 15),
+                          label: const Text(
+                            'Xin nghỉ',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
                         ),
                       ),
                     ],

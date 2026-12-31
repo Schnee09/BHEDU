@@ -12,6 +12,7 @@ import '../../data/models/profile_model.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/students_repository.dart';
 import '../../shared/widgets/glass_container.dart';
+import 'session_feedback_sheet.dart';
 
 class AttendanceEntry {
   final ProfileModel student;
@@ -253,6 +254,28 @@ class _AttendanceMarkingScreenState extends ConsumerState<AttendanceMarkingScree
       appBar: AppBar(
         title: Text(widget.className),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.rate_review_outlined),
+            tooltip: 'Gửi nhận xét buổi học',
+            onPressed: _entries.isEmpty
+                ? null
+                : () => showSessionFeedbackSheet(
+                      context,
+                      ref,
+                      classId: widget.classId,
+                      className: widget.className,
+                      date: _dateKey,
+                      students: _entries
+                          .map(
+                            (e) => FeedbackStudentOption(
+                              id: e.student.id,
+                              fullName: e.student.fullName,
+                              attendanceStatus: e.status.value,
+                            ),
+                          )
+                          .toList(),
+                    ),
+          ),
           IconButton(
             icon: const Icon(Icons.copy_all_outlined),
             tooltip: 'Sao chép báo cáo Zalo',

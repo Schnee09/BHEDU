@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../data/models/class_model.dart';
 import '../../data/models/profile_model.dart';
@@ -11,6 +12,7 @@ import '../../data/repositories/classes_repository.dart';
 import '../../data/repositories/grades_repository.dart';
 import '../../data/repositories/students_repository.dart';
 import '../../shared/providers/auth_provider.dart';
+import '../attendance/session_feedback_sheet.dart';
 import 'classes_screen.dart';
 
 final classDetailBundleProvider = FutureProvider.family<ClassDetailBundle?, String>((ref, classId) async {
@@ -241,6 +243,29 @@ class ClassDetailScreen extends ConsumerWidget {
                             label: 'Nhập điểm',
                             color: AppColors.primary,
                             onTap: () => context.push(_gradeEntryRoute(cls)),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _QuickActionCard(
+                            icon: Icons.rate_review_outlined,
+                            label: 'Nhận xét',
+                            color: AppColors.info,
+                            onTap: () => showSessionFeedbackSheet(
+                              context,
+                              ref,
+                              classId: cls.id,
+                              className: cls.name,
+                              date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                              students: students
+                                  .map(
+                                    (s) => FeedbackStudentOption(
+                                      id: s.id,
+                                      fullName: s.fullName,
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
                           ),
                         ),
                       ],

@@ -18,10 +18,24 @@ import {
   FileText,
   AlertTriangle,
   CalendarCheck,
+  X,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import EmptyState from '@/components/EmptyState';
 import { calculateConductFromCounts } from '@/lib/attendance/rate';
 import { getApprovedParentLinks } from '@/lib/parents/links';
+
+const QUICK_LEAVE_REASONS = [
+  'Bị ốm / Sốt',
+  'Bận việc gia đình',
+  'Trùng lịch thi ở trường',
+  'Lý do cá nhân',
+];
+
+function todayDateOnly(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 export default function ParentAttendancePage() {
   // Fetch approved linked children
@@ -33,6 +47,11 @@ export default function ParentAttendancePage() {
   const requestedChildId = searchParams.get('child_id') || '';
   const [selectedChildId, setSelectedChildId] = useState<string>('');
   const [selectedClassFilter, setSelectedClassFilter] = useState<string>('all');
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [leaveDate, setLeaveDate] = useState(todayDateOnly);
+  const [leaveClassId, setLeaveClassId] = useState('');
+  const [leaveReason, setLeaveReason] = useState('');
+  const [submittingLeave, setSubmittingLeave] = useState(false);
   const preferredChildId =
     selectedChildId ||
     (requestedChildId && links.some((l) => l.student_id === requestedChildId)
@@ -104,6 +123,42 @@ export default function ParentAttendancePage() {
     student_code: l.student?.student_code || '',
   }));
 
+  const handleSubmitQuickLeave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeChildId || submittingLeave) return;
+    const trimmedReason = leaveReason.trim();
+    if (trimmedReason.length < 5) {
+      toast.error('Vui lòng nhập hoặc chọn lý do tối thiểu 5 ký tự');
+      return;
+    }
+
+    setSubmittingLeave(true);
+    try {
+      const res = await fetch('/api/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student_id: activeChildId,
+          request_type: 'leave_absence',
+          request_date: leaveDate,
+          ...(leaveClassId ? { class_id: leaveClassId } : {}),
+          reason: trimmedReason,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || 'Không thể gửi đơn xin nghỉ');
+      }
+      toast.success('Đã gửi đơn xin nghỉ phép tới giáo viên!');
+      setLeaveReason('');
+      setShowLeaveModal(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Lỗi gửi đơn xin nghỉ');
+    } finally {
+      setSubmittingLeave(false);
+    }
+  };
+
   return (
     <main className="p-4 sm:p-8 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
       {/* Header */}
@@ -127,11 +182,22 @@ export default function ParentAttendancePage() {
               Phiếu báo tháng
             </Link>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setLeaveClassId(selectedClassFilter !== 'all' ? selectedClassFilter : '');
+              setLeaveDate(todayDateOnly());
+              setShowLeaveModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+          >
+            Xin nghỉ phép nhanh
+          </button>
           <Link
             href="/dashboard/requests"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-stone-200 dark:border-white/10 text-stone-600 dark:text-stone-300 hover:border-emerald-500"
           >
-            Xin nghỉ phép cho con
+            Xem đơn đã gửi
           </Link>
         </div>
       </div>
@@ -396,6 +462,134 @@ export default function ParentAttendancePage() {
             )}
           </div>
         </>
+      )}
+
+      {showLeaveModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-leave-title"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200 dark:border-stone-800">
+              <div>
+                <h2
+                  id="quick-leave-title"
+                  className="text-base font-black text-stone-900 dark:text-white"
+                >
+                  Xin nghỉ phép nhanh
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Học sinh: <strong>{activeChild?.full_name || '—'}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLeaveModal(false)}
+                aria-label="Đóng"
+                className="p-2 rounded-xl text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitQuickLeave} className="p-5 space-y-4">
+              {classOptions.length > 0 && (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="leave-class-select"
+                    className="text-xs font-bold text-stone-700 dark:text-stone-300"
+                  >
+                    Lớp học (tùy chọn)
+                  </label>
+                  <select
+                    id="leave-class-select"
+                    value={leaveClassId}
+                    onChange={(e) => setLeaveClassId(e.target.value)}
+                    className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 px-3 py-2 text-sm"
+                  >
+                    <option value="">Tất cả lớp học trong ngày</option>
+                    {classOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="leave-date-input"
+                  className="text-xs font-bold text-stone-700 dark:text-stone-300"
+                >
+                  Ngày xin nghỉ *
+                </label>
+                <input
+                  id="leave-date-input"
+                  type="date"
+                  value={leaveDate}
+                  onChange={(e) => setLeaveDate(e.target.value)}
+                  required
+                  className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-stone-500">Chọn nhanh lý do</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_LEAVE_REASONS.map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      onClick={() => setLeaveReason(reason)}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800/40 cursor-pointer"
+                    >
+                      {reason}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="leave-reason-textarea"
+                  className="text-xs font-bold text-stone-700 dark:text-stone-300"
+                >
+                  Lý do xin nghỉ *
+                </label>
+                <textarea
+                  id="leave-reason-textarea"
+                  value={leaveReason}
+                  onChange={(e) => setLeaveReason(e.target.value)}
+                  rows={3}
+                  placeholder="Nhập tối thiểu 5 ký tự..."
+                  required
+                  className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-stone-100 dark:border-stone-800">
+                <button
+                  type="button"
+                  onClick={() => setShowLeaveModal(false)}
+                  className="px-4 py-2 rounded-xl bg-stone-100 text-stone-700 text-xs font-bold hover:bg-stone-200 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingLeave}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  {submittingLeave && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Gửi đơn xin nghỉ</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </main>
   );
