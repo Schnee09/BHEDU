@@ -47,8 +47,11 @@ export default function PaymentReceiptModal({ payment, onClose }: PaymentReceipt
               id="receipt-modal-title"
               className="mt-1 text-xl font-black uppercase tracking-tight"
             >
-              Biên lai thu học phí
+              Biên nhận thu học phí nội bộ
             </h2>
+            <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+              Chứng từ nội bộ — không thay thế hóa đơn điện tử (HĐĐT)
+            </p>
             <p className="mt-1 text-xs text-stone-500">
               Số phiếu:{' '}
               <strong className="font-mono">{payment.receipt_number || payment.id}</strong> · Ngày
@@ -83,7 +86,7 @@ export default function PaymentReceiptModal({ payment, onClose }: PaymentReceipt
           {payment.allocations && payment.allocations.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                Chi tiết hóa đơn đã phân bổ
+                Chi tiết phiếu báo học phí đã phân bổ
               </p>
               <div className="divide-y divide-stone-100 rounded-2xl border border-stone-200/80 dark:divide-white/5 dark:border-white/10">
                 {payment.allocations.map((alloc) => (
@@ -92,7 +95,7 @@ export default function PaymentReceiptModal({ payment, onClose }: PaymentReceipt
                     className="flex items-center justify-between px-4 py-2.5 text-xs"
                   >
                     <span className="font-mono font-semibold">
-                      {alloc.invoice?.invoice_number || 'Hóa đơn học phí'}
+                      {alloc.invoice?.invoice_number || 'Phiếu báo học phí'}
                     </span>
                     <span className="font-bold">
                       ₫{Number(alloc.amount || 0).toLocaleString('vi-VN')}
@@ -138,6 +141,11 @@ export default function PaymentReceiptModal({ payment, onClose }: PaymentReceipt
               <p className="mt-10 italic">(Ký và ghi rõ họ tên)</p>
             </div>
           </div>
+
+          <p className="border-t border-dashed border-stone-200 pt-3 text-center text-[10px] leading-relaxed text-stone-500 dark:border-white/10 dark:text-stone-400">
+            * Biên nhận chỉ dùng để đối chiếu nội bộ giữa Trung tâm Giáo dục Bùi Hoàng và phụ
+            huynh/học sinh, không có giá trị thay thế hóa đơn điện tử theo Nghị định 123/2020/NĐ-CP.
+          </p>
         </div>
 
         <div className="print:hidden flex justify-end gap-2 pt-2 border-t border-stone-100 dark:border-white/5">
@@ -154,7 +162,7 @@ export default function PaymentReceiptModal({ payment, onClose }: PaymentReceipt
             className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5"
           >
             <Printer className="w-4 h-4" />
-            In biên lai
+            In biên nhận
           </Button>
         </div>
       </Card>

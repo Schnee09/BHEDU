@@ -165,7 +165,11 @@ export default function ParentFinancePage() {
               Học phí của con
             </h1>
             <p className="text-xs text-stone-500 dark:text-stone-400">
-              Tra cứu hóa đơn, lịch sử đã đóng và mã chuyển khoản VietQR
+              Tra cứu phiếu báo học phí nội bộ, biên nhận đã đóng và mã chuyển khoản VietQR
+            </p>
+            <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
+              Phiếu báo &amp; biên nhận trên hệ thống là chứng từ nội bộ, không thay thế hóa đơn
+              điện tử (HĐĐT).
             </p>
           </div>
         </div>

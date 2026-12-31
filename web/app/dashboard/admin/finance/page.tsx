@@ -543,7 +543,7 @@ function FinanceDashboardContent() {
                 : 'border-transparent text-stone-500 hover:text-stone-700'
             }`}
           >
-            Hóa đơn
+            Phiếu báo HP
           </button>
           <button
             onClick={() => setActiveTab('payments')}
@@ -553,7 +553,7 @@ function FinanceDashboardContent() {
                 : 'border-transparent text-stone-500 hover:text-stone-700'
             }`}
           >
-            Phiếu thu
+            Biên nhận
           </button>
           <button
             onClick={() => setActiveTab('reconciliation')}
@@ -573,7 +573,7 @@ function FinanceDashboardContent() {
                 : 'border-transparent text-stone-500 hover:text-stone-700'
             }`}
           >
-            Báo cáo lớp / GV
+            Báo cáo &amp; Sổ thu
           </button>
         </div>
         <div

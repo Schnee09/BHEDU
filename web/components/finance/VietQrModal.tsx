@@ -159,6 +159,11 @@ export default function VietQrModal({
           </div>
         </div>
 
+        <p className="text-[11px] text-stone-500 dark:text-stone-400 text-center leading-relaxed">
+          Chuyển khoản trực tiếp vào tài khoản trung tâm. Biên nhận thu học phí nội bộ sẽ được cập
+          nhật sau khi đối soát (không thay thế HĐĐT).
+        </p>
+
         <div className="flex justify-end">
           <Button
             type="button"

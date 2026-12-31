@@ -3,11 +3,14 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../config/theme.dart';
 import '../../core/services/web_api_client.dart';
 import '../../core/ui/ui_components.dart';
@@ -36,6 +39,10 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
   String _selectedYearId = '';
   String _selectedStatus = '';
   String _reportGroupBy = 'class';
+  String _ledgerMonth = DateFormat('yyyy-MM').format(DateTime.now());
+  bool _loadingLedger = false;
+  bool _sharingLedger = false;
+  Map<String, dynamic>? _ledgerData;
 
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _invoices = [];
@@ -277,9 +284,9 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
           tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Tổng quan'),
-            Tab(text: 'Hóa đơn'),
-            Tab(text: 'Phiếu thu'),
-            Tab(text: 'Báo cáo lớp/GV'),
+            Tab(text: 'Phiếu báo'),
+            Tab(text: 'Biên nhận'),
+            Tab(text: 'Báo cáo'),
           ],
         ),
       ),
@@ -562,11 +569,12 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
                                   studentName: studentName,
                                 );
                                 final msg =
-                                    '[TRUNG TÂM GIÁO DỤC BÙI HOÀNG - THÔNG BÁO HỌC PHÍ]\n'
+                                    '[TRUNG TÂM GIÁO DỤC BÙI HOÀNG - PHIẾU BÁO HỌC PHÍ]\n'
                                     'Học sinh: $studentName${studentCode != null ? ' ($studentCode)' : ''}\n'
-                                    'Hóa đơn: $invoiceNum\n'
+                                    'Phiếu báo học phí: $invoiceNum\n'
                                     'Còn cần đóng: ${_currency.format(remaining)}\n'
                                     '${bankInfo.isConfigured ? 'NH: ${bankInfo.bankName} • STK: ${bankInfo.accountNumber}\nChủ TK: ${bankInfo.accountHolder}\nNội dung CK: $memo\n' : ''}'
+                                    '(Biên nhận nội bộ sẽ cập nhật sau khi đối soát)\n'
                                     'Tra cứu & VietQR: https://bhedu.vercel.app/dashboard/parent/finance';
                                 Clipboard.setData(ClipboardData(text: msg));
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -936,6 +944,62 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
     }
   }
 
+  Future<void> _loadLedger() async {
+    setState(() => _loadingLedger = true);
+    try {
+      final res = await ref.read(webApiClientProvider).getJson(
+        '/api/admin/finance/ledger',
+        queryParameters: {'month': _ledgerMonth},
+      );
+      if (!mounted) return;
+      setState(() {
+        _ledgerData = (res['data'] as Map<String, dynamic>?) ?? res;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi tải sổ thu: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingLedger = false);
+    }
+  }
+
+  void _shiftLedgerMonth(int delta) {
+    final parts = _ledgerMonth.split('-');
+    if (parts.length != 2) return;
+    final year = int.tryParse(parts[0]) ?? DateTime.now().year;
+    final month = int.tryParse(parts[1]) ?? DateTime.now().month;
+    final shifted = DateTime(year, month + delta, 1);
+    setState(() => _ledgerMonth = DateFormat('yyyy-MM').format(shifted));
+    _loadLedger();
+  }
+
+  Future<void> _shareLedgerCsv() async {
+    final csv = (_ledgerData?['csv'] as String?) ?? '';
+    if (csv.isEmpty || _sharingLedger) return;
+    setState(() => _sharingLedger = true);
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final filename = 'so-thu-hoc-phi-$_ledgerMonth.csv';
+      final file = File('${tempDir.path}/$filename');
+      await file.writeAsString(csv, flush: true);
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: 'Sổ thu học phí tháng $_ledgerMonth - BH-EDU',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi xuất sổ thu CSV: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharingLedger = false);
+    }
+  }
+
   Widget _buildReportsTab() {
     final rows = ((_reportGroupBy == 'class'
             ? _classSummary['byClass']
@@ -944,21 +1008,192 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
         .whereType<Map<String, dynamic>>()
         .toList();
 
+    final ledgerSummary = _ledgerData?['summary'] is Map
+        ? _ledgerData!['summary'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final ledgerRows = ((_ledgerData?['rows'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: () async {
+        if (_reportGroupBy == 'ledger') {
+          await _loadLedger();
+        } else {
+          await _refresh();
+        }
+      },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'class', label: Text('Theo lớp học')),
-              ButtonSegment(value: 'teacher', label: Text('Theo giáo viên')),
+              ButtonSegment(value: 'class', label: Text('Lớp')),
+              ButtonSegment(value: 'teacher', label: Text('Giáo viên')),
+              ButtonSegment(value: 'ledger', label: Text('Sổ thu')),
             ],
             selected: {_reportGroupBy},
-            onSelectionChanged: (set) => setState(() => _reportGroupBy = set.first),
+            onSelectionChanged: (set) {
+              final next = set.first;
+              setState(() => _reportGroupBy = next);
+              if (next == 'ledger' && _ledgerData == null && !_loadingLedger) {
+                _loadLedger();
+              }
+            },
           ),
           const SizedBox(height: 14),
-          if (rows.isEmpty)
+          if (_reportGroupBy == 'ledger') ...[
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    tooltip: 'Tháng trước',
+                    onPressed: _loadingLedger ? null : () => _shiftLedgerMonth(-1),
+                  ),
+                  Text(
+                    'Tháng $_ledgerMonth',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right),
+                    tooltip: 'Tháng sau',
+                    onPressed: _loadingLedger ? null : () => _shiftLedgerMonth(1),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_loadingLedger)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: _KpiTile(
+                      label: 'Thực thu',
+                      value: _currency.format(((ledgerSummary['netTotal'] ?? 0) as num).toDouble()),
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _KpiTile(
+                      label: 'Tiền mặt (${ledgerSummary['cashCount'] ?? 0})',
+                      value: _currency.format(((ledgerSummary['cashNet'] ?? 0) as num).toDouble()),
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _KpiTile(
+                label: 'Chuyển khoản (${ledgerSummary['bankCount'] ?? 0} biên nhận)',
+                value: _currency.format(((ledgerSummary['bankNet'] ?? 0) as num).toDouble()),
+                color: AppColors.success,
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: ledgerRows.isEmpty || _sharingLedger ? null : _shareLedgerCsv,
+                  icon: _sharingLedger
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.file_download_outlined, size: 18),
+                  label: const Text('Xuất & Chia sẻ Sổ thu CSV'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (ledgerRows.isEmpty)
+                const AppCard(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: Text('Không có biên nhận nào trong tháng này.')),
+                )
+              else
+                ...ledgerRows.map((row) {
+                  final channel = (row['channel'] as String?) ?? 'other';
+                  final channelLabel = (row['channelLabel'] as String?) ?? 'Khác';
+                  final badgeColor = channel == 'cash'
+                      ? AppColors.warning
+                      : channel == 'bank_transfer'
+                          ? AppColors.success
+                          : AppColors.textMuted;
+                  final net = ((row['netAmount'] ?? 0) as num).toDouble();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: AppCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  (row['studentName'] as String?) ?? 'Học sinh',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
+                              ),
+                              Text(
+                                _currency.format(net),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.success,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${row['receiptNumber'] ?? ''} • ${row['paymentDate'] ?? ''}',
+                                  style: TextStyle(fontSize: 12, color: context.textSecondary),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: badgeColor.withAlpha(26),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  channelLabel,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: badgeColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Sổ thu nội bộ phục vụ đối soát kế toán, không thay thế hóa đơn điện tử (HĐĐT).',
+                  style: TextStyle(fontSize: 11, color: context.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ] else if (rows.isEmpty)
             const AppCard(
               padding: EdgeInsets.all(24),
               child: Center(child: Text('Chưa có dữ liệu báo cáo.')),

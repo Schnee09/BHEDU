@@ -191,14 +191,14 @@ class FinanceScreen extends ConsumerWidget {
                         currencyFormat: currencyFormat,
                       ),
                       const SizedBox(height: 20),
-                      SectionHeader(title: 'Danh sách hóa đơn (${invoices.length})'),
+                      SectionHeader(title: 'Danh sách phiếu báo học phí (${invoices.length})'),
                       const SizedBox(height: 8),
                       if (invoices.isEmpty)
                         AppCard(
                           padding: EdgeInsets.all(24),
                           child: Center(
                             child: Text(
-                              'Chưa có hóa đơn học phí nào.',
+                              'Chưa có phiếu báo học phí nào.',
                               style: TextStyle(color: context.textSecondary),
                             ),
                           ),
@@ -236,7 +236,7 @@ class FinanceScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   SectionHeader(
-                                    title: 'Lịch sử thanh toán (${payments.length})',
+                                    title: 'Lịch sử biên nhận nội bộ (${payments.length})',
                                   ),
                                   const SizedBox(height: 8),
                                   ...payments.map(
@@ -516,6 +516,12 @@ class FinanceScreen extends ConsumerWidget {
                     ),
                   _CopyRow(label: 'Nội dung CK', value: memo, canCopy: true),
                 ],
+                const SizedBox(height: 10),
+                Text(
+                  'Phiếu báo học phí nội bộ • Không thay thế hóa đơn điện tử (HĐĐT).',
+                  style: TextStyle(fontSize: 11, color: context.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
           );
@@ -550,7 +556,7 @@ class _SummaryHeroCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            totalDebt > 0 ? 'CÒN CẦN ĐÓNG ($unpaidCount HÓA ĐƠN)' : 'ĐÃ HOÀN THÀNH HỌC PHÍ',
+            totalDebt > 0 ? 'CÒN CẦN ĐÓNG ($unpaidCount PHIẾU)' : 'ĐÃ HOÀN THÀNH HỌC PHÍ',
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 11,

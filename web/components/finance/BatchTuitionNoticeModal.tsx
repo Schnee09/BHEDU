@@ -96,7 +96,7 @@ export default function BatchTuitionNoticeModal({
               {classNameLabel ? `Lớp ${classNameLabel}` : 'Tất cả lớp theo bộ lọc'}
               {month ? ` • Tháng ${month}` : ''} • Tìm thấy{' '}
               <span className="font-bold text-stone-800 dark:text-stone-200">{items.length}</span>{' '}
-              hóa đơn chưa đóng
+              phiếu báo học phí chưa đóng
             </p>
           </div>
 
@@ -136,13 +136,15 @@ export default function BatchTuitionNoticeModal({
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-stone-500">
               <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
-              <p className="text-sm font-medium">Đang tải danh sách hóa đơn chưa đóng...</p>
+              <p className="text-sm font-medium">
+                Đang tải danh sách phiếu báo học phí chưa đóng...
+              </p>
             </div>
           ) : error ? (
             <div className="py-12 text-center text-rose-600 text-sm font-semibold">{error}</div>
           ) : items.length === 0 ? (
             <div className="py-16 text-center text-stone-500 text-sm">
-              Không có hóa đơn chưa đóng nào khớp với bộ lọc hiện tại.
+              Không có phiếu báo học phí chưa đóng nào khớp với bộ lọc hiện tại.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3">
@@ -237,6 +239,10 @@ export default function BatchTuitionNoticeModal({
                         </div>
                       )}
                     </div>
+
+                    <p className="mt-2 border-t border-dotted border-stone-200 pt-1.5 text-[9px] text-stone-500">
+                      Phiếu báo học phí nội bộ • Không thay thế hóa đơn điện tử (HĐĐT).
+                    </p>
                   </article>
                 );
               })}
