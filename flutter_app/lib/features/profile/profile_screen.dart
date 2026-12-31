@@ -1,9 +1,12 @@
-/// Profile Screen - View and edit user profile
+/// Profile Screen - View, upload avatar, and edit user profile
 library;
 
+import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/theme.dart';
 import '../../core/constants/app_constants.dart';
@@ -40,7 +43,7 @@ class ProfileScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              // Profile Header
+              // Profile Header with avatar upload
               _ProfileHeader(profile: profile),
               const SizedBox(height: 24),
 
@@ -48,8 +51,28 @@ class ProfileScreen extends ConsumerWidget {
               _ProfileInfoCard(
                 title: 'Thông tin tài khoản',
                 items: [
-                  _InfoItem(icon: Icons.email, label: 'Email', value: profile?.email ?? '-'),
-                  _InfoItem(icon: Icons.phone, label: 'Số điện thoại', value: profile?.phone ?? 'Chưa thiết lập'),
+                  _InfoItem(icon: Icons.email, label: 'Email đăng nhập', value: profile?.email ?? '-'),
+                  _InfoItem(
+                    icon: Icons.alternate_email,
+                    label: 'Email cá nhân',
+                    value: (profile?.personalEmail?.isNotEmpty == true)
+                        ? profile!.personalEmail!
+                        : 'Chưa thiết lập',
+                  ),
+                  _InfoItem(
+                    icon: Icons.phone,
+                    label: 'Số điện thoại',
+                    value: (profile?.phone?.isNotEmpty == true)
+                        ? profile!.phone!
+                        : 'Chưa thiết lập',
+                  ),
+                  _InfoItem(
+                    icon: Icons.location_on_outlined,
+                    label: 'Địa chỉ',
+                    value: (profile?.address?.isNotEmpty == true)
+                        ? profile!.address!
+                        : 'Chưa thiết lập',
+                  ),
                   _InfoItem(icon: Icons.badge, label: 'Vai trò', value: _getRoleLabel(profile?.role)),
                 ],
               ),
@@ -69,41 +92,168 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _ProfileHeader extends StatelessWidget {
+class _ProfileHeader extends ConsumerStatefulWidget {
   final ProfileModel? profile;
 
   const _ProfileHeader({this.profile});
 
   @override
+  ConsumerState<_ProfileHeader> createState() => _ProfileHeaderState();
+}
+
+class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
+  final _picker = ImagePicker();
+  bool _uploading = false;
+
+  Future<void> _pickAndUploadAvatar() async {
+    if (_uploading) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Chọn từ thư viện'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Chụp ảnh mới'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+
+      setState(() => _uploading = true);
+      await ref.read(webApiClientProvider).postMultipartFile(
+        '/api/profile/avatar',
+        fieldName: 'file',
+        file: File(picked.path),
+      );
+      await ref.read(authNotifierProvider.notifier).refreshProfile();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cập nhật ảnh đại diện thành công!'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lỗi tải ảnh đại diện: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final profile = widget.profile;
+    final avatarUrl = profile?.avatarUrl?.trim();
+    final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
+
     return Column(
       children: [
-        // Avatar
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppColors.primary, AppColors.primaryDark],
-            ),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withAlpha(100),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+        // Avatar with upload badge
+        GestureDetector(
+          onTap: _pickAndUploadAvatar,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 100,
+                height: 100,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.primaryDark],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withAlpha(100),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: hasAvatar
+                    ? CachedNetworkImage(
+                        imageUrl: avatarUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (_, __) => const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        errorWidget: (_, __, ___) => Center(
+                          child: Text(
+                            profile?.initial ?? '?',
+                            style: const TextStyle(
+                              fontSize: 40,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: Text(
+                          profile?.initial ?? '?',
+                          style: const TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+              ),
+              if (_uploading)
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withAlpha(120),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                    ),
+                  ),
+                ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: context.surfaceCard, width: 2),
+                  ),
+                  child: const Icon(Icons.camera_alt, color: Colors.white, size: 16),
+                ),
               ),
             ],
-          ),
-          child: Center(
-            child: Text(
-              profile?.initial ?? '?',
-              style: const TextStyle(
-                fontSize: 40,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -111,8 +261,8 @@ class _ProfileHeader extends StatelessWidget {
         Text(
           profile?.fullName ?? 'Người dùng',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+                fontWeight: FontWeight.bold,
+              ),
         ),
         const SizedBox(height: 4),
         // Role badge
@@ -198,48 +348,48 @@ class _ProfileInfoCard extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: context.textSecondary,
-              ),
+                    fontWeight: FontWeight.bold,
+                    color: context.textSecondary,
+                  ),
             ),
             const SizedBox(height: 16),
             ...items.map((item) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withAlpha(20),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(item.icon, color: AppColors.primary, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                          ),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withAlpha(20),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        Text(
-                          item.value,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w500,
-                          ),
+                        child: Icon(item.icon, color: AppColors.primary, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.label,
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            Text(
+                              item.value,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            )),
+                )),
           ],
         ),
       ),
@@ -327,27 +477,44 @@ class _ProfileActionsCard extends ConsumerWidget {
 
   Future<void> _showEditProfileDialog(BuildContext context, WidgetRef ref) async {
     if (profile == null) return;
-    
+
     final nameController = TextEditingController(text: profile!.fullName);
-    final phoneController = TextEditingController(text: profile!.phone);
+    final phoneController = TextEditingController(text: profile!.phone ?? '');
+    final addressController = TextEditingController(text: profile!.address ?? '');
+    final personalEmailController = TextEditingController(text: profile!.personalEmail ?? '');
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Chỉnh sửa hồ sơ'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Họ và tên'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: phoneController,
-              decoration: const InputDecoration(labelText: 'Số điện thoại'),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Họ và tên *'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Số điện thoại'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: personalEmailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email cá nhân'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: addressController,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Địa chỉ'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -363,30 +530,46 @@ class _ProfileActionsCard extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      try {
-        await ref.read(webApiClientProvider).patchJson(
-          '/api/profile',
-          body: {
-            'full_name': nameController.text.trim(),
-            'phone': phoneController.text.trim(),
-          },
-        );
-        
-        await ref.read(authNotifierProvider.notifier).refreshProfile();
-        
+      final fullName = nameController.text.trim();
+      if (fullName.isEmpty) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Cập nhật hồ sơ thành công'), backgroundColor: AppColors.success),
+            const SnackBar(content: Text('Họ và tên không được để trống')),
           );
         }
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Lỗi: $e'), backgroundColor: AppColors.error),
+      } else {
+        try {
+          await ref.read(webApiClientProvider).patchJson(
+            '/api/profile',
+            body: {
+              'full_name': fullName,
+              'phone': phoneController.text.trim(),
+              'personal_email': personalEmailController.text.trim(),
+              'address': addressController.text.trim(),
+            },
           );
+
+          await ref.read(authNotifierProvider.notifier).refreshProfile();
+
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Cập nhật hồ sơ thành công'), backgroundColor: AppColors.success),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Lỗi: $e'), backgroundColor: AppColors.error),
+            );
+          }
         }
       }
     }
+
+    nameController.dispose();
+    phoneController.dispose();
+    addressController.dispose();
+    personalEmailController.dispose();
   }
 
   @override

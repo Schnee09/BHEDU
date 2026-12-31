@@ -12,6 +12,7 @@ class ProfileModel {
   final String lastName;
   final String fullName;
   final String email;
+  final String? personalEmail;
   final String? phone;
   final DateTime? dateOfBirth;
   final String? gender;
@@ -47,6 +48,7 @@ class ProfileModel {
     required this.lastName,
     required this.fullName,
     required this.email,
+    this.personalEmail,
     this.phone,
     this.dateOfBirth,
     this.gender,
@@ -77,13 +79,14 @@ class ProfileModel {
       lastName: json['last_name'] as String? ?? '',
       fullName: json['full_name'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      personalEmail: json['personal_email'] as String?,
       phone: json['phone'] as String?,
       dateOfBirth: json['date_of_birth'] != null 
           ? DateTime.tryParse(json['date_of_birth'] as String) 
           : null,
       gender: json['gender'] as String?,
       address: json['address'] as String?,
-      avatarUrl: json['avatar_url'] as String?,
+      avatarUrl: (json['photo_url'] ?? json['avatar_url']) as String?,
       role: UserRole.fromString(json['role'] as String? ?? 'student'),
       status: StudentStatus.fromString(json['status'] as String? ?? 'active'),
       gradeLevel: json['grade_level'] as String?,
@@ -106,10 +109,12 @@ class ProfileModel {
       'last_name': lastName,
       'full_name': fullName,
       'email': email,
+      'personal_email': personalEmail,
       'phone': phone,
       'date_of_birth': dateOfBirth?.toIso8601String(),
       'gender': gender,
       'address': address,
+      'photo_url': avatarUrl,
       'avatar_url': avatarUrl,
       'role': role.value,
       'status': status.value,

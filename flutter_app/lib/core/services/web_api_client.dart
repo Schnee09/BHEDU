@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_constants.dart';
@@ -84,6 +85,86 @@ class WebApiClient {
     Map<String, dynamic>? body,
   }) {
     return _send('DELETE', path, body: body);
+  }
+
+  /// Upload a single file using multipart/form-data (RFC 2046).
+  Future<Map<String, dynamic>> postMultipartFile(
+    String path, {
+    required String fieldName,
+    required File file,
+    String? filename,
+    String? contentType,
+  }) async {
+    final uri = buildUri(path);
+    final boundary = '----bhedu_${DateTime.now().millisecondsSinceEpoch}';
+    final resolvedName = filename ?? file.uri.pathSegments.last;
+    final lowerName = resolvedName.toLowerCase();
+    final resolvedMime = contentType ??
+        (lowerName.endsWith('.png')
+            ? 'image/png'
+            : lowerName.endsWith('.webp')
+                ? 'image/webp'
+                : 'image/jpeg');
+
+    final safeName = resolvedName.replaceAll('"', '_');
+    final fileBytes = await file.readAsBytes();
+    final builder = BytesBuilder(copy: false)
+      ..add(utf8.encode('--$boundary\r\n'))
+      ..add(
+        utf8.encode(
+          'Content-Disposition: form-data; name="$fieldName"; filename="$safeName"\r\n',
+        ),
+      )
+      ..add(utf8.encode('Content-Type: $resolvedMime\r\n\r\n'))
+      ..add(fileBytes)
+      ..add(utf8.encode('\r\n--$boundary--\r\n'));
+    final payload = builder.takeBytes();
+
+    try {
+      final request = await _sharedClient.postUrl(uri).timeout(timeout);
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      request.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'multipart/form-data; boundary=$boundary',
+      );
+      request.contentLength = payload.length;
+      final token = _getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      }
+      request.add(payload);
+
+      final response = await request.close().timeout(timeout);
+      final rawText = await response.transform(utf8.decoder).join().timeout(timeout);
+
+      Map<String, dynamic> decoded = {};
+      if (rawText.trim().isNotEmpty) {
+        try {
+          final parsed = jsonDecode(rawText);
+          if (parsed is Map<String, dynamic>) {
+            decoded = parsed;
+          } else {
+            decoded = {'data': parsed};
+          }
+        } catch (_) {
+          decoded = {'raw': rawText};
+        }
+      }
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final msg = (decoded['error'] ??
+                decoded['message'] ??
+                'Tải tệp thất bại (${response.statusCode})')
+            .toString();
+        throw WebApiException(response.statusCode, msg);
+      }
+
+      return decoded;
+    } on WebApiException {
+      rethrow;
+    } catch (e) {
+      throw WebApiException(0, 'Không thể kết nối máy chủ: $e');
+    }
   }
 
   Future<Map<String, dynamic>> _send(

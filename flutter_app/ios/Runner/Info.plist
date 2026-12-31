@@ -47,6 +47,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>BH-EDU cần quyền camera để quét mã QR điểm danh học sinh.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>BH-EDU cần quyền truy cập thư viện ảnh để cập nhật ảnh đại diện.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>BH-EDU sử dụng Face ID / Touch ID để đăng nhập nhanh và an toàn.</string>
 	<key>UIBackgroundModes</key>

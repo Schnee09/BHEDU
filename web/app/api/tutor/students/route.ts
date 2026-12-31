@@ -1,11 +1,17 @@
 import { apiSuccess, createGetHandler } from '@/lib/api';
 import { createServiceClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
+import {
+  getVietnamWeekStartDate,
+  parseTutoringSessionNote,
+  type TutoringSessionStatus,
+} from '@/lib/tutoring/sessionNote';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
 const DAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function getVietnamTodayDayOfWeek(): number {
   const weekday = new Intl.DateTimeFormat('en-US', {
@@ -34,8 +40,13 @@ export const GET = createGetHandler(
     allowedRoles: ['tutor', 'admin', 'owner', 'super_admin', 'staff'],
     permission: 'tutoring.sessions.view',
   },
-  async ({ user }) => {
+  async ({ request, user }) => {
     const supabase = createServiceClient();
+    const { searchParams } = new URL(request.url);
+    const requestedWeek = searchParams.get('week_start_date')?.trim() || '';
+    const weekStartDate = DATE_ONLY_REGEX.test(requestedWeek)
+      ? requestedWeek
+      : getVietnamWeekStartDate();
 
     try {
       const { data: profile } = await supabase
@@ -85,6 +96,21 @@ export const GET = createGetHandler(
         throw error;
       }
 
+      const slotIds = (slots || []).map((s: any) => s.id).filter(Boolean);
+      const weeklyNotesMap = new Map<string, string>();
+      if (slotIds.length > 0) {
+        const { data: weeklyNotes } = await supabase
+          .from('weekly_notes')
+          .select('slot_id, notes')
+          .in('slot_id', slotIds)
+          .eq('week_start_date', weekStartDate);
+        for (const wn of weeklyNotes || []) {
+          if (wn.slot_id) {
+            weeklyNotesMap.set(wn.slot_id, wn.notes || '');
+          }
+        }
+      }
+
       const todayDow = getVietnamTodayDayOfWeek();
       const grouped = new Map<
         string,
@@ -107,6 +133,10 @@ export const GET = createGetHandler(
             room: string | null;
             notes: string | null;
             subject_name: string | null;
+            session_status: TutoringSessionStatus;
+            session_feedback: string;
+            weekly_note: string | null;
+            week_start_date: string;
           }>;
         }
       >();
@@ -139,9 +169,15 @@ export const GET = createGetHandler(
             room: string | null;
             notes: string | null;
             subject_name: string | null;
+            session_status: TutoringSessionStatus;
+            session_feedback: string;
+            weekly_note: string | null;
+            week_start_date: string;
           }>,
         };
 
+        const rawWeeklyNote = weeklyNotesMap.get(raw.id) ?? null;
+        const parsedNote = parseTutoringSessionNote(rawWeeklyNote);
         const dow = typeof raw.day_of_week === 'number' ? raw.day_of_week : -1;
         existing.sessions_total += 1;
         if (dow === todayDow) {
@@ -158,6 +194,10 @@ export const GET = createGetHandler(
           room: raw.room || null,
           notes: raw.notes || null,
           subject_name: subjectObj?.name || null,
+          session_status: parsedNote.status,
+          session_feedback: parsedNote.feedback,
+          weekly_note: rawWeeklyNote,
+          week_start_date: weekStartDate,
         });
 
         grouped.set(studentId, existing);

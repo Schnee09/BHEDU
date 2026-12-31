@@ -137,6 +137,47 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     }
   }
 
+  Future<void> _cancelRequest(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hủy đơn trực tuyến'),
+        content: const Text('Bạn có chắc chắn muốn hủy đơn đang chờ duyệt này?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Không')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hủy đơn'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(webApiClientProvider).patchJson(
+        '/api/requests/$id',
+        body: {'status': 'cancelled'},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã hủy đơn thành công'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        _load();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi hủy đơn: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    }
+  }
+
   Future<void> _openCreateDialog() async {
     final profile = ref.read(authNotifierProvider).value;
     if (profile == null) return;
@@ -157,8 +198,22 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
       studentId = childOptions.first.id;
     }
 
+    List<Map<String, dynamic>> classOptions = const [];
+    try {
+      final res = await ref.read(webApiClientProvider).getJson(
+        '/api/classes',
+        queryParameters: {'limit': '100'},
+      );
+      final raw = res['data'] ?? res['classes'];
+      if (raw is List) {
+        classOptions = raw.whereType<Map<String, dynamic>>().toList();
+      }
+    } catch (_) {}
+
     String requestType = 'leave_absence';
     DateTime requestDate = DateTime.now();
+    DateTime? endDate;
+    String? targetClassId;
     final reasonCtrl = TextEditingController();
 
     if (!mounted) return;
@@ -170,6 +225,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (childOptions.isNotEmpty) ...[
                   DropdownButtonFormField<String>(
@@ -196,7 +252,17 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                     DropdownMenuItem(value: 'deferral', child: Text('Xin bảo lưu')),
                   ],
                   onChanged: (v) {
-                    if (v != null) setModalState(() => requestType = v);
+                    if (v != null) {
+                      setModalState(() {
+                        requestType = v;
+                        if (v != 'leave_absence' && v != 'deferral') {
+                          endDate = null;
+                        }
+                        if (v != 'class_transfer') {
+                          targetClassId = null;
+                        }
+                      });
+                    }
                   },
                 ),
                 const SizedBox(height: 12),
@@ -208,11 +274,70 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                       firstDate: DateTime.now().subtract(const Duration(days: 30)),
                       lastDate: DateTime.now().add(const Duration(days: 180)),
                     );
-                    if (picked != null) setModalState(() => requestDate = picked);
+                    if (picked != null) {
+                      setModalState(() {
+                        requestDate = picked;
+                        if (endDate != null && endDate!.isBefore(requestDate)) {
+                          endDate = null;
+                        }
+                      });
+                    }
                   },
                   icon: const Icon(Icons.calendar_today, size: 16),
                   label: Text('Ngày áp dụng: ${DateFormat('dd/MM/yyyy').format(requestDate)}'),
                 ),
+                if (requestType == 'leave_absence' || requestType == 'deferral') ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: endDate ?? requestDate,
+                              firstDate: requestDate,
+                              lastDate: DateTime.now().add(const Duration(days: 365)),
+                            );
+                            if (picked != null) setModalState(() => endDate = picked);
+                          },
+                          icon: const Icon(Icons.event, size: 16),
+                          label: Text(
+                            endDate != null
+                                ? 'Đến ngày: ${DateFormat('dd/MM/yyyy').format(endDate!)}'
+                                : 'Đến ngày (tùy chọn)',
+                          ),
+                        ),
+                      ),
+                      if (endDate != null)
+                        IconButton(
+                          icon: const Icon(Icons.clear, size: 18),
+                          tooltip: 'Xóa ngày kết thúc',
+                          onPressed: () => setModalState(() => endDate = null),
+                        ),
+                    ],
+                  ),
+                ],
+                if (requestType == 'class_transfer' && classOptions.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: targetClassId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Lớp muốn chuyển đến (tùy chọn)',
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('-- Không chọn --')),
+                      ...classOptions.map(
+                        (c) => DropdownMenuItem(
+                          value: c['id'] as String?,
+                          child: Text((c['name'] as String?) ?? 'Lớp học'),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setModalState(() => targetClassId = v),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: reasonCtrl,
@@ -235,6 +360,12 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                   );
                   return;
                 }
+                if (endDate != null && endDate!.isBefore(requestDate)) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Ngày kết thúc không được trước ngày bắt đầu')),
+                  );
+                  return;
+                }
                 try {
                   await ref.read(webApiClientProvider).postJson(
                     '/api/requests',
@@ -242,6 +373,10 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                       'student_id': studentId,
                       'request_type': requestType,
                       'request_date': DateFormat('yyyy-MM-dd').format(requestDate),
+                      if (endDate != null)
+                        'end_date': DateFormat('yyyy-MM-dd').format(endDate!),
+                      if (targetClassId != null && targetClassId!.isNotEmpty)
+                        'target_class_id': targetClassId,
                       'reason': reasonCtrl.text.trim(),
                     },
                   );
@@ -297,6 +432,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                 ('pending', 'Chờ duyệt'),
                 ('approved', 'Đã duyệt'),
                 ('rejected', 'Từ chối'),
+                ('cancelled', 'Đã hủy'),
               ].map((entry) {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -356,6 +492,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                                     ? (req['student'] as Map)['full_name'] as String?
                                     : null;
                                 final date = (req['request_date'] as String?) ?? '';
+                                final endDate = (req['end_date'] as String?) ?? '';
                                 final reason = (req['reason'] as String?) ?? '';
                                 final reviewerNote = req['reviewer_note'] as String?;
 
@@ -404,7 +541,10 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                                         Text(
                                           [
                                             if (studentName != null) 'HS: $studentName',
-                                            if (date.isNotEmpty) 'Ngày: $date',
+                                            if (date.isNotEmpty)
+                                              endDate.isNotEmpty
+                                                  ? 'Ngày: $date → $endDate'
+                                                  : 'Ngày: $date',
                                           ].join(' • '),
                                           style: TextStyle(fontSize: 12, color: context.textSecondary),
                                         ),
@@ -448,6 +588,21 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                                                 ),
                                               ),
                                             ],
+                                          ),
+                                        ],
+                                        if (canSubmit && status == 'pending') ...[
+                                          const SizedBox(height: 12),
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: OutlinedButton.icon(
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: AppColors.error,
+                                                side: const BorderSide(color: AppColors.error),
+                                              ),
+                                              onPressed: () => _cancelRequest(id),
+                                              icon: const Icon(Icons.cancel_outlined, size: 16),
+                                              label: const Text('Hủy đơn'),
+                                            ),
                                           ),
                                         ],
                                       ],
