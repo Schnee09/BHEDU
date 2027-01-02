@@ -61,6 +61,7 @@ class _AdminFinanceScreenState extends ConsumerState<AdminFinanceScreen>
 
   static String _paymentStatusVi(String status) {
     switch (status.toLowerCase()) {
+      case 'completed':
       case 'received':
         return 'Đã thu';
       case 'verified':

@@ -136,6 +136,12 @@ describe('GET /api/admin/finance/payments pagination', () => {
 
     expect(response.status).toBe(200);
     expect(countQuery.select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
+    expect(unallocatedQuery.in).toHaveBeenCalledWith('status', [
+      'completed',
+      'received',
+      'verified',
+      'refunded',
+    ]);
     expect(listQuery.in).toHaveBeenCalledWith('id', ['pay-allocated', 'pay-unallocated']);
   });
 

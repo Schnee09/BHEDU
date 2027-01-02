@@ -9,6 +9,7 @@ export const PAYMENT_CHANNEL_LABELS: Record<PaymentChannel, string> = {
 };
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  completed: 'Đã thu',
   received: 'Đã thu',
   verified: 'Đã xác minh',
   refunded: 'Đã hoàn tiền',

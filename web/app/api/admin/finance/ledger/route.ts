@@ -93,7 +93,7 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
         allocations:payment_allocations(id, amount, invoice:invoices(id, invoice_number))
       `
       )
-      .in('status', ['received', 'verified', 'refunded']);
+      .in('status', ['completed', 'received', 'verified', 'refunded']);
 
     if (startDate) {
       query = query.gte('payment_date', startDate);
