@@ -97,6 +97,7 @@ export function Table<T = any>({
           {data.map((row) => {
             const isClickable = !!onRowClick;
             const handleKeyDown = (e: React.KeyboardEvent) => {
+              if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 onRowClick?.(row);
@@ -108,7 +109,6 @@ export function Table<T = any>({
                 key={keyExtractor(row)}
                 onClick={() => onRowClick?.(row)}
                 onKeyDown={isClickable ? handleKeyDown : undefined}
-                role={isClickable ? 'button' : undefined}
                 tabIndex={isClickable ? 0 : undefined}
                 className={cn(
                   'bg-white dark:bg-stone-900/60 p-6 rounded-[24px] border border-stone-100 dark:border-white/5 shadow-md active:scale-[0.98] transition-all',
@@ -172,6 +172,7 @@ export function Table<T = any>({
               {data.map((row, index) => {
                 const isClickable = !!onRowClick;
                 const handleKeyDown = (e: React.KeyboardEvent) => {
+                  if (e.target !== e.currentTarget) return;
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     onRowClick?.(row);
@@ -183,7 +184,6 @@ export function Table<T = any>({
                     key={keyExtractor(row)}
                     onClick={() => onRowClick?.(row)}
                     onKeyDown={isClickable ? handleKeyDown : undefined}
-                    role={isClickable ? 'button' : undefined}
                     tabIndex={isClickable ? 0 : undefined}
                     className={cn(
                       'group transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)]',

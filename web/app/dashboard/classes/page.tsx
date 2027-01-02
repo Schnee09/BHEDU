@@ -216,6 +216,9 @@ function ClassesContent() {
             <div className="relative flex-1 group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
               <input
+                id="classes-search"
+                name="classes_search"
+                aria-label="Tìm kiếm lớp học"
                 type="text"
                 placeholder="Tìm kiếm theo tên lớp, mã lớp..."
                 value={searchQuery}

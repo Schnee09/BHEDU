@@ -268,7 +268,7 @@ export default function AcademicCalendarPage() {
         };
       })
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  }, [events]);
+  }, [events, startMonday]);
 
   // Filtered Milestones & Weeks by selected category & search
   const filteredMilestones = useMemo(() => {

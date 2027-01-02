@@ -611,7 +611,29 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
    * Get finance dashboard statistics
    */
   async getOverviewStats(academicYearId: string): Promise<FinanceOverview> {
-    // 1. Aggregate invoice statistics across all pages (PostgREST caps single responses at 1,000 rows)
+    if (typeof (this.supabase as any).rpc === 'function') {
+      const { data, error } = await this.supabase.rpc('finance_overview_stats', {
+        p_academic_year_id: academicYearId,
+      });
+      if (!error && data && typeof data === 'object') {
+        const stats = data as Record<string, unknown>;
+        return {
+          totalInvoiced: Number(stats.totalInvoiced || 0),
+          totalPaid: Number(stats.totalPaid || 0),
+          totalDebt: Number(stats.totalDebt || 0),
+          paymentRate: Number(stats.paymentRate || 0),
+          totalInvoicesCount: Number(stats.totalInvoicesCount || 0),
+          paidInvoicesCount: Number(stats.paidInvoicesCount || 0),
+          pendingInvoicesCount: Number(stats.pendingInvoicesCount || 0),
+          overdueInvoicesCount: Number(stats.overdueInvoicesCount || 0),
+        };
+      }
+      if (error && !this.isMissingRpc(error)) {
+        throw new Error(`Failed to calculate overview: ${error.message}`);
+      }
+    }
+
+    // Fallback: aggregate invoice statistics across all pages (PostgREST caps single responses at 1,000 rows)
     let invoices: Array<{
       total_amount: number | string;
       paid_amount: number | string;

@@ -135,8 +135,6 @@ export default function TuitionReminderSettingsModal({
     if (!isOpen) return;
     const q = studentQuery.trim();
     if (q.length < 2) {
-      setSearchResults([]);
-      setSearchingStudents(false);
       return;
     }
 
@@ -552,12 +550,12 @@ export default function TuitionReminderSettingsModal({
                     placeholder="Tìm tên hoặc mã học sinh để thêm vào danh sách miễn nhắc..."
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-xs sm:text-sm focus:outline-none focus:border-amber-500"
                   />
-                  {searchingStudents && (
+                  {studentQuery.trim().length >= 2 && searchingStudents && (
                     <Loader2 className="w-4 h-4 animate-spin text-amber-500 absolute right-3 top-1/2 -translate-y-1/2" />
                   )}
                 </div>
 
-                {searchResults.length > 0 && (
+                {studentQuery.trim().length >= 2 && searchResults.length > 0 && (
                   <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 divide-y divide-stone-100 dark:divide-stone-800 max-h-40 overflow-y-auto">
                     {searchResults.map((student) => {
                       const alreadyAdded = excludedStudents.some((s) => s.id === student.id);

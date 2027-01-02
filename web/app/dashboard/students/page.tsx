@@ -126,16 +126,12 @@ function StudentsPage() {
   const [showFilters, setShowFilters] = useState(false);
 
   // Modal states
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('action') === 'add'
+  );
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('action') === 'add') {
-      setShowAddModal(true);
-    }
-  }, []);
 
   // Pagination
   const pagination = usePagination({ initialPage: 1, initialLimit: 50 });

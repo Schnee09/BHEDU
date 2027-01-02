@@ -231,11 +231,11 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
         </div>
 
         {/* Central Search Bar - Desktop Only */}
-        <div className="hidden lg:flex flex-1 justify-center px-4 min-w-0">
-          <div className="relative group w-full max-w-[400px]">
+        <div className="hidden lg:flex flex-1 justify-center px-2 xl:px-4 min-w-0">
+          <div className="relative group w-full max-w-[460px]">
             <button
               onClick={() => setOpenPanel('search')}
-              className="flex items-center gap-3 px-4 h-11 w-full rounded-2xl transition-all duration-200 cursor-pointer relative
+              className="flex items-center gap-2 xl:gap-3 px-3 xl:px-4 h-11 w-full rounded-2xl transition-all duration-200 cursor-pointer relative
               bg-stone-100/90 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800
               hover:border-amber-500/50 hover:bg-white dark:hover:bg-[#25221D] hover:shadow-xs
               text-stone-600 dark:text-stone-300 group-hover:text-amber-600 shadow-xs"
@@ -246,7 +246,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
                   ? 'Tìm học sinh, lớp học, phiếu báo...'
                   : 'Tìm học sinh, lớp học...'}
               </span>
-              <div className="ml-auto shrink-0 flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity duration-200">
+              <div className="hidden xl:flex ml-auto shrink-0 items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity duration-200">
                 <span className="text-[10px] bg-white dark:bg-[#12110E] border border-stone-200 dark:border-stone-800 px-2 py-0.5 rounded-lg shadow-xs font-black text-stone-500 dark:text-stone-300 flex items-center gap-0.5">
                   <kbd>CTRL</kbd>+<kbd>K</kbd>
                 </span>

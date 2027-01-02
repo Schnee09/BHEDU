@@ -194,7 +194,7 @@ export const SidebarNav = memo(function SidebarNav({
   };
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto py-3 space-y-4 custom-scrollbar scroll-smooth">
+    <div className="flex-1 min-h-0 overflow-y-auto pt-3 pb-8 space-y-4 custom-scrollbar scroll-smooth">
       {navSections.map((section) => (
         <div key={section.title} className="space-y-0.5">
           {/* Section Title */}

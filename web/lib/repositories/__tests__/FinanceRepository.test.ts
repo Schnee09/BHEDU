@@ -389,4 +389,64 @@ describe('FinanceRepository invoice filters', () => {
       overdueInvoicesCount: 1,
     });
   });
+
+  it('uses the finance_overview_stats RPC fast path when available', async () => {
+    const rpc = jest.fn().mockResolvedValue({
+      data: {
+        totalInvoiced: '1680985000',
+        totalPaid: '1608950000',
+        totalDebt: '72035000',
+        paymentRate: '95.71',
+        totalInvoicesCount: 1481,
+        paidInvoicesCount: 1413,
+        pendingInvoicesCount: 0,
+        overdueInvoicesCount: 68,
+      },
+      error: null,
+    });
+    const from = jest.fn();
+    const overview = await new FinanceRepository({ rpc, from } as never).getOverviewStats('year-1');
+
+    expect(rpc).toHaveBeenCalledWith('finance_overview_stats', {
+      p_academic_year_id: 'year-1',
+    });
+    expect(from).not.toHaveBeenCalled();
+    expect(overview).toEqual({
+      totalInvoiced: 1_680_985_000,
+      totalPaid: 1_608_950_000,
+      totalDebt: 72_035_000,
+      paymentRate: 95.71,
+      totalInvoicesCount: 1481,
+      paidInvoicesCount: 1413,
+      pendingInvoicesCount: 0,
+      overdueInvoicesCount: 68,
+    });
+  });
+
+  it('falls back to paged invoice scan when finance_overview_stats RPC is missing', async () => {
+    const rpc = jest.fn().mockResolvedValue({
+      data: null,
+      error: { code: 'PGRST202', message: 'function not found in schema cache' },
+    });
+    const overviewQuery = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      order: jest.fn(),
+      range: jest.fn(),
+    };
+    overviewQuery.select.mockReturnValue(overviewQuery);
+    overviewQuery.eq.mockReturnValue(overviewQuery);
+    overviewQuery.order.mockReturnValue(overviewQuery);
+    overviewQuery.range.mockResolvedValue({
+      data: [{ total_amount: 500_000, paid_amount: 500_000, status: 'paid' }],
+      error: null,
+    });
+    const from = jest.fn().mockReturnValue(overviewQuery);
+
+    const overview = await new FinanceRepository({ rpc, from } as never).getOverviewStats('year-1');
+
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(from).toHaveBeenCalledWith('invoices');
+    expect(overview.paidInvoicesCount).toBe(1);
+  });
 });

@@ -254,7 +254,6 @@ function AttendancePage() {
 
   useEffect(() => {
     if (!profile || isParent || isTutor) {
-      setLoading(false);
       return;
     }
 
@@ -264,8 +263,6 @@ function AttendancePage() {
         await loadAttendanceData(controller.signal);
       } else if (canMark || canViewReports) {
         await loadOperationalOverview(controller.signal);
-      } else {
-        setLoading(false);
       }
     })();
 
@@ -306,7 +303,9 @@ function AttendancePage() {
     });
   }, [attendanceRecords]);
 
-  if (isProfileLoading || isParent || (isStudent && loading)) {
+  const isStudentLoading = Boolean(profile && isStudent && loading);
+
+  if (isProfileLoading || isParent || isStudentLoading) {
     return (
       <div className="min-h-screen bg-transparent py-4 sm:py-8 px-2.5 sm:px-6 lg:px-10">
         <div className="max-w-[1600px] mx-auto space-y-4 sm:space-y-8">

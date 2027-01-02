@@ -92,6 +92,15 @@ export function getDisplayName(
  * Example: "Nguyễn Văn Nam" -> "NN"
  * Example: "Thư" -> "TH"
  */
+function stripLeadingTags(value: string): string {
+  return value.replace(/^(?:\[[^\]]*\]|\([^)]*\))\s*/g, '').trim();
+}
+
+function getLeadingAlnum(value: string): string {
+  const match = value.match(/[\p{L}\p{N}]/u);
+  return match ? match[0] : '';
+}
+
 export function getUserInitials(
   profile?: {
     full_name?: string | null;
@@ -101,26 +110,45 @@ export function getUserInitials(
 ): string {
   if (!profile) return 'U';
 
-  const firstName = (profile.first_name || '').trim();
-  const lastName = (profile.last_name || '').trim();
+  const firstName = stripLeadingTags((profile.first_name || '').trim());
+  const lastName = stripLeadingTags((profile.last_name || '').trim());
 
   if (lastName && firstName) {
-    const firstChar = lastName[0] || '';
-    const lastChar = firstName[0] || '';
-    return `${firstChar}${lastChar}`.toUpperCase();
+    const firstChar = getLeadingAlnum(lastName);
+    const lastChar = getLeadingAlnum(firstName);
+    if (firstChar && lastChar) {
+      return `${firstChar}${lastChar}`.toUpperCase();
+    }
   }
 
-  const fullName = (profile.full_name || '').trim();
+  const fullName = stripLeadingTags((profile.full_name || '').trim());
   if (fullName) {
     const parts = fullName.split(/\s+/).filter(Boolean);
     if (parts.length >= 2) {
-      const first = parts[0] || '';
-      const last = parts[parts.length - 1] || '';
-      return `${first[0] || ''}${last[0] || ''}`.toUpperCase();
+      const first = getLeadingAlnum(parts[0] || '');
+      const last = getLeadingAlnum(parts[parts.length - 1] || '');
+      if (first || last) {
+        return `${first}${last}`.toUpperCase();
+      }
     }
     if (parts.length === 1 && parts[0]) {
-      return parts[0].substring(0, 2).toUpperCase();
+      return (
+        parts[0]
+          .replace(/[^\p{L}\p{N}]/gu, '')
+          .substring(0, 2)
+          .toUpperCase() || 'U'
+      );
     }
+  }
+
+  const fallback = firstName || lastName;
+  if (fallback) {
+    return (
+      fallback
+        .replace(/[^\p{L}\p{N}]/gu, '')
+        .substring(0, 2)
+        .toUpperCase() || 'U'
+    );
   }
 
   return 'U';
