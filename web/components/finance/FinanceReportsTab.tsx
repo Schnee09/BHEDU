@@ -43,7 +43,11 @@ export default function FinanceReportsTab({ academicYearId }: FinanceReportsTabP
     data: ClassRevenueSummary & { month: string | null };
   }>(summaryUrl);
 
-  const { data: ledgerRes, loading: ledgerLoading } = useFetch<{
+  const {
+    data: ledgerRes,
+    loading: ledgerLoading,
+    error: ledgerError,
+  } = useFetch<{
     success: boolean;
     data: TuitionLedgerResult & { month: string | null; periodLabel: string; csv: string };
   }>(ledgerUrl);
@@ -298,85 +302,91 @@ export default function FinanceReportsTab({ academicYearId }: FinanceReportsTabP
             <span>Đang tổng hợp báo cáo...</span>
           </div>
         ) : groupBy === 'ledger' ? (
-          <div className="space-y-3">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-stone-150 dark:divide-white/5 text-sm">
-                <thead>
-                  <tr className="text-left text-xs font-bold text-stone-500 uppercase tracking-wider">
-                    <th className="px-3 py-3">Ngày thu</th>
-                    <th className="px-3 py-3">Số biên nhận</th>
-                    <th className="px-3 py-3">Học sinh</th>
-                    <th className="px-3 py-3">Mã phiếu báo</th>
-                    <th className="px-3 py-3">Kênh thanh toán</th>
-                    <th className="px-3 py-3 text-right">Đã thu</th>
-                    <th className="px-3 py-3 text-right">Đã hoàn</th>
-                    <th className="px-3 py-3 text-right">Thực thu</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 dark:divide-white/5">
-                  {filteredLedgerRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-stone-400">
-                        Không có biên nhận nào cho kỳ đã chọn.
-                      </td>
+          ledgerError ? (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm font-semibold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+              Không thể tải sổ thu học phí: {ledgerError}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-stone-150 dark:divide-white/5 text-sm">
+                  <thead>
+                    <tr className="text-left text-xs font-bold text-stone-500 uppercase tracking-wider">
+                      <th className="px-3 py-3">Ngày thu</th>
+                      <th className="px-3 py-3">Số biên nhận</th>
+                      <th className="px-3 py-3">Học sinh</th>
+                      <th className="px-3 py-3">Mã phiếu báo</th>
+                      <th className="px-3 py-3">Kênh thanh toán</th>
+                      <th className="px-3 py-3 text-right">Đã thu</th>
+                      <th className="px-3 py-3 text-right">Đã hoàn</th>
+                      <th className="px-3 py-3 text-right">Thực thu</th>
                     </tr>
-                  ) : (
-                    filteredLedgerRows.map((row) => (
-                      <tr
-                        key={row.id}
-                        className="hover:bg-stone-50/50 dark:hover:bg-white/5 transition-colors"
-                      >
-                        <td className="px-3 py-3 text-xs text-stone-500 whitespace-nowrap">
-                          {row.paymentDate}
-                        </td>
-                        <td className="px-3 py-3 font-mono text-xs font-bold whitespace-nowrap">
-                          {row.receiptNumber}
-                        </td>
-                        <td className="px-3 py-3">
-                          <p className="font-bold text-stone-900 dark:text-stone-100">
-                            {row.studentName}
-                          </p>
-                          <p className="text-[11px] font-mono text-stone-500">
-                            {row.studentCode || '—'}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-xs font-mono text-stone-600 dark:text-stone-300">
-                          {row.invoiceNumbers || '—'}
-                        </td>
-                        <td className="px-3 py-3">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-                              row.channel === 'cash'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                                : row.channel === 'bank_transfer'
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                  : 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
-                            }`}
-                          >
-                            {row.channelLabel}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3 text-right font-semibold whitespace-nowrap">
-                          {row.grossAmount.toLocaleString('vi-VN')} đ
-                        </td>
-                        <td className="px-3 py-3 text-right text-xs font-semibold text-rose-600 whitespace-nowrap">
-                          {row.refundedAmount > 0
-                            ? `-${row.refundedAmount.toLocaleString('vi-VN')} đ`
-                            : '—'}
-                        </td>
-                        <td className="px-3 py-3 text-right font-black text-emerald-600 whitespace-nowrap">
-                          {row.netAmount.toLocaleString('vi-VN')} đ
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 dark:divide-white/5">
+                    {filteredLedgerRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-10 text-center text-stone-400">
+                          Không có biên nhận nào cho kỳ đã chọn.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      filteredLedgerRows.map((row) => (
+                        <tr
+                          key={row.id}
+                          className="hover:bg-stone-50/50 dark:hover:bg-white/5 transition-colors"
+                        >
+                          <td className="px-3 py-3 text-xs text-stone-500 whitespace-nowrap">
+                            {row.paymentDate}
+                          </td>
+                          <td className="px-3 py-3 font-mono text-xs font-bold whitespace-nowrap">
+                            {row.receiptNumber}
+                          </td>
+                          <td className="px-3 py-3">
+                            <p className="font-bold text-stone-900 dark:text-stone-100">
+                              {row.studentName}
+                            </p>
+                            <p className="text-[11px] font-mono text-stone-500">
+                              {row.studentCode || '—'}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-xs font-mono text-stone-600 dark:text-stone-300">
+                            {row.invoiceNumbers || '—'}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                row.channel === 'cash'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                                  : row.channel === 'bank_transfer'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                    : 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+                              }`}
+                            >
+                              {row.channelLabel}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                            {row.grossAmount.toLocaleString('vi-VN')} đ
+                          </td>
+                          <td className="px-3 py-3 text-right text-xs font-semibold text-rose-600 whitespace-nowrap">
+                            {row.refundedAmount > 0
+                              ? `-${row.refundedAmount.toLocaleString('vi-VN')} đ`
+                              : '—'}
+                          </td>
+                          <td className="px-3 py-3 text-right font-black text-emerald-600 whitespace-nowrap">
+                            {row.netAmount.toLocaleString('vi-VN')} đ
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <p className="border-t border-stone-100 pt-3 text-[11px] text-stone-500 dark:border-white/5 dark:text-stone-400">
+                Sổ thu nội bộ phục vụ đối soát kế toán và lập hóa đơn điện tử (HĐĐT) theo quy định.
+              </p>
             </div>
-            <p className="border-t border-stone-100 pt-3 text-[11px] text-stone-500 dark:border-white/5 dark:text-stone-400">
-              Sổ thu nội bộ phục vụ đối soát kế toán và lập hóa đơn điện tử (HĐĐT) theo quy định.
-            </p>
-          </div>
+          )
         ) : groupBy === 'class' ? (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-stone-150 dark:divide-white/5 text-sm">

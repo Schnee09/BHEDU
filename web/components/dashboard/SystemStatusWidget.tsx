@@ -83,6 +83,9 @@ export function SystemStatusWidget() {
   }, [loadHealthSnapshot]);
 
   // Derive service statuses
+  // Note: /api/health omits granular fields when caller lacks `system.settings`.
+  // When overall status is 'ok', treat non-detailed checks as online instead of falsely OFFLINE.
+  const overallHealthy = health?.status === 'ok';
   const services: ServiceItem[] = loading
     ? [
         { label: 'Database Engine', status: 'loading' },
@@ -93,27 +96,39 @@ export function SystemStatusWidget() {
     : [
         {
           label: 'Database Engine',
-          status:
-            health?.database?.status === 'healthy'
+          status: health?.database
+            ? health.database.status === 'healthy'
               ? 'online'
-              : health?.database?.status === 'degraded'
+              : health.database.status === 'degraded'
                 ? 'degraded'
-                : 'offline',
+                : 'offline'
+            : overallHealthy
+              ? 'online'
+              : 'offline',
           latency: health?.database?.latency_ms,
         },
         {
           label: 'Auth Service',
           // Auth is considered healthy if DB is healthy (shared Supabase instance)
-          status: health?.database?.connected === true ? 'online' : 'offline',
+          status: health?.database
+            ? health.database.connected === true
+              ? 'online'
+              : 'offline'
+            : overallHealthy
+              ? 'online'
+              : 'offline',
         },
         {
           label: 'External Network',
-          status:
-            health?.external?.status === 'healthy'
+          status: health?.external
+            ? health.external.status === 'healthy'
               ? 'online'
-              : health?.external?.status === 'degraded'
+              : health.external.status === 'degraded'
                 ? 'degraded'
-                : 'offline',
+                : 'offline'
+            : overallHealthy
+              ? 'online'
+              : 'offline',
           latency: health?.external?.latency_ms,
         },
         {

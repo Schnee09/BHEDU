@@ -64,7 +64,7 @@ describe('Header smoke', () => {
     // Brand title should be present (for admin it is 'Cổng Quản trị' / 'HỆ THỐNG')
     expect(screen.getByText(/Cổng Quản trị/i)).toBeInTheDocument();
     expect(screen.getByText(/HỆ THỐNG/i)).toBeInTheDocument();
-    expect(screen.getByText(/Tìm học sinh, lớp học, hóa đơn/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tìm học sinh, lớp học, phiếu báo/i)).toBeInTheDocument();
 
     // Quick actions button exists (toggled content loads on click normally) - ensure Search/Quick Actions present
     expect(screen.getAllByRole('button').length).toBeGreaterThan(0);

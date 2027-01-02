@@ -64,9 +64,9 @@ export default function ForgotPasswordPage() {
 
   return (
     <GuestGuard>
-      <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 bg-stone-100 dark:bg-[#0E0D0B] text-stone-900 dark:text-stone-100 selection:bg-amber-500/30">
+      <div className="w-full max-w-md flex flex-col items-center text-stone-900 dark:text-stone-100 selection:bg-amber-500/30">
         {/* Main Card */}
-        <div className="w-full max-w-md bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-3xl shadow-xl p-6 sm:p-8 space-y-6">
+        <div className="w-full bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-3xl shadow-xl p-6 sm:p-8 space-y-6">
           {/* Back link */}
           <Link
             href="/login"
@@ -130,13 +130,19 @@ export default function ForgotPasswordPage() {
           {/* Form */}
           <form onSubmit={handleReset} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+              <label
+                htmlFor="forgot-identifier"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
                 Email cá nhân, Mã học sinh (UID) hoặc SĐT
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="forgot-identifier"
+                  name="identifier"
                   type="text"
+                  autoComplete="username"
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
@@ -159,7 +165,7 @@ export default function ForgotPasswordPage() {
           {/* Footer */}
           <div className="pt-2 border-t border-stone-100 dark:border-stone-800/80 text-center">
             <p className="text-[10px] text-stone-400">
-              © {new Date().getFullYear()} Trung tâm Giáo dục BH. Hỗ trợ kỹ thuật 24/7.
+              © 2026 Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
             </p>
           </div>
         </div>

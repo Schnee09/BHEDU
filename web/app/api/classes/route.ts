@@ -31,18 +31,22 @@ export const GET = createGetHandler(
       params[key] = value;
     });
     const validatedQuery = classQuerySchema.parse(params);
+    const normalizedQuery = {
+      ...validatedQuery,
+      pageSize: validatedQuery.pageSize ?? validatedQuery.limit,
+    };
 
     const supabase = createServiceClient();
     const repository = new ClassRepository(supabase);
 
     if (['admin', 'super_admin', 'owner', 'staff'].includes(user.role)) {
-      const { data, ...pagination } = await repository.findAll(validatedQuery);
+      const { data, ...pagination } = await repository.findAll(normalizedQuery);
       logger.debug('[API/Classes] Center-wide fetch success', { count: data.length });
       return apiPaginated(data, pagination);
     }
 
     if (user.role === 'student') {
-      const { data, ...pagination } = await repository.findByStudent(user.id, validatedQuery);
+      const { data, ...pagination } = await repository.findByStudent(user.id, normalizedQuery);
       return apiPaginated(data, pagination);
     }
 
@@ -56,7 +60,7 @@ export const GET = createGetHandler(
     // Teaching, support, and custom operational roles granted classes.view
     // only receive classes explicitly assigned to their profile.
     const { data, ...pagination } = await repository.findAll({
-      ...validatedQuery,
+      ...normalizedQuery,
       teacher_id: user.id,
     });
     return apiPaginated(data, pagination);

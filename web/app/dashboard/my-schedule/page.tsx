@@ -5,6 +5,7 @@ import { useTranslation } from '@/contexts/I18nContext';
 import { useProfile } from '@/hooks/useProfile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { apiFetch } from '@/lib/api/client';
+import { getApprovedParentLinks } from '@/lib/parents/links';
 import { getStartOfWeek, isToday, getWeekDates, formatDateISO } from '@/lib/utils/date';
 import {
   Calendar,
@@ -100,16 +101,39 @@ export default function MySchedulePage() {
 function MyScheduleContent() {
   const { t } = useTranslation();
   const { loading: profileLoading } = useProfile();
-  const { isAdmin, isTeacher, isStudent } = usePermissions();
+  const { isAdmin, isTeacher, isStudent, isParent } = usePermissions();
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentWeek, setCurrentWeek] = useState(new Date());
   const [error, setError] = useState<string | null>(null);
+  const [childrenList, setChildrenList] = useState<Array<{ id: string; full_name: string }>>([]);
+  const [selectedChildId, setSelectedChildId] = useState<string>('');
 
-  const loadScheduleData = async (week: Date) => {
+  const loadScheduleData = async (week: Date, overrideChildId?: string) => {
     try {
       const weekStartStr = formatDateISO(getStartOfWeek(week));
-      const response = await apiFetch(`/api/timetable/my?week_start_date=${weekStartStr}`);
+      let studentIdParam = overrideChildId ?? selectedChildId;
+
+      if (isParent && !studentIdParam) {
+        const linksRes = await apiFetch('/api/parent/links');
+        const linksJson = await linksRes.json();
+        const approved = getApprovedParentLinks(linksJson).map((l) => ({
+          id: l.student_id,
+          full_name: l.student?.full_name || 'Học sinh',
+        }));
+        setChildrenList(approved);
+        studentIdParam = approved[0]?.id || '';
+        if (studentIdParam) {
+          setSelectedChildId(studentIdParam);
+        }
+      }
+
+      const params = new URLSearchParams({ week_start_date: weekStartStr });
+      if (isParent && studentIdParam) {
+        params.set('student_id', studentIdParam);
+      }
+
+      const response = await apiFetch(`/api/timetable/my?${params.toString()}`);
       const data = await response.json();
 
       if (!data.success) {
@@ -241,11 +265,13 @@ function MyScheduleContent() {
 
   const titleText = isAdmin
     ? t('timetable.my.title')
-    : isStudent
-      ? t('timetable.my.student')
-      : isTeacher
-        ? t('timetable.my.teaching')
-        : t('timetable.title');
+    : isParent
+      ? 'Lịch học của con'
+      : isStudent
+        ? t('timetable.my.student')
+        : isTeacher
+          ? t('timetable.my.teaching')
+          : t('timetable.title');
 
   return (
     <div className="min-h-screen bg-transparent py-8 px-4 sm:px-6 lg:px-8">
@@ -267,8 +293,35 @@ function MyScheduleContent() {
               {titleText}
             </h1>
             <p className="text-sm font-medium text-stone-500 dark:text-stone-400 mt-3 max-w-lg leading-relaxed">
-              {isStudent ? t('timetable.my.studentDesc') : t('timetable.my.description')}
+              {isParent
+                ? 'Theo dõi thời khóa biểu và ghi chú học tập hằng tuần của con.'
+                : isStudent
+                  ? t('timetable.my.studentDesc')
+                  : t('timetable.my.description')}
             </p>
+            {isParent && childrenList.length > 1 && (
+              <div className="flex flex-wrap gap-2 mt-4">
+                {childrenList.map((child) => (
+                  <button
+                    key={child.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedChildId(child.id);
+                      setLoading(true);
+                      void loadScheduleData(currentWeek, child.id);
+                    }}
+                    className={cn(
+                      'px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
+                      selectedChildId === child.id
+                        ? 'bg-amber-500 border-amber-500 text-stone-950'
+                        : 'bg-white/70 dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                    )}
+                  >
+                    {child.full_name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4 bg-stone-100/50 dark:bg-white/5 p-2 rounded-[32px] border border-stone-200/50 dark:border-white/5 backdrop-blur-sm relative z-10">
@@ -304,6 +357,8 @@ function MyScheduleContent() {
               </Button>
               <div className="flex items-center gap-2 border-l border-stone-200 dark:border-stone-800 pl-2 pr-1">
                 <button
+                  type="button"
+                  aria-label="Tuần trước"
                   onClick={handlePreviousWeek}
                   className="p-1.5 rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 transition-colors"
                 >
@@ -314,6 +369,8 @@ function MyScheduleContent() {
                   {currentWeek.getFullYear()}
                 </span>
                 <button
+                  type="button"
+                  aria-label="Tuần sau"
                   onClick={handleNextWeek}
                   className="p-1.5 rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 transition-colors"
                 >
@@ -343,7 +400,11 @@ function MyScheduleContent() {
             <EmptyState
               title={t('timetable.my.empty')}
               description={
-                isStudent ? t('timetable.my.emptyStudentDesc') : t('timetable.my.emptyDesc')
+                isParent
+                  ? 'Hiện chưa có lịch học nào trong tuần này.'
+                  : isStudent
+                    ? t('timetable.my.emptyStudentDesc')
+                    : t('timetable.my.emptyDesc')
               }
               icon={<Calendar className="w-12 h-12 text-stone-300 mb-6" />}
             />

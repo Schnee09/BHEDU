@@ -743,7 +743,6 @@ export const BASE_ROLE_PERMISSIONS: Record<UserRole, PermissionCode[]> = {
     'attendance.reports',
     'curriculum.manage',
     'timetable.edit',
-    'timetable.view_all',
     'tutoring.sessions.view',
     'tutoring.sessions.manage',
     'calendar.manage',

@@ -9,6 +9,15 @@ import { getCurrentDateOnly } from '@/lib/enrollments/effectiveDates';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Convert ISO date (YYYY-MM-DD) to BH-EDU timetable day_of_week convention:
+ * 0 = Monday .. 3 = Thursday .. 4 = Friday .. 6 = Sunday.
+ */
+export function isoDateToTimetableDayOfWeek(dateIso: string): number {
+  const jsDay = new Date(`${dateIso}T00:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
+  return (jsDay + 6) % 7;
+}
+
 export const GET = createGetHandler({ permission: 'attendance.view' }, async ({ user }) => {
   const todayIso = getCurrentDateOnly();
   const isManagement = ['super_admin', 'owner', 'admin', 'staff'].includes(user.role);
@@ -27,7 +36,7 @@ export const GET = createGetHandler({ permission: 'attendance.view' }, async ({ 
   }
 
   const supabase = createServiceClient();
-  const dayOfWeek = new Date(`${todayIso}T00:00:00Z`).getUTCDay();
+  const dayOfWeek = isoDateToTimetableDayOfWeek(todayIso);
 
   let classesQuery = supabase
     .from('classes')

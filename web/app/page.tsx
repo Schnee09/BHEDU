@@ -65,7 +65,7 @@ export default function LandingPage() {
               <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
                 Liên kết Nhanh
               </h2>
-              <p className="text-lg text-gray-600 dark:text-gray-400">
+              <p className="text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
                 Truy cập nhanh các tiện ích dành cho học sinh và giáo viên
               </p>
             </div>
@@ -123,8 +123,8 @@ export default function LandingPage() {
         <NoticeBoard />
 
         {/* Info/Contact Section */}
-        <section id="contact" className="w-full py-20 bg-gray-50 dark:bg-gray-950">
-          <div className="container px-4 md:px-6">
+        <section id="about" className="w-full py-20 bg-gray-50 dark:bg-gray-950 scroll-mt-24">
+          <div id="contact" className="container px-4 md:px-6 scroll-mt-24">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto">
               <div className="space-y-8">
                 <div>
@@ -212,7 +212,7 @@ export default function LandingPage() {
               <span className="font-bold text-gray-900 dark:text-white">BH-EDU</span>
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-              © 2026 Trung tâm Giáo dục Bùi Hoàng. All rights reserved.
+              © 2026 Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
             </p>
             <div className="flex items-center gap-6">
               <Link

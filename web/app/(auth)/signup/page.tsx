@@ -219,13 +219,13 @@ function SignupContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 bg-stone-100 dark:bg-[#0E0D0B] text-stone-900 dark:text-stone-100 selection:bg-amber-500/30">
+    <div className="w-full max-w-md flex flex-col items-center text-stone-900 dark:text-stone-100 selection:bg-amber-500/30">
       {/* Main Card */}
-      <div className="w-full max-w-md bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-3xl shadow-xl p-6 sm:p-8 space-y-6">
+      <div className="w-full bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-3xl shadow-xl p-5 sm:p-6 space-y-4">
         {/* Header & Logo */}
-        <div className="text-center space-y-3">
+        <div className="text-center space-y-2">
           <Link href="/" className="inline-block group">
-            <div className="relative inline-flex items-center justify-center w-20 h-20 sm:w-22 sm:h-22 rounded-3xl bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-500/15 dark:via-white/5 dark:to-transparent border border-amber-500/25 dark:border-amber-500/30 shadow-2xl shadow-amber-500/20 group-hover:shadow-amber-500/35 group-hover:scale-105 group-hover:border-amber-500/40 transition-all duration-300 p-2.5 backdrop-blur-md">
+            <div className="relative inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-500/15 dark:via-white/5 dark:to-transparent border border-amber-500/25 dark:border-amber-500/30 shadow-xl shadow-amber-500/20 group-hover:shadow-amber-500/35 group-hover:scale-105 group-hover:border-amber-500/40 transition-all duration-300 p-2 backdrop-blur-md">
               <Image
                 src="/logo.png"
                 alt="BH-EDU Logo"
@@ -316,12 +316,18 @@ function SignupContent() {
         {signupType === 'parent' && (
           <form onSubmit={handleParentRegister} className="space-y-3.5">
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+              <label
+                htmlFor="signup-full-name"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
                 Họ và tên Phụ huynh *
               </label>
               <div className="relative">
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="signup-full-name"
+                  name="full_name"
+                  autoComplete="name"
                   type="text"
                   required
                   value={fullName}
@@ -334,12 +340,18 @@ function SignupContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+                <label
+                  htmlFor="signup-phone"
+                  className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+                >
                   Số điện thoại *
                 </label>
                 <div className="relative">
                   <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                   <input
+                    id="signup-phone"
+                    name="phone"
+                    autoComplete="tel"
                     type="tel"
                     required
                     value={phone}
@@ -351,12 +363,18 @@ function SignupContent() {
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+                <label
+                  htmlFor="signup-email"
+                  className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+                >
                   Email cá nhân
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                   <input
+                    id="signup-email"
+                    name="email"
+                    autoComplete="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -368,12 +386,17 @@ function SignupContent() {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+              <label
+                htmlFor="signup-child-code"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
                 Mã học sinh của con (UID)
               </label>
               <div className="relative">
                 <GraduationCap className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="signup-child-code"
+                  name="child_student_code"
                   type="text"
                   value={childStudentCode}
                   onChange={(e) => setChildStudentCode(e.target.value.toUpperCase())}
@@ -385,12 +408,18 @@ function SignupContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+                <label
+                  htmlFor="signup-password"
+                  className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+                >
                   Mật khẩu *
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                   <input
+                    id="signup-password"
+                    name="password"
+                    autoComplete="new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
@@ -400,8 +429,9 @@ function SignupContent() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
                   >
                     {showPassword ? (
                       <EyeOff className="w-3.5 h-3.5" />
@@ -413,12 +443,18 @@ function SignupContent() {
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+                <label
+                  htmlFor="signup-confirm-password"
+                  className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+                >
                   Xác nhận MK *
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                   <input
+                    id="signup-confirm-password"
+                    name="confirm_password"
+                    autoComplete="new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={confirmPassword}
@@ -451,12 +487,17 @@ function SignupContent() {
         {signupType === 'student_activate' && (
           <form onSubmit={handleStudentActivate} className="space-y-3.5">
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+              <label
+                htmlFor="activate-student-code"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
                 Mã học sinh (UID) do trung tâm cấp *
               </label>
               <div className="relative">
                 <GraduationCap className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="activate-student-code"
+                  name="student_code"
                   type="text"
                   required
                   value={studentCode}
@@ -468,12 +509,18 @@ function SignupContent() {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+              <label
+                htmlFor="activate-initial-password"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
                 Mật khẩu ban đầu được cấp *
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="activate-initial-password"
+                  name="initial_password"
+                  autoComplete="current-password"
                   type="password"
                   required
                   value={initialPassword}
@@ -485,12 +532,18 @@ function SignupContent() {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+              <label
+                htmlFor="activate-new-password"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
                 Đặt mật khẩu cá nhân mới *
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                 <input
+                  id="activate-new-password"
+                  name="new_password"
+                  autoComplete="new-password"
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={newPassword}
@@ -500,8 +553,9 @@ function SignupContent() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
                 >
                   {showPassword ? (
                     <EyeOff className="w-3.5 h-3.5" />
@@ -536,8 +590,7 @@ function SignupContent() {
           </p>
 
           <p className="text-[10px] text-stone-400 dark:text-stone-500">
-            © {new Date().getFullYear()} Trung tâm Giáo dục BH. Bảo mật thông tin học sinh chuẩn
-            EdTech.
+            © 2026 Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
           </p>
         </div>
       </div>

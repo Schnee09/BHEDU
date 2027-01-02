@@ -257,100 +257,109 @@ export default function FinanceInvoicesTab({
               {invoices.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-6 py-12 text-center text-stone-400 font-medium">
-                    Không tìm thấy hóa đơn nào phù hợp.
+                    Không tìm thấy phiếu báo học phí nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                invoices.map((inv) => (
-                  <tr
-                    key={inv.id}
-                    className="hover:bg-stone-50/50 dark:hover:bg-white/5 transition-colors"
-                  >
-                    <td className="px-6 py-4 font-bold text-sm">{inv.invoice_number}</td>
-                    <td className="px-6 py-4 text-sm font-semibold">{inv.student?.full_name}</td>
-                    <td className="px-6 py-4 text-sm font-mono text-stone-500">
-                      {inv.student?.student_code || '—'}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-stone-500">
-                      {new Date(inv.issue_date).toLocaleDateString('vi-VN')}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-stone-500">
-                      {new Date(inv.due_date).toLocaleDateString('vi-VN')}
-                    </td>
-                    <td className="px-6 py-4 text-sm font-bold">
-                      ₫{inv.total_amount.toLocaleString('vi-VN')}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-green-600 font-semibold">
-                      ₫{inv.paid_amount.toLocaleString('vi-VN')}
-                    </td>
-                    <td className="px-6 py-4">
-                      <Badge
-                        color={
-                          inv.status === 'paid'
-                            ? 'green'
-                            : inv.status === 'cancelled'
-                              ? 'gray'
-                              : inv.status === 'overdue'
-                                ? 'red'
-                                : 'yellow'
-                        }
-                        className="rounded-full uppercase text-[9px] font-black px-2.5 py-1"
-                      >
-                        {inv.status === 'paid'
-                          ? 'Đã đóng'
-                          : inv.status === 'partial'
-                            ? 'Đã đóng một phần'
+                invoices.map((inv) => {
+                  const todayIso = new Date().toISOString().slice(0, 10);
+                  const isEffectivelyOverdue =
+                    inv.status === 'overdue' ||
+                    (!['paid', 'cancelled'].includes(inv.status) &&
+                      Number(inv.total_amount) - Number(inv.paid_amount) > 0 &&
+                      Boolean(inv.due_date) &&
+                      inv.due_date.slice(0, 10) < todayIso);
+                  return (
+                    <tr
+                      key={inv.id}
+                      className="hover:bg-stone-50/50 dark:hover:bg-white/5 transition-colors"
+                    >
+                      <td className="px-6 py-4 font-bold text-sm">{inv.invoice_number}</td>
+                      <td className="px-6 py-4 text-sm font-semibold">{inv.student?.full_name}</td>
+                      <td className="px-6 py-4 text-sm font-mono text-stone-500">
+                        {inv.student?.student_code || '—'}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-stone-500">
+                        {new Date(inv.issue_date).toLocaleDateString('vi-VN')}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-stone-500">
+                        {new Date(inv.due_date).toLocaleDateString('vi-VN')}
+                      </td>
+                      <td className="px-6 py-4 text-sm font-bold">
+                        ₫{inv.total_amount.toLocaleString('vi-VN')}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-green-600 font-semibold">
+                        ₫{inv.paid_amount.toLocaleString('vi-VN')}
+                      </td>
+                      <td className="px-6 py-4">
+                        <Badge
+                          color={
+                            inv.status === 'paid'
+                              ? 'green'
+                              : inv.status === 'cancelled'
+                                ? 'gray'
+                                : isEffectivelyOverdue
+                                  ? 'red'
+                                  : 'yellow'
+                          }
+                          className="rounded-full uppercase text-[9px] font-black px-2.5 py-1"
+                        >
+                          {inv.status === 'paid'
+                            ? 'Đã đóng'
                             : inv.status === 'cancelled'
                               ? 'Đã hủy'
-                              : inv.status === 'pending'
-                                ? 'Chờ thu'
-                                : 'Quá hạn'}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {!['paid', 'cancelled'].includes(inv.status) &&
-                          inv.total_amount - inv.paid_amount > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenQr(inv)}
-                              className="px-2.5 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                              title="Hiển thị mã VietQR chuyển khoản học phí"
-                            >
-                              Mã QR
-                            </button>
-                          )}
-                        <button
-                          type="button"
-                          onClick={() => onCopyZalo(inv)}
-                          className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                          title="Sao chép tin nhắn Zalo gửi phụ huynh"
-                        >
-                          Sao chép Zalo
-                        </button>
-                        {canManage && !['paid', 'cancelled'].includes(inv.status) && (
-                          <Button
-                            onClick={() => onOpenPayModal(inv)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs py-1.5 px-3 font-semibold"
+                              : isEffectivelyOverdue
+                                ? 'Quá hạn'
+                                : inv.status === 'partial'
+                                  ? 'Đã đóng một phần'
+                                  : 'Chờ thu'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {!['paid', 'cancelled'].includes(inv.status) &&
+                            inv.total_amount - inv.paid_amount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenQr(inv)}
+                                className="px-2.5 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                                title="Hiển thị mã VietQR chuyển khoản học phí"
+                              >
+                                Mã QR
+                              </button>
+                            )}
+                          <button
+                            type="button"
+                            onClick={() => onCopyZalo(inv)}
+                            className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                            title="Sao chép tin nhắn Zalo gửi phụ huynh"
                           >
-                            Ghi nhận đóng
-                          </Button>
-                        )}
-                        {canManage &&
-                          Number(inv.paid_amount) === 0 &&
-                          inv.status !== 'cancelled' && (
-                            <button
-                              type="button"
-                              onClick={() => onCancelInvoice(inv)}
-                              className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30"
+                            Sao chép Zalo
+                          </button>
+                          {canManage && !['paid', 'cancelled'].includes(inv.status) && (
+                            <Button
+                              onClick={() => onOpenPayModal(inv)}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs py-1.5 px-3 font-semibold"
                             >
-                              Hủy hóa đơn
-                            </button>
+                              Ghi nhận đóng
+                            </Button>
                           )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                          {canManage &&
+                            Number(inv.paid_amount) === 0 &&
+                            inv.status !== 'cancelled' && (
+                              <button
+                                type="button"
+                                onClick={() => onCancelInvoice(inv)}
+                                className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30"
+                              >
+                                Hủy phiếu báo
+                              </button>
+                            )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -360,7 +369,7 @@ export default function FinanceInvoicesTab({
         {pagination.totalPages > 1 && (
           <div className="flex items-center justify-between pt-6 border-t border-stone-100 dark:border-white/5 mt-4">
             <span className="text-xs text-stone-500">
-              Hiển thị hóa đơn thứ {pagination.page} của {pagination.totalPages} trang
+              Trang {pagination.page} / {pagination.totalPages} ({pagination.total} phiếu báo)
             </span>
             <div className="flex items-center gap-2">
               <Button

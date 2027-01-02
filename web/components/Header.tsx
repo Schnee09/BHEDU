@@ -66,7 +66,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
   const portalTitle = useMemo(() => {
     if (isAdmin) return { main: 'Cổng Quản trị', sub: 'HỆ THỐNG' };
     if (isOwner) return { main: 'Cổng quản lý', sub: 'CHỦ TRUNG TÂM' };
-    if (isStaff) return { main: 'Cổng nội bộ', sub: 'NHÂN SỰ' };
+    if (profile?.role === 'staff' || isStaff) return { main: 'Cổng Lễ tân', sub: 'VẬN HÀNH' };
     if (isTeacher) return { main: 'Cổng công cụ', sub: 'GIÁO VIÊN' };
     if (profile?.role === 'tutor') return { main: 'Cổng Gia sư', sub: 'HỌC KÈM' };
     if (isParent) return { main: 'Cổng kết nối', sub: 'PHỤ HUYNH' };
@@ -207,7 +207,7 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
             )}
           </button>
 
-          <Link href="/dashboard" className="flex items-center gap-2 sm:gap-3 group min-w-0">
+          <Link href="/dashboard" className="flex items-center gap-2 sm:gap-3 group shrink-0">
             <div className="relative w-8 h-8 rounded-lg bg-stone-100 dark:bg-[#1C1A16] border border-stone-200 dark:border-stone-800 p-0.5 flex items-center justify-center shrink-0 lg:hidden overflow-hidden shadow-xs group-hover:scale-105 transition-transform">
               <Image
                 src="/logo.png"
@@ -231,8 +231,8 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
         </div>
 
         {/* Central Search Bar - Desktop Only */}
-        <div className="hidden lg:flex flex-1 justify-center px-8">
-          <div className="relative group w-full max-w-[520px]">
+        <div className="hidden lg:flex flex-1 justify-center px-4 min-w-0">
+          <div className="relative group w-full max-w-[400px]">
             <button
               onClick={() => setOpenPanel('search')}
               className="flex items-center gap-3 px-4 h-11 w-full rounded-2xl transition-all duration-200 cursor-pointer relative
@@ -242,7 +242,9 @@ export default memo(function Header({ profile, onMenuToggle, isMenuOpen }: Heade
             >
               <MagnifyingGlassIcon className="w-4 h-4 shrink-0 text-stone-400 group-hover:scale-110 transition-transform duration-200" />
               <span className="text-xs font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap truncate">
-                Tìm học sinh, lớp học, hóa đơn...
+                {can('finance.view')
+                  ? 'Tìm học sinh, lớp học, phiếu báo...'
+                  : 'Tìm học sinh, lớp học...'}
               </span>
               <div className="ml-auto shrink-0 flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity duration-200">
                 <span className="text-[10px] bg-white dark:bg-[#12110E] border border-stone-200 dark:border-stone-800 px-2 py-0.5 rounded-lg shadow-xs font-black text-stone-500 dark:text-stone-300 flex items-center gap-0.5">

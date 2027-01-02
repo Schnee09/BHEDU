@@ -33,14 +33,14 @@ export default function PublicHeader({ showNavLinks = true }: PublicHeaderProps)
               priority
             />
           </div>
-          <div className="flex flex-col leading-none">
-            <span className="font-bold text-xl text-gray-900 dark:text-white tracking-tight">
+          <div className="flex flex-col leading-tight">
+            <span className="font-bold text-sm text-gray-900 dark:text-white tracking-tight">
               BÙI
             </span>
-            <span className="font-black text-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 bg-clip-text text-transparent tracking-tight">
+            <span className="font-black text-lg bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 bg-clip-text text-transparent tracking-tight -mt-0.5">
               HOÀNG
             </span>
-            <span className="text-[9px] text-amber-600/80 dark:text-amber-400/80 font-bold tracking-[0.25em] uppercase mt-1">
+            <span className="text-[8px] text-amber-600/80 dark:text-amber-400/80 font-bold tracking-[0.22em] uppercase mt-0.5">
               Education
             </span>
           </div>

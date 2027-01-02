@@ -201,11 +201,13 @@ describe('Unified Permission Checks (hasPermission)', () => {
     expect(hasPermission('staff', 'permissions.manage')).toBe(false);
   });
 
-  it('teacher should have class-scoped grades/attendance permissions but not users manage or finance', () => {
+  it('teacher should have class-scoped grades/attendance permissions but not users manage, finance, or center-wide timetable', () => {
     expect(hasPermission('teacher', 'grades.entry')).toBe(true);
     expect(hasPermission('teacher', 'attendance.mark')).toBe(true);
     expect(hasPermission('teacher', 'users.create')).toBe(false);
     expect(hasPermission('teacher', 'finance.view')).toBe(false);
+    expect(hasPermission('teacher', 'timetable.view_all')).toBe(false);
+    expect(hasPermission('staff', 'timetable.view_all')).toBe(true);
   });
 
   it('tutor should have tutoring session permissions but not teacher classroom powers', () => {

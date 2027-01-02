@@ -187,9 +187,9 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-3 sm:p-6 bg-stone-100 dark:bg-[#0E0D0B] text-stone-900 dark:text-stone-100 selection:bg-amber-500/30">
+    <div className="w-full max-w-md flex flex-col items-center text-stone-900 dark:text-stone-100 selection:bg-amber-500/30">
       {/* Return to Landing Page Button */}
-      <div className="w-full max-w-md mb-3 flex items-center justify-between px-1">
+      <div className="w-full mb-2.5 flex items-center justify-between px-1">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-amber-600 dark:text-stone-400 dark:hover:text-amber-400 transition-colors group"
@@ -204,11 +204,11 @@ function LoginContent() {
       </div>
 
       {/* Main Card */}
-      <div className="w-full max-w-md bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-2xl sm:rounded-3xl shadow-xl p-4 sm:p-8 space-y-4 sm:space-y-6">
+      <div className="w-full bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-2xl sm:rounded-3xl shadow-xl p-5 sm:p-6 space-y-4">
         {/* Header & Logo */}
-        <div className="text-center space-y-2 sm:space-y-3">
+        <div className="text-center space-y-2">
           <Link href="/" title="Về Trang giới thiệu" className="inline-block group">
-            <div className="relative inline-flex items-center justify-center w-14 h-14 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-500/15 dark:via-white/5 dark:to-transparent border border-amber-500/25 dark:border-amber-500/30 shadow-xl shadow-amber-500/20 group-hover:shadow-amber-500/35 group-hover:scale-105 group-hover:border-amber-500/40 transition-all duration-300 p-2 backdrop-blur-md">
+            <div className="relative inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-500/15 dark:via-white/5 dark:to-transparent border border-amber-500/25 dark:border-amber-500/30 shadow-xl shadow-amber-500/20 group-hover:shadow-amber-500/35 group-hover:scale-105 group-hover:border-amber-500/40 transition-all duration-300 p-2 backdrop-blur-md">
               <Image
                 src="/logo.png"
                 alt="BH-EDU Logo"
@@ -265,6 +265,7 @@ function LoginContent() {
               <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
               <input
                 id="login-identifier"
+                name="identifier"
                 type="text"
                 autoComplete="username"
                 required
@@ -300,6 +301,7 @@ function LoginContent() {
               <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
               <input
                 id="login-password"
+                name="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 required
