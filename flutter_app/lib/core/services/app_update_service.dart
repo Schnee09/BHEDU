@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const String kCurrentAppVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.5.8',
+  defaultValue: '1.5.9',
 );
 const String kGithubReleasesApiUrl =
     'https://api.github.com/repos/Schnee09/BHEDU/releases/latest';
