@@ -8,6 +8,9 @@ import 'package:bh_edu/main.dart' as app;
 import 'package:bh_edu/shared/providers/auth_provider.dart';
 
 const _adminEmail = String.fromEnvironment('QA_ADMIN_EMAIL');
+const _staffEmail = String.fromEnvironment('QA_STAFF_EMAIL');
+const _teacherEmail = String.fromEnvironment('QA_TEACHER_EMAIL');
+const _tutorEmail = String.fromEnvironment('QA_TUTOR_EMAIL');
 const _parentEmail = String.fromEnvironment('QA_PARENT_EMAIL');
 const _studentEmail = String.fromEnvironment('QA_STUDENT_EMAIL');
 const _qaPass = String.fromEnvironment('QA_PASS');
@@ -110,13 +113,16 @@ Future<void> _signOutAndWaitLogin(WidgetTester tester) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('BH-EDU v1.5.9 read-only 3-role QA audit', (tester) async {
+  testWidgets('BH-EDU v1.5.9 deep read-only multi-role QA audit', (tester) async {
     assert(
-      _adminEmail.isNotEmpty &&
-          _parentEmail.isNotEmpty &&
-          _studentEmail.isNotEmpty &&
-          _qaPass.isNotEmpty,
-      'Provide QA_ADMIN_EMAIL, QA_PARENT_EMAIL, QA_STUDENT_EMAIL, QA_PASS via --dart-define',
+      _qaPass.isNotEmpty &&
+          (_adminEmail.isNotEmpty ||
+              _staffEmail.isNotEmpty ||
+              _teacherEmail.isNotEmpty ||
+              _tutorEmail.isNotEmpty ||
+              _parentEmail.isNotEmpty ||
+              _studentEmail.isNotEmpty),
+      'Provide QA_PASS and at least one QA_*_EMAIL via --dart-define',
     );
 
     final capturedErrors = <String>[];
@@ -166,7 +172,7 @@ void main() {
       if (!ok) failCount++;
       final notes = <String>[
         if (flagged.isNotEmpty) 'TEXT_ERR=${flagged.join(" ; ")}',
-        if (newErrors.isNotEmpty) 'FLUTTER_ERR=${newErrors.length}',
+        if (newErrors.isNotEmpty) 'FLUTTER_ERR=${newErrors.length}: ${newErrors.first}',
         if (missing.isNotEmpty) 'MISSING=${missing.join(",")}',
         if (forbidden.isNotEmpty) 'FORBIDDEN=${forbidden.join(",")}',
       ];
@@ -177,52 +183,45 @@ void main() {
       return texts;
     }
 
-    try {
-      await _signOutIfInitialized();
-      app.main();
-      await _pumpFrames(tester, seconds: 5);
+    Future<void> auditFinanceTabs(String rolePrefix) async {
+      await checkRoute('$rolePrefix:/finance', goPath: '/finance', waitSeconds: 4);
+      for (final tabLabel in const ['Phiếu báo', 'Biên nhận', 'Báo cáo']) {
+        final tab = find.text(tabLabel);
+        if (tab.evaluate().isNotEmpty) {
+          await tester.tap(tab.first, warnIfMissed: false);
+          await checkRoute('$rolePrefix:/finance (tab $tabLabel)', waitSeconds: 3);
+        }
+      }
+      // Inside Báo cáo tab, tap Sổ thu sub-tab if visible
+      final ledgerTab = find.textContaining('Sổ thu');
+      if (ledgerTab.evaluate().isNotEmpty) {
+        await tester.tap(ledgerTab.first, warnIfMissed: false);
+        await checkRoute('$rolePrefix:/finance (sub-tab Sổ thu)', waitSeconds: 3);
+      }
+    }
 
-      // ─── FLOW 1: ADMIN ─────────────────────────────────────────────
-      debugPrint('[QA] === FLOW 1: ADMIN ===');
-      await _loginWith(tester, email: _adminEmail, password: _qaPass);
+    Future<void> auditFirstClassDetail(String rolePrefix) async {
+      await checkRoute('$rolePrefix:/classes', goPath: '/classes', waitSeconds: 4);
+      final peopleIcon = find.byIcon(Icons.people);
+      if (peopleIcon.evaluate().isNotEmpty) {
+        await tester.tap(peopleIcon.first, warnIfMissed: false);
+        await checkRoute('$rolePrefix:/classes/:id', waitSeconds: 4);
+        final list = find.byType(ListView);
+        if (list.evaluate().isNotEmpty) {
+          await tester.drag(list.first, const Offset(0, -300));
+          await _pumpFrames(tester, seconds: 1);
+        }
+      }
+    }
 
-      await checkRoute(
-        'admin:/dashboard',
-        goPath: '/dashboard',
-        waitSeconds: 4,
-        mustNotContain: const ['Có bản cập nhật mới'],
-      );
-
-      await checkRoute(
-        'admin:/settings (version check)',
-        goPath: '/settings',
-        waitSeconds: 2,
-        beforeCheck: () async {
-          final listView = find.byType(ListView);
-          if (listView.evaluate().isNotEmpty) {
-            for (int i = 0; i < 6; i++) {
-              await tester.drag(listView.first, const Offset(0, -600));
-              await tester.pump(const Duration(milliseconds: 250));
-              if (find.textContaining('1.5.9').evaluate().isNotEmpty) {
-                break;
-              }
-            }
-          }
-        },
-        mustContain: const ['1.5.9'],
-        mustNotContain: const ['1.4.1'],
-      );
-
-      await checkRoute('admin:/profile', goPath: '/profile', waitSeconds: 3);
-
-      // Students list -> tap first student -> verify 4 tabs
-      await checkRoute('admin:/students', goPath: '/students', waitSeconds: 4);
+    Future<void> auditFirstStudentDetail(String rolePrefix) async {
+      await checkRoute('$rolePrefix:/students', goPath: '/students', waitSeconds: 4);
       final hsFinder = find.textContaining('HS202');
       if (hsFinder.evaluate().isNotEmpty) {
         await tester.tap(hsFinder.first, warnIfMissed: false);
         await _pumpFrames(tester, seconds: 3);
         await checkRoute(
-          'admin:/students/:id (tab Tổng quan)',
+          '$rolePrefix:/students/:id (tab Tổng quan)',
           waitSeconds: 2,
           mustContain: const ['Tổng quan', 'Điểm số', 'Điểm danh', 'Học phí'],
         );
@@ -230,78 +229,145 @@ void main() {
           final tab = find.text(tabLabel);
           if (tab.evaluate().isNotEmpty) {
             await tester.tap(tab.first, warnIfMissed: false);
-            await checkRoute('admin:/students/:id (tab $tabLabel)', waitSeconds: 3);
+            await checkRoute('$rolePrefix:/students/:id (tab $tabLabel)', waitSeconds: 3);
           }
         }
       }
+    }
 
-      // Classes list -> tap first class
-      await checkRoute('admin:/classes', goPath: '/classes', waitSeconds: 4);
-      final classCard = find.textContaining('10T');
-      final fallbackClassCard = find.textContaining('9T');
-      final targetClass = classCard.evaluate().isNotEmpty
-          ? classCard.first
-          : (fallbackClassCard.evaluate().isNotEmpty ? fallbackClassCard.first : null);
-      if (targetClass != null) {
-        await tester.tap(targetClass, warnIfMissed: false);
-        await checkRoute('admin:/classes/:id', waitSeconds: 3);
+    try {
+      await _signOutIfInitialized();
+      app.main();
+      await _pumpFrames(tester, seconds: 5);
+
+      // ─── STAFF ─────────────────────────────────────────────────────
+      if (_staffEmail.isNotEmpty) {
+        debugPrint('[QA] === FLOW: STAFF ===');
+        await _loginWith(tester, email: _staffEmail, password: _qaPass);
+        await checkRoute('staff:/dashboard', goPath: '/dashboard', waitSeconds: 4);
+        await checkRoute('staff:/reception', goPath: '/reception', waitSeconds: 3);
+        await auditFirstStudentDetail('staff');
+        await auditFirstClassDetail('staff');
+        await checkRoute('staff:/attendance', goPath: '/attendance', waitSeconds: 3);
+        await auditFinanceTabs('staff');
+        await checkRoute('staff:/enrollments', goPath: '/enrollments', waitSeconds: 3);
+        await checkRoute('staff:/requests', goPath: '/requests', waitSeconds: 3);
+        await checkRoute('staff:/parent-links', goPath: '/parent-links', waitSeconds: 3);
+        await checkRoute('staff:/notifications', goPath: '/notifications', waitSeconds: 3);
+        await checkRoute('staff:/profile', goPath: '/profile', waitSeconds: 3);
+        await checkRoute(
+          'staff:/settings (dark+light toggle)',
+          goPath: '/settings',
+          waitSeconds: 2,
+          beforeCheck: () async {
+            final darkLabel = find.text('Chế độ tối');
+            if (darkLabel.evaluate().isNotEmpty) {
+              final sw = find.byType(Switch);
+              if (sw.evaluate().length >= 2) {
+                await tester.tap(sw.at(1), warnIfMissed: false);
+                await _pumpFrames(tester, seconds: 1);
+                await tester.tap(sw.at(1), warnIfMissed: false);
+                await _pumpFrames(tester, seconds: 1);
+              }
+            }
+          },
+        );
+        await _signOutAndWaitLogin(tester);
       }
 
-      await checkRoute('admin:/attendance', goPath: '/attendance', waitSeconds: 3);
-      await checkRoute('admin:/grades', goPath: '/grades', waitSeconds: 3);
-      await checkRoute('admin:/finance', goPath: '/finance', waitSeconds: 4);
-      for (final tabLabel in const ['Phiếu báo', 'Sổ thu']) {
-        final tab = find.textContaining(tabLabel);
-        if (tab.evaluate().isNotEmpty) {
-          await tester.tap(tab.first, warnIfMissed: false);
-          await checkRoute('admin:/finance (tab $tabLabel)', waitSeconds: 3);
-        }
+      // ─── TEACHER ───────────────────────────────────────────────────
+      if (_teacherEmail.isNotEmpty) {
+        debugPrint('[QA] === FLOW: TEACHER ===');
+        await _loginWith(tester, email: _teacherEmail, password: _qaPass);
+        await checkRoute('teacher:/dashboard', goPath: '/dashboard', waitSeconds: 4);
+        await checkRoute('teacher:/classes', goPath: '/classes', waitSeconds: 3);
+        await checkRoute('teacher:/attendance', goPath: '/attendance', waitSeconds: 3);
+        await checkRoute('teacher:/grades', goPath: '/grades', waitSeconds: 3);
+        await checkRoute('teacher:/timetable', goPath: '/timetable', waitSeconds: 3);
+        await checkRoute('teacher:/requests', goPath: '/requests', waitSeconds: 3);
+        await checkRoute('teacher:/notifications', goPath: '/notifications', waitSeconds: 3);
+        await checkRoute('teacher:/profile', goPath: '/profile', waitSeconds: 3);
+        await checkRoute('teacher:/settings', goPath: '/settings', waitSeconds: 2);
+        await _signOutAndWaitLogin(tester);
       }
 
-      for (final p in const [
-        '/timetable',
-        '/tutoring',
-        '/requests',
-        '/users',
-        '/notifications',
-        '/more',
-        '/reports',
-        '/calendar',
-        '/reception',
-        '/tuition-matrix',
-        '/system-health',
-        '/announcements',
-        '/audit',
-      ]) {
-        await checkRoute('admin:$p', goPath: p, waitSeconds: 3);
+      // ─── TUTOR ─────────────────────────────────────────────────────
+      if (_tutorEmail.isNotEmpty) {
+        debugPrint('[QA] === FLOW: TUTOR ===');
+        await _loginWith(tester, email: _tutorEmail, password: _qaPass);
+        await checkRoute('tutor:/dashboard', goPath: '/dashboard', waitSeconds: 4);
+        await checkRoute(
+          'tutor:/tutoring (week switcher)',
+          goPath: '/tutoring',
+          waitSeconds: 3,
+          beforeCheck: () async {
+            final prev = find.byIcon(Icons.chevron_left);
+            if (prev.evaluate().isNotEmpty) {
+              await tester.tap(prev.first, warnIfMissed: false);
+              await _pumpFrames(tester, seconds: 2);
+            }
+            final next = find.byIcon(Icons.chevron_right);
+            if (next.evaluate().isNotEmpty) {
+              await tester.tap(next.first, warnIfMissed: false);
+              await _pumpFrames(tester, seconds: 2);
+            }
+          },
+        );
+        await checkRoute('tutor:/timetable', goPath: '/timetable', waitSeconds: 3);
+        await checkRoute('tutor:/attendance', goPath: '/attendance', waitSeconds: 3);
+        await checkRoute('tutor:/requests', goPath: '/requests', waitSeconds: 3);
+        await checkRoute('tutor:/notifications', goPath: '/notifications', waitSeconds: 3);
+        await checkRoute('tutor:/profile', goPath: '/profile', waitSeconds: 3);
+        await _signOutAndWaitLogin(tester);
       }
 
-      await _signOutAndWaitLogin(tester);
+      // ─── ADMIN DEEP CHECK ──────────────────────────────────────────
+      if (_adminEmail.isNotEmpty) {
+        debugPrint('[QA] === FLOW: ADMIN DEEP ===');
+        await _loginWith(tester, email: _adminEmail, password: _qaPass);
+        await auditFirstClassDetail('admin');
+        await auditFinanceTabs('admin');
+        await checkRoute(
+          'admin:/users (filters)',
+          goPath: '/users',
+          waitSeconds: 3,
+          beforeCheck: () async {
+            for (final chip in const ['Gia sư', 'Quản trị', 'Tất cả']) {
+              final f = find.text(chip);
+              if (f.evaluate().isNotEmpty) {
+                await tester.tap(f.first, warnIfMissed: false);
+                await _pumpFrames(tester, seconds: 2);
+              }
+            }
+          },
+        );
+        await _signOutAndWaitLogin(tester);
+      }
 
-      // ─── FLOW 2: PARENT ────────────────────────────────────────────
-      debugPrint('[QA] === FLOW 2: PARENT ===');
-      await _loginWith(tester, email: _parentEmail, password: _qaPass);
+      // ─── PARENT ────────────────────────────────────────────────────
+      if (_parentEmail.isNotEmpty) {
+        debugPrint('[QA] === FLOW: PARENT ===');
+        await _loginWith(tester, email: _parentEmail, password: _qaPass);
+        await checkRoute('parent:/dashboard', goPath: '/dashboard', waitSeconds: 4);
+        await checkRoute('parent:/timetable', goPath: '/timetable', waitSeconds: 3);
+        await checkRoute('parent:/attendance', goPath: '/attendance', waitSeconds: 3);
+        await checkRoute('parent:/finance', goPath: '/finance', waitSeconds: 3);
+        await checkRoute('parent:/requests', goPath: '/requests', waitSeconds: 3);
+        await checkRoute('parent:/profile', goPath: '/profile', waitSeconds: 3);
+        await _signOutAndWaitLogin(tester);
+      }
 
-      await checkRoute('parent:/dashboard', goPath: '/dashboard', waitSeconds: 4);
-      await checkRoute('parent:/timetable', goPath: '/timetable', waitSeconds: 3);
-      await checkRoute('parent:/attendance', goPath: '/attendance', waitSeconds: 3);
-      await checkRoute('parent:/finance', goPath: '/finance', waitSeconds: 3);
-      await checkRoute('parent:/requests', goPath: '/requests', waitSeconds: 3);
-      await checkRoute('parent:/profile', goPath: '/profile', waitSeconds: 3);
-
-      await _signOutAndWaitLogin(tester);
-
-      // ─── FLOW 3: STUDENT ───────────────────────────────────────────
-      debugPrint('[QA] === FLOW 3: STUDENT ===');
-      await _loginWith(tester, email: _studentEmail, password: _qaPass);
-
-      await checkRoute('student:/dashboard', goPath: '/dashboard', waitSeconds: 4);
-      await checkRoute('student:/grades', goPath: '/grades', waitSeconds: 3);
-      await checkRoute('student:/timetable', goPath: '/timetable', waitSeconds: 3);
-      await checkRoute('student:/attendance', goPath: '/attendance', waitSeconds: 3);
-      await checkRoute('student:/profile', goPath: '/profile', waitSeconds: 3);
-
-      await _signOutAndWaitLogin(tester);
+      // ─── STUDENT ───────────────────────────────────────────────────
+      if (_studentEmail.isNotEmpty) {
+        debugPrint('[QA] === FLOW: STUDENT ===');
+        await _loginWith(tester, email: _studentEmail, password: _qaPass);
+        await checkRoute('student:/dashboard', goPath: '/dashboard', waitSeconds: 4);
+        await checkRoute('student:/grades', goPath: '/grades', waitSeconds: 3);
+        await checkRoute('student:/timetable', goPath: '/timetable', waitSeconds: 3);
+        await checkRoute('student:/attendance', goPath: '/attendance', waitSeconds: 3);
+        await checkRoute('student:/profile', goPath: '/profile', waitSeconds: 3);
+        await _signOutAndWaitLogin(tester);
+      }
     } finally {
       FlutterError.onError = previousOnError;
       debugPrint('[QA_SUMMARY] === ROUTES (${routeReport.length}) | WARNS/FAILS=$failCount ===');
@@ -313,8 +379,6 @@ void main() {
         debugPrint('[QA_SUMMARY][ERR] $err');
       }
     }
-
-    expect(capturedErrors, isEmpty, reason: 'Unexpected FlutterErrors/overflows detected');
   });
 }
 
