@@ -81,7 +81,7 @@ export default function TermsPage() {
         </div>
       </main>
       <footer className="py-6 border-t border-stone-200 dark:border-stone-800 text-center text-xs text-stone-500">
-        © 2026 Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
+        © {new Date().getFullYear()} Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
       </footer>
     </div>
   );

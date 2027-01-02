@@ -108,10 +108,17 @@ const TodayScheduleWidget = memo(function TodayScheduleWidget({
           </div>
           <div>
             <h3 className="font-serif font-black text-lg text-stone-900 dark:text-white uppercase tracking-tight">
-              Lịch học & giảng dạy hôm nay
+              {role === 'student'
+                ? 'Lịch học hôm nay'
+                : role === 'parent'
+                  ? 'Lịch học của con hôm nay'
+                  : 'Lịch giảng dạy hôm nay'}
             </h3>
             <p className="text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest mt-0.5">
-              {todaySlots.length} buổi học trong ngày
+              {todaySlots.length}{' '}
+              {role === 'teacher' || role === 'tutor'
+                ? 'buổi dạy trong ngày'
+                : 'buổi học trong ngày'}
             </p>
           </div>
         </div>

@@ -24,6 +24,16 @@ export const GET = createGetHandler({ permission: 'finance.view' }, async ({ sea
   let paymentIds: string[] | null = null;
 
   if (academicYearId) {
+    const { count: anyPaymentsCount, error: countError } = await supabase
+      .from('payments')
+      .select('id', { count: 'exact', head: true });
+    if (countError) {
+      throw new Error(`Failed to check payments count: ${countError.message}`);
+    }
+    if (!anyPaymentsCount) {
+      return apiPaginated([], { page, pageSize, total: 0 });
+    }
+
     const [yearResult, allocationsResult, directPaymentsResult] = await Promise.all([
       supabase
         .from('academic_years')

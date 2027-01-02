@@ -69,11 +69,13 @@ export function UserMenu({
             ? 'Giáo viên'
             : profile?.role === 'tutor'
               ? 'Gia sư'
-              : profile?.role === 'parent'
-                ? 'Phụ huynh'
-                : profile?.role === 'student'
-                  ? 'Học sinh'
-                  : 'Người dùng';
+              : profile?.role === 'staff'
+                ? 'Lễ tân'
+                : profile?.role === 'parent'
+                  ? 'Phụ huynh'
+                  : profile?.role === 'student'
+                    ? 'Học sinh'
+                    : 'Người dùng';
 
   return (
     <div className="relative font-['Be_Vietnam_Pro']">

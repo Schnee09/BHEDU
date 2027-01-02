@@ -9,6 +9,7 @@ interface FinanceInvoicesTabProps {
   classes: ClassOption[];
   invoices: Invoice[];
   pagination: PaginationMeta;
+  loading?: boolean;
   invoicePage: number;
   invoiceSearch: string;
   selectedClass: string;
@@ -33,6 +34,7 @@ export default function FinanceInvoicesTab({
   classes,
   invoices,
   pagination,
+  loading = false,
   invoicePage,
   invoiceSearch,
   selectedClass,
@@ -58,6 +60,8 @@ export default function FinanceInvoicesTab({
       <Card className="glass-crystal rounded-3xl p-6 flex flex-wrap items-center gap-4">
         <div className="flex-1 min-w-[200px]">
           <input
+            id="finance-invoice-search"
+            name="invoice_search"
             type="text"
             placeholder="Tìm kiếm theo Tên học sinh hoặc Mã số..."
             value={invoiceSearch}
@@ -67,6 +71,8 @@ export default function FinanceInvoicesTab({
         </div>
 
         <select
+          id="finance-invoice-class"
+          name="invoice_class"
           aria-label="Lọc theo lớp học"
           value={selectedClass}
           onChange={(e) => onClassChange(e.target.value)}
@@ -81,7 +87,9 @@ export default function FinanceInvoicesTab({
         </select>
 
         <select
-          aria-label="Lọc theo trạng thái hóa đơn"
+          id="finance-invoice-status"
+          name="invoice_status"
+          aria-label="Lọc theo trạng thái phiếu báo"
           value={selectedStatus}
           onChange={(e) => onStatusChange(e.target.value)}
           className="px-4 py-2.5 bg-stone-50 dark:bg-stone-900/50 border border-stone-200 dark:border-white/10 rounded-xl text-sm font-semibold focus:outline-none"
@@ -91,9 +99,12 @@ export default function FinanceInvoicesTab({
           <option value="partial">Thanh toán một phần</option>
           <option value="paid">Đã thanh toán</option>
           <option value="overdue">Quá hạn</option>
+          <option value="cancelled">Đã hủy</option>
         </select>
 
         <input
+          id="finance-invoice-month"
+          name="invoice_month"
           aria-label="Lọc theo tháng"
           type="month"
           value={selectedMonth}
@@ -128,9 +139,13 @@ export default function FinanceInvoicesTab({
       {/* Invoices List (Mobile cards + Desktop table) */}
       <Card className="glass-crystal rounded-3xl p-4 sm:p-6 overflow-hidden">
         <div className="md:hidden space-y-3">
-          {invoices.length === 0 ? (
+          {loading && invoices.length === 0 ? (
+            <p className="py-10 text-center text-sm text-stone-500 font-medium animate-pulse">
+              Đang tải danh sách phiếu báo học phí...
+            </p>
+          ) : invoices.length === 0 ? (
             <p className="py-10 text-center text-sm text-stone-400 font-medium">
-              Không tìm thấy hóa đơn nào phù hợp.
+              Không tìm thấy phiếu báo học phí nào phù hợp.
             </p>
           ) : (
             invoices.map((inv) => {
@@ -242,21 +257,28 @@ export default function FinanceInvoicesTab({
           <table className="min-w-full divide-y divide-stone-150 dark:divide-white/5">
             <thead>
               <tr className="text-left text-xs font-bold text-stone-500 uppercase tracking-wider">
-                <th className="px-6 py-4">Mã hóa đơn</th>
-                <th className="px-6 py-4">Học sinh</th>
-                <th className="px-6 py-4">Mã số</th>
-                <th className="px-6 py-4">Ngày phát hành</th>
-                <th className="px-6 py-4">Hạn đóng</th>
-                <th className="px-6 py-4">Tổng tiền</th>
-                <th className="px-6 py-4">Đã đóng</th>
-                <th className="px-6 py-4">Trạng thái</th>
-                <th className="px-6 py-4 text-right">Thao tác</th>
+                <th className="px-3.5 py-3.5 whitespace-nowrap">Mã phiếu báo</th>
+                <th className="px-3.5 py-3.5 whitespace-nowrap">Học sinh</th>
+                <th className="px-3.5 py-3.5 whitespace-nowrap">Hạn đóng</th>
+                <th className="px-3.5 py-3.5 text-right whitespace-nowrap">Tổng tiền</th>
+                <th className="px-3.5 py-3.5 text-right whitespace-nowrap">Đã đóng</th>
+                <th className="px-3.5 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
+                <th className="px-3.5 py-3.5 text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 dark:divide-white/5">
-              {invoices.length === 0 ? (
+              {loading && invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-stone-400 font-medium">
+                  <td
+                    colSpan={7}
+                    className="px-6 py-12 text-center text-stone-500 font-medium animate-pulse"
+                  >
+                    Đang tải danh sách phiếu báo học phí...
+                  </td>
+                </tr>
+              ) : invoices.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-12 text-center text-stone-400 font-medium">
                     Không tìm thấy phiếu báo học phí nào phù hợp.
                   </td>
                 </tr>
@@ -274,24 +296,32 @@ export default function FinanceInvoicesTab({
                       key={inv.id}
                       className="hover:bg-stone-50/50 dark:hover:bg-white/5 transition-colors"
                     >
-                      <td className="px-6 py-4 font-bold text-sm">{inv.invoice_number}</td>
-                      <td className="px-6 py-4 text-sm font-semibold">{inv.student?.full_name}</td>
-                      <td className="px-6 py-4 text-sm font-mono text-stone-500">
-                        {inv.student?.student_code || '—'}
+                      <td className="px-3.5 py-3.5 font-mono font-bold text-xs whitespace-nowrap">
+                        {inv.invoice_number}
                       </td>
-                      <td className="px-6 py-4 text-sm text-stone-500">
-                        {new Date(inv.issue_date).toLocaleDateString('vi-VN')}
+                      <td className="px-3.5 py-3.5">
+                        <p className="text-sm font-semibold text-stone-900 dark:text-stone-100 leading-snug">
+                          {inv.student?.full_name}
+                        </p>
+                        <p className="text-[11px] font-mono text-stone-500">
+                          {inv.student?.student_code || '—'}
+                        </p>
                       </td>
-                      <td className="px-6 py-4 text-sm text-stone-500">
-                        {new Date(inv.due_date).toLocaleDateString('vi-VN')}
+                      <td className="px-3.5 py-3.5 whitespace-nowrap">
+                        <p className="text-sm text-stone-700 dark:text-stone-300 leading-snug">
+                          {new Date(inv.due_date).toLocaleDateString('vi-VN')}
+                        </p>
+                        <p className="text-[11px] text-stone-400">
+                          PH: {new Date(inv.issue_date).toLocaleDateString('vi-VN')}
+                        </p>
                       </td>
-                      <td className="px-6 py-4 text-sm font-bold">
+                      <td className="px-3.5 py-3.5 text-right text-sm font-bold whitespace-nowrap tabular-nums">
                         ₫{inv.total_amount.toLocaleString('vi-VN')}
                       </td>
-                      <td className="px-6 py-4 text-sm text-green-600 font-semibold">
+                      <td className="px-3.5 py-3.5 text-right text-sm text-green-600 font-semibold whitespace-nowrap tabular-nums">
                         ₫{inv.paid_amount.toLocaleString('vi-VN')}
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3.5 py-3.5 text-center whitespace-nowrap">
                         <Badge
                           color={
                             inv.status === 'paid'
@@ -302,7 +332,7 @@ export default function FinanceInvoicesTab({
                                   ? 'red'
                                   : 'yellow'
                           }
-                          className="rounded-full uppercase text-[9px] font-black px-2.5 py-1"
+                          className="rounded-full uppercase text-[9px] font-black px-2.5 py-1 whitespace-nowrap"
                         >
                           {inv.status === 'paid'
                             ? 'Đã đóng'
@@ -311,37 +341,41 @@ export default function FinanceInvoicesTab({
                               : isEffectivelyOverdue
                                 ? 'Quá hạn'
                                 : inv.status === 'partial'
-                                  ? 'Đã đóng một phần'
+                                  ? 'Một phần'
                                   : 'Chờ thu'}
                         </Badge>
                       </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5 flex-nowrap">
                           {!['paid', 'cancelled'].includes(inv.status) &&
                             inv.total_amount - inv.paid_amount > 0 && (
                               <button
                                 type="button"
                                 onClick={() => onOpenQr(inv)}
-                                className="px-2.5 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                                className="px-2 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                                 title="Hiển thị mã VietQR chuyển khoản học phí"
+                                aria-label="Mã QR"
                               >
-                                Mã QR
+                                QR
                               </button>
                             )}
                           <button
                             type="button"
                             onClick={() => onCopyZalo(inv)}
-                            className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                            className="px-2 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                             title="Sao chép tin nhắn Zalo gửi phụ huynh"
+                            aria-label="Sao chép Zalo"
                           >
-                            Sao chép Zalo
+                            Zalo
                           </button>
                           {canManage && !['paid', 'cancelled'].includes(inv.status) && (
                             <Button
                               onClick={() => onOpenPayModal(inv)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs py-1.5 px-3 font-semibold"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs py-1.5 px-2.5 font-semibold whitespace-nowrap"
+                              title="Ghi nhận thanh toán học phí"
+                              aria-label="Ghi nhận đóng"
                             >
-                              Ghi nhận đóng
+                              Thu tiền
                             </Button>
                           )}
                           {canManage &&
@@ -350,9 +384,11 @@ export default function FinanceInvoicesTab({
                               <button
                                 type="button"
                                 onClick={() => onCancelInvoice(inv)}
-                                className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30"
+                                className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30 whitespace-nowrap cursor-pointer"
+                                title="Hủy phiếu báo học phí"
+                                aria-label="Hủy phiếu báo"
                               >
-                                Hủy phiếu báo
+                                Hủy
                               </button>
                             )}
                         </div>

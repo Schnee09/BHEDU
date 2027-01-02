@@ -204,7 +204,7 @@ function LoginContent() {
       </div>
 
       {/* Main Card */}
-      <div className="w-full bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-2xl sm:rounded-3xl shadow-xl p-5 sm:p-6 space-y-4">
+      <div className="w-full bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-2xl sm:rounded-3xl shadow-xl p-4 sm:p-5 space-y-3">
         {/* Header & Logo */}
         <div className="text-center space-y-2">
           <Link href="/" title="Về Trang giới thiệu" className="inline-block group">
@@ -253,7 +253,7 @@ function LoginContent() {
         )}
 
         {/* Standard Multi-Identifier Login Form */}
-        <form onSubmit={handleStandardSignIn} className="space-y-4">
+        <form onSubmit={handleStandardSignIn} className="space-y-3">
           <div className="space-y-1.5">
             <label
               htmlFor="login-identifier"

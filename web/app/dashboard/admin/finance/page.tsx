@@ -111,12 +111,12 @@ function FinanceDashboardContent() {
     '/api/admin/academic-years'
   );
   const { data: classesRes } = useFetch<{ success: boolean; data: ClassOption[] }>(
-    '/api/classes?limit=100'
+    activeTab === 'invoices' || showBulkGenModal ? '/api/classes?limit=100' : ''
   );
   const { data: paymentMethodsRes } = useFetch<{
     success: boolean;
     data: PaymentMethodOption[];
-  }>('/api/admin/finance/payment-methods');
+  }>(showPayModal || showReceivePayment ? '/api/admin/finance/payment-methods' : '');
   const { data: settingsRes, refetch: refetchSettings } = useFetch<{
     success?: boolean;
     settings?: Record<string, string>;
@@ -154,7 +154,11 @@ function FinanceDashboardContent() {
   );
 
   // Fetch overview stats
-  const { data: overviewRes, refetch: refetchOverview } = useFetch<OverviewStats>(
+  const {
+    data: overviewRes,
+    loading: overviewLoading,
+    refetch: refetchOverview,
+  } = useFetch<OverviewStats>(
     selectedYear ? `/api/admin/finance/overview?academic_year_id=${selectedYear}` : ''
   );
   const stats = overviewRes || {
@@ -179,21 +183,33 @@ function FinanceDashboardContent() {
     ...(selectedMonth && { month: `${selectedMonth}-01` }),
   }).toString();
 
-  const { data: invoicesRes, refetch: refetchInvoices } = useFetch<{
+  const {
+    data: invoicesRes,
+    loading: invoicesLoading,
+    refetch: refetchInvoices,
+  } = useFetch<{
     success: boolean;
     data: Invoice[];
     pagination: PaginationMeta;
-  }>(selectedYear ? `/api/admin/finance/invoices?${invoiceQuery}` : '');
+  }>(
+    selectedYear && (activeTab === 'invoices' || showBatchPrint)
+      ? `/api/admin/finance/invoices?${invoiceQuery}`
+      : ''
+  );
 
   const invoices = invoicesRes?.data || [];
   const pagination = invoicesRes?.pagination || { total: 0, page: 1, pageSize: 15, totalPages: 1 };
 
-  const { data: paymentsRes, refetch: refetchPayments } = useFetch<{
+  const {
+    data: paymentsRes,
+    loading: paymentsLoading,
+    refetch: refetchPayments,
+  } = useFetch<{
     success: boolean;
     data: PaymentRecord[];
     pagination: PaginationMeta;
   }>(
-    selectedYear
+    selectedYear && activeTab === 'payments'
       ? `/api/admin/finance/payments?academic_year_id=${selectedYear}&page=${paymentPage}&limit=20`
       : ''
   );
@@ -425,7 +441,7 @@ function FinanceDashboardContent() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-stone-500 max-w-3xl">
-            Trung tâm Giáo dục Bùi Hoàng: Quản lý học phí học sinh, phát hành hóa đơn hằng tháng,
+            Trung tâm Giáo dục Bùi Hoàng: Quản lý học phí học sinh, phát hành phiếu báo hằng tháng,
             đối soát sao kê và báo cáo công nợ.
           </p>
         </div>
@@ -469,7 +485,7 @@ function FinanceDashboardContent() {
                 className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 min-h-[42px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Icons.Add className="w-4 h-4 shrink-0" />
-                Tạo hóa đơn tháng
+                Tạo phiếu báo tháng
               </Button>
 
               <a href="/dashboard/admin/finance/tuition-matrix" className="w-full sm:w-auto">
@@ -586,6 +602,7 @@ function FinanceDashboardContent() {
         <FinanceOverviewTab
           academicYearId={selectedYear}
           stats={stats}
+          loading={overviewLoading || !overviewRes}
           mounted={mounted}
           onOpenReconciliation={() => setActiveTab('reconciliation')}
           onOpenPayments={() => setActiveTab('payments')}
@@ -599,6 +616,7 @@ function FinanceDashboardContent() {
           classes={classes}
           invoices={invoices}
           pagination={pagination}
+          loading={invoicesLoading}
           invoicePage={invoicePage}
           invoiceSearch={invoiceSearch}
           selectedClass={selectedClass}
@@ -628,6 +646,7 @@ function FinanceDashboardContent() {
         <FinancePaymentsTab
           payments={payments}
           pagination={paymentPagination}
+          loading={paymentsLoading}
           paymentPage={paymentPage}
           canRefund={canRefund}
           onPageChange={setPaymentPage}

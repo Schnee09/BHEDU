@@ -528,7 +528,9 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
 
     let query = this.supabase.from('invoices').select(
       `
-        *,
+        id, invoice_number, student_id, student_account_id, academic_year_id,
+        class_id, billing_period, issue_date, due_date, total_amount, paid_amount,
+        status, notes, created_at, updated_at,
         student:profiles!student_id(id, full_name, student_code)
       `,
       { count: 'exact' }
@@ -597,7 +599,7 @@ export class FinanceRepository extends BaseRepository<Invoice, any, any> {
     }
 
     return {
-      data: (data || []) as Invoice[],
+      data: (data || []) as unknown as Invoice[],
       total: count || 0,
       page,
       pageSize,

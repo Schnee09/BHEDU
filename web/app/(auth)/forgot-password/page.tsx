@@ -165,7 +165,7 @@ export default function ForgotPasswordPage() {
           {/* Footer */}
           <div className="pt-2 border-t border-stone-100 dark:border-stone-800/80 text-center">
             <p className="text-[10px] text-stone-400">
-              © 2026 Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
+              © {new Date().getFullYear()} Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
             </p>
           </div>
         </div>

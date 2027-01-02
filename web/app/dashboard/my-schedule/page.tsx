@@ -100,8 +100,9 @@ export default function MySchedulePage() {
 
 function MyScheduleContent() {
   const { t } = useTranslation();
-  const { loading: profileLoading } = useProfile();
+  const { profile, loading: profileLoading } = useProfile();
   const { isAdmin, isTeacher, isStudent, isParent } = usePermissions();
+  const isTutor = profile?.role === 'tutor';
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentWeek, setCurrentWeek] = useState(new Date());
@@ -271,7 +272,9 @@ function MyScheduleContent() {
         ? t('timetable.my.student')
         : isTeacher
           ? t('timetable.my.teaching')
-          : t('timetable.title');
+          : isTutor
+            ? 'Lịch dạy kèm'
+            : t('timetable.title');
 
   return (
     <div className="min-h-screen bg-transparent py-8 px-4 sm:px-6 lg:px-8">
@@ -299,6 +302,11 @@ function MyScheduleContent() {
                   ? t('timetable.my.studentDesc')
                   : t('timetable.my.description')}
             </p>
+            {isParent && childrenList.length === 1 && childrenList[0] && (
+              <div className="inline-flex items-center gap-2 mt-3 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-bold text-amber-700 dark:text-amber-300">
+                <span>Đang xem lịch của: {childrenList[0].full_name}</span>
+              </div>
+            )}
             {isParent && childrenList.length > 1 && (
               <div className="flex flex-wrap gap-2 mt-4">
                 {childrenList.map((child) => (
@@ -573,7 +581,11 @@ function MyScheduleContent() {
           <div className="flex items-center gap-2">
             <div className="w-2.5 h-2.5 rounded-full shadow-sm bg-blue-500" />
             <span className="text-[10px] font-black text-stone-400 uppercase tracking-widest">
-              {t('timetable.my.student')}
+              {isParent
+                ? 'Lịch học của con'
+                : isTeacher || isTutor
+                  ? 'Lịch dạy của tôi'
+                  : t('timetable.my.student')}
             </span>
           </div>
           <div className="flex items-center gap-2">

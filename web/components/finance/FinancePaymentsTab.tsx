@@ -11,6 +11,7 @@ import type { PaginationMeta, PaymentRecord } from '@/components/finance/types';
 interface FinancePaymentsTabProps {
   payments: PaymentRecord[];
   pagination: PaginationMeta;
+  loading?: boolean;
   paymentPage: number;
   canRefund: boolean;
   onPageChange: (nextPage: number) => void;
@@ -26,6 +27,7 @@ function currentMonthValue(): string {
 export default function FinancePaymentsTab({
   payments,
   pagination,
+  loading = false,
   paymentPage,
   canRefund,
   onPageChange,
@@ -78,6 +80,8 @@ export default function FinancePaymentsTab({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
+              id="finance-payments-export-month"
+              name="export_month"
               aria-label="Chọn tháng xuất sổ thu"
               type="month"
               value={exportMonth}
@@ -117,7 +121,16 @@ export default function FinancePaymentsTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 dark:divide-white/5">
-              {payments.length === 0 ? (
+              {loading && payments.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-4 py-12 text-center text-sm text-stone-500 animate-pulse"
+                  >
+                    Đang tải lịch sử biên nhận...
+                  </td>
+                </tr>
+              ) : payments.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center text-sm text-stone-500">
                     Chưa có biên nhận thu học phí trong năm học này.

@@ -169,6 +169,8 @@ export default function FinanceReportsTab({ academicYearId }: FinanceReportsTabP
           </div>
 
           <input
+            id="finance-reports-month"
+            name="report_month"
             aria-label="Chọn tháng báo cáo"
             type="month"
             value={month}
@@ -189,6 +191,8 @@ export default function FinanceReportsTab({ academicYearId }: FinanceReportsTabP
           <div className="relative flex-1 min-w-[180px] max-w-xs">
             <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              id="finance-reports-search"
+              name="report_search"
               type="text"
               placeholder={
                 groupBy === 'ledger'
@@ -325,8 +329,15 @@ export default function FinanceReportsTab({ academicYearId }: FinanceReportsTabP
                   <tbody className="divide-y divide-stone-100 dark:divide-white/5">
                     {filteredLedgerRows.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-10 text-center text-stone-400">
-                          Không có biên nhận nào cho kỳ đã chọn.
+                        <td
+                          colSpan={8}
+                          className="px-4 py-10 text-center text-xs sm:text-sm text-stone-500 leading-relaxed max-w-2xl mx-auto"
+                        >
+                          Chưa có biên nhận thu tiền nào trong kỳ đã chọn. Sổ thu ghi nhận các khoản
+                          thanh toán được lập qua &ldquo;Ghi nhận đóng&rdquo; / &ldquo;Ghi nhận
+                          khoản thu&rdquo; (tách Tiền mặt / Chuyển khoản); số liệu học phí import cũ
+                          được tổng hợp tại tab &ldquo;Theo lớp học&rdquo; và &ldquo;Theo giáo
+                          viên&rdquo;.
                         </td>
                       </tr>
                     ) : (

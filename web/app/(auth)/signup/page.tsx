@@ -221,7 +221,7 @@ function SignupContent() {
   return (
     <div className="w-full max-w-md flex flex-col items-center text-stone-900 dark:text-stone-100 selection:bg-amber-500/30">
       {/* Main Card */}
-      <div className="w-full bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-3xl shadow-xl p-5 sm:p-6 space-y-4">
+      <div className="w-full bg-white dark:bg-[#14120E] border border-stone-200 dark:border-stone-800 rounded-3xl shadow-xl p-4 sm:p-5 space-y-3">
         {/* Header & Logo */}
         <div className="text-center space-y-2">
           <Link href="/" className="inline-block group">
@@ -397,6 +397,7 @@ function SignupContent() {
                 <input
                   id="signup-child-code"
                   name="child_student_code"
+                  autoComplete="off"
                   type="text"
                   value={childStudentCode}
                   onChange={(e) => setChildStudentCode(e.target.value.toUpperCase())}
@@ -498,6 +499,7 @@ function SignupContent() {
                 <input
                   id="activate-student-code"
                   name="student_code"
+                  autoComplete="username"
                   type="text"
                   required
                   value={studentCode}
@@ -590,7 +592,7 @@ function SignupContent() {
           </p>
 
           <p className="text-[10px] text-stone-400 dark:text-stone-500">
-            © 2026 Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
+            © {new Date().getFullYear()} Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
           </p>
         </div>
       </div>

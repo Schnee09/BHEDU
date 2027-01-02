@@ -147,6 +147,7 @@ function AttendancePage() {
     conductColor: 'stone',
   });
   const [todayOverview, setTodayOverview] = useState<TodayOverviewData | null>(null);
+  const [showAllTodayClasses, setShowAllTodayClasses] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -780,58 +781,82 @@ function AttendancePage() {
         </div>
 
         {/* Today's Class Attendance Progress */}
-        {todayOverview && todayOverview.classes.length > 0 && (
-          <div className="space-y-4">
-            <h2 className="text-base sm:text-lg font-black text-stone-900 dark:text-white tracking-tight flex items-center gap-2.5 px-1">
-              <ClipboardDocumentCheckIcon className="w-5 h-5 text-emerald-500" />
-              Tiến độ điểm danh hôm nay ({todayOverview.date})
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              {todayOverview.classes.slice(0, 12).map((cls) => (
-                <div
-                  key={cls.id}
-                  className="bg-white dark:bg-stone-900 p-4 rounded-2xl border border-stone-200/80 dark:border-white/10 shadow-xs flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-black text-stone-900 dark:text-white uppercase text-xs truncate">
-                        {cls.name}
-                      </p>
-                      {cls.scheduled_today && (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                          Hôm nay
-                        </span>
-                      )}
-                      {cls.is_marked ? (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          Đã điểm danh
-                        </span>
-                      ) : (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                          Chưa điểm danh
-                        </span>
+        {todayOverview &&
+          todayOverview.classes.length > 0 &&
+          (() => {
+            const visibleTodayClasses =
+              showAllTodayClasses || todayOverview.classes.length <= 24
+                ? todayOverview.classes
+                : todayOverview.classes.slice(0, 24);
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                  <h2 className="text-base sm:text-lg font-black text-stone-900 dark:text-white tracking-tight flex items-center gap-2.5">
+                    <ClipboardDocumentCheckIcon className="w-5 h-5 text-emerald-500" />
+                    Tiến độ điểm danh hôm nay ({todayOverview.date}) •{' '}
+                    {todayOverview.classes.length} lớp
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                  {visibleTodayClasses.map((cls) => (
+                    <div
+                      key={cls.id}
+                      className="bg-white dark:bg-stone-900 p-4 rounded-2xl border border-stone-200/80 dark:border-white/10 shadow-xs flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-black text-stone-900 dark:text-white uppercase text-xs truncate">
+                            {cls.name}
+                          </p>
+                          {cls.scheduled_today && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                              Hôm nay
+                            </span>
+                          )}
+                          {cls.is_marked ? (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              Đã điểm danh
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                              Chưa điểm danh
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-stone-500 truncate">
+                          {cls.is_marked
+                            ? `${cls.present_count} có mặt • ${cls.late_count} muộn • ${cls.absent_count} vắng`
+                            : `${cls.enrolled_count} học sinh${cls.start_time ? ` • ${cls.start_time.slice(0, 5)}` : ''}`}
+                        </p>
+                      </div>
+                      {canMark && (
+                        <Link
+                          href={`/dashboard/attendance/mark?classId=${cls.id}`}
+                          className="p-2.5 bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl hover:bg-emerald-600 hover:text-white transition-all shadow-xs shrink-0"
+                          title={cls.is_marked ? 'Cập nhật điểm danh' : 'Điểm danh lớp này'}
+                        >
+                          <PencilSquareIcon className="w-4 h-4" />
+                        </Link>
                       )}
                     </div>
-                    <p className="text-[11px] text-stone-500 truncate">
-                      {cls.is_marked
-                        ? `${cls.present_count} có mặt • ${cls.late_count} muộn • ${cls.absent_count} vắng`
-                        : `${cls.enrolled_count} học sinh${cls.start_time ? ` • ${cls.start_time.slice(0, 5)}` : ''}`}
-                    </p>
-                  </div>
-                  {canMark && (
-                    <Link
-                      href={`/dashboard/attendance/mark?classId=${cls.id}`}
-                      className="p-2.5 bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl hover:bg-emerald-600 hover:text-white transition-all shadow-xs shrink-0"
-                      title={cls.is_marked ? 'Cập nhật điểm danh' : 'Điểm danh lớp này'}
-                    >
-                      <PencilSquareIcon className="w-4 h-4" />
-                    </Link>
-                  )}
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+                {todayOverview.classes.length > 24 && (
+                  <div className="flex justify-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllTodayClasses((prev) => !prev)}
+                      className="px-4 py-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                    >
+                      {showAllTodayClasses
+                        ? 'Thu gọn danh sách lớp'
+                        : `Xem tất cả ${todayOverview.classes.length} lớp`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
         {/* Receptionist / Admin: Absent & Late Today with Parent Phone */}
         {isMgmtRole && todayOverview && todayOverview.absent_today.length > 0 && (

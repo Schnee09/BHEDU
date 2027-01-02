@@ -212,7 +212,7 @@ export default function LandingPage() {
               <span className="font-bold text-gray-900 dark:text-white">BH-EDU</span>
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-              © 2026 Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
+              © {new Date().getFullYear()} Trung tâm Giáo dục Bùi Hoàng (BH-EDU).
             </p>
             <div className="flex items-center gap-6">
               <Link

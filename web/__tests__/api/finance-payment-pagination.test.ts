@@ -112,6 +112,10 @@ describe('GET /api/admin/finance/payments pagination', () => {
       }),
     };
 
+    const countQuery = {
+      select: jest.fn().mockResolvedValue({ count: 2, error: null }),
+    };
+
     let paymentsCalls = 0;
     jest.mocked(createServiceClient).mockReturnValue({
       from: jest.fn((table: string) => {
@@ -119,8 +123,9 @@ describe('GET /api/admin/finance/payments pagination', () => {
         if (table === 'payment_allocations') return allocationQuery;
         if (table === 'payments') {
           paymentsCalls++;
-          if (paymentsCalls === 1) return directPaymentQuery;
-          if (paymentsCalls === 2) return unallocatedQuery;
+          if (paymentsCalls === 1) return countQuery;
+          if (paymentsCalls === 2) return directPaymentQuery;
+          if (paymentsCalls === 3) return unallocatedQuery;
           return listQuery;
         }
         throw new Error(`Unexpected table: ${table}`);
@@ -130,6 +135,29 @@ describe('GET /api/admin/finance/payments pagination', () => {
     const response = await GET(request(`?academic_year_id=${yearId}`));
 
     expect(response.status).toBe(200);
+    expect(countQuery.select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
     expect(listQuery.in).toHaveBeenCalledWith('id', ['pay-allocated', 'pay-unallocated']);
+  });
+
+  it('short-circuits academic year lookups when payments table is empty', async () => {
+    const yearId = '11111111-1111-4111-8111-111111111111';
+    const countQuery = {
+      select: jest.fn().mockResolvedValue({ count: 0, error: null }),
+    };
+    const fromMock = jest.fn((table: string) => {
+      if (table === 'payments') return countQuery;
+      throw new Error(`Should not query ${table} when payments table is empty`);
+    });
+    jest.mocked(createServiceClient).mockReturnValue({
+      from: fromMock,
+    } as unknown as ReturnType<typeof createServiceClient>);
+
+    const response = await GET(request(`?academic_year_id=${yearId}`));
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.data).toEqual([]);
+    expect(json.pagination.total).toBe(0);
+    expect(fromMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -388,11 +388,11 @@ const AnalyticsWidgetComponent = memo(function AnalyticsWidget({
               </div>
             )}
             <div>
-              <h3 className="font-black text-lg md:text-xl text-stone-900 dark:text-white uppercase tracking-tight">
+              <h3 className="font-black text-sm sm:text-base text-stone-900 dark:text-white uppercase tracking-tight leading-snug">
                 {title}
               </h3>
               {subtitle && (
-                <p className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest mt-0.5 md:mt-1">
+                <p className="text-[11px] font-semibold text-stone-400 dark:text-stone-500 mt-0.5">
                   {subtitle}
                 </p>
               )}
